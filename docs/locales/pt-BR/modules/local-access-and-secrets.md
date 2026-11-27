@@ -8,9 +8,9 @@ Um worker fictício (um processo de serviço que roda em segundo plano) precisa 
 
 Siga **Aprender → Praticar → Construir → Validar**: aprenda o modelo de acesso, conclua a prática guiada, tome de forma independente uma decisão de divulgação e revise a evidência de cada objetivo antes da limpeza.
 
-**Situação da verificação:** os recursos indicados abaixo foram acessados e revisados em **2026-11-12**. O laboratório e o desafio foram executados depois, bloco a bloco, **somente em Linux**, como usuário comum, em contêineres descartáveis (Ubuntu 24.04, `dash`, utilitários GNU, uma única arquitetura de processador). Dos 23 casos planejados, 20 passaram, 2 não se aplicam (exigem a injeção deliberada de falhas) e 1 continua planejado: uma verificação do comportamento com a conta de administrador (root), que exige uma máquina virtual descartável separada e ainda não foi executada. Nenhum falhou. O [relatório de encerramento em Linux](../../../validation/local-access-and-secrets-linux-l1-closure.md) (em inglês) registra as evidências e seus limites, e, além desta nota de situação, o texto deste módulo em inglês não mudou desde essa execução. **Ainda não validados:** macOS, outros ambientes Linux e outros shells, o comportamento como root, alguns caminhos de reparo e de retomada, e a solução própria do desafio feita por quem aprende. Os pontos de verificação descrevem resultados esperados ou condicionais, não transcrições registradas.
+**Situação da verificação:** os recursos indicados abaixo foram acessados e revisados em **2026-11-12**. O laboratório e o desafio foram executados depois, bloco a bloco, **somente em Linux**, como usuário comum, em contêineres descartáveis (Ubuntu 24.04, `dash`, utilitários GNU, uma única arquitetura de processador). Dos 23 casos planejados, 20 passaram, 2 não se aplicam (exigem a injeção deliberada de falhas) e 1 continua planejado: uma verificação do comportamento com a conta de administrador (root), que exige uma máquina virtual descartável separada e ainda não foi executada. Nenhum falhou. O [relatório de encerramento em Linux](../../../validation/local-access-and-secrets-linux-l1-closure.md) (em inglês) registra as evidências e seus limites. Essas evidências se aplicam a uma revisão anterior deste módulo; alterações editoriais posteriores incluem a orientação sobre onde guardar as anotações pessoais e a seção Próximos passos, e a revisão atual não foi executada novamente de forma independente. **Ainda não validados:** macOS, outros ambientes Linux e outros shells, o comportamento como root, alguns caminhos de reparo e de retomada, e a solução própria do desafio feita por quem aprende. Os pontos de verificação descrevem resultados esperados ou condicionais, não transcrições registradas.
 
-*Nota sobre os blocos de código: comandos, comentários e saídas de exemplo permanecem em inglês, exatamente como no módulo canônico, para que você possa compará-los com manuais e com o que o seu terminal mostra. O texto em português ao redor explica o que cada bloco faz. Neste módulo, “sintético” significa fictício: criado apenas para o exercício e sem valor real.*
+*Nota sobre os blocos de código: comandos, as mensagens que eles imprimem (como as linhas `STOP: …`) e as saídas sintéticas de exemplo permanecem em inglês, exatamente como no módulo canônico, para que você possa compará-los com manuais e com o que o seu terminal mostra. O texto em português ao redor explica o que cada bloco faz. Neste módulo, “sintético” significa fictício: criado apenas para o exercício e sem valor real. A tradução em português não teve uma validação de execução própria; a evidência de execução descrita na situação da verificação refere-se ao laboratório do módulo em inglês.*
 
 ## Por que isso importa
 
@@ -28,7 +28,7 @@ Ambiente necessário:
 - Uma sessão comum, sem privilégios administrativos, e um diretório pessoal existente e gravável em um sistema de arquivos local com permissões Unix. Evite diretórios compartilhados, sincronizados, de produção e de repositórios.
 - Um espaço de trabalho descartável contendo apenas arquivos que você criar para esta lição. Não importe arquivos pessoais, links simbólicos, árvores de diretórios existentes nem credenciais. Todos os arquivos de exercício e relatórios ficam dentro desse espaço de trabalho; a leitura da identidade do sistema e o uso de `/dev/null` não modificam a configuração do sistema.
 
-Não há contas de nuvem, serviços externos, cobranças de infraestrutura, usuários adicionais nem etapas administrativas. Não use `sudo`, não altere a propriedade, não modifique configurações globais, não altere permissões de forma recursiva e não use `source` em um arquivo de configuração. Os comandos buscam um uso compatível com POSIX em Linux/macOS; listagens, mensagens de erro, recursos do sistema de arquivos e políticas de acesso variam. Não trate uma mensagem de erro específica como garantida.
+Não há contas de nuvem, serviços externos, cobranças de infraestrutura, usuários adicionais nem etapas administrativas. Não use `sudo`, não altere a propriedade, não modifique configurações globais, não altere permissões de forma recursiva e não carregue um arquivo de configuração no shell (com `.` ou `source`). Os comandos buscam um uso compatível com POSIX em Linux/macOS; listagens, mensagens de erro, recursos do sistema de arquivos e políticas de acesso variam. Não trate uma mensagem de erro específica como garantida.
 
 Se o sistema de arquivos não conseguir representar os modos esperados, se a propriedade for inesperada ou se listas de controle de acesso (ACLs) ou políticas da organização tornarem o exercício pouco claro, pare e registre a limitação. Use um ambiente apropriado, com orientação, em vez de alterar a política do sistema. Execute os blocos em ordem, inspecione cada ponto de verificação e pare diante de falhas inesperadas; não cole o módulo inteiro como se fosse um script.
 
@@ -46,7 +46,7 @@ Se o sistema de arquivos não conseguir representar os modos esperados, se a pro
 
 Cada arquivo e cada diretório tem um usuário proprietário e um grupo proprietário. `id` descreve o usuário e os grupos do seu processo; `id -u` imprime o ID de usuário efetivo. `ls -ld` descreve o próprio diretório; `ls -l` descreve as entradas de arquivo. Os nomes de proprietário e de grupo nessas listagens são informações pessoais: inspecione-os localmente, não em uma transcrição pública. Veja [POSIX id](https://man7.org/linux/man-pages/man1/id.1p.html).
 
-Leia um modo como `-rw-------` como um tipo de entrada seguido de três grupos de permissão: proprietário, grupo e outros. Aqui, o proprietário tem leitura e escrita; o grupo e os outros não têm nenhuma. A letra `d` no lugar do `-` inicial indica um diretório. As verificações básicas selecionam a classe do proprietário, se você for o proprietário; do contrário, uma classe de grupo aplicável; do contrário, a classe de outros. Elas não simplesmente somam as três classes. Grupos suplementares podem ser relevantes. A [referência de resolução de caminhos do Linux](https://man7.org/linux/man-pages/man7/path_resolution.7.html) explica esse modelo e as exceções de privilégio específicas do Linux. Nós inspecionamos a propriedade; não a alteramos.
+Leia um modo como `-rw-------` como um tipo de entrada seguido de três grupos de permissão: proprietário, grupo e outros. Aqui, o proprietário tem leitura e escrita; o grupo e os outros não têm nenhuma. A letra `d` no lugar do `-` inicial indica um diretório. As verificações básicas selecionam a classe do proprietário quando a identidade que acessa é a proprietária; do contrário, uma classe de grupo aplicável; do contrário, a classe de outros. Elas não simplesmente somam as três classes. Grupos suplementares podem ser relevantes. A [referência de resolução de caminhos do Linux](https://man7.org/linux/man-pages/man7/path_resolution.7.html) explica esse modelo e as exceções de privilégio específicas do Linux. Nós inspecionamos a propriedade; não a alteramos.
 
 Por exemplo, as saídas a seguir são **sintéticas**: não são comandos para colar nem resultados de um laboratório executado. Nomes, números, datas e espaçamento no seu computador serão diferentes:
 
@@ -97,13 +97,13 @@ As permissões básicas não isolam programas executados com a mesma identidade 
 
 ### Minimize as evidências que você compartilha
 
-Um segredo é uma informação cuja divulgação pode permitir acesso ou outra ação sensível. Aqui, todo token (uma cadeia de texto que funciona como senha de acesso a um serviço) começa com `SYNTHETIC-NOT-A-CREDENTIAL-` e não consegue se autenticar em nenhum serviço real. Nunca substitua esses tokens por valores reais. Um nome de arquivo oculto não é proteção, e um relatório chamado “seguro” ainda pode conter um segredo.
+Um segredo é uma informação cuja divulgação pode permitir acesso ou outra ação sensível. Aqui, todo token (uma cadeia de texto que funciona como senha de acesso a um serviço) começa com `SYNTHETIC-NOT-A-CREDENTIAL-` e não consegue se autenticar em nenhum serviço real. Nunca use valores reais no lugar dos valores sintéticos. Um nome de arquivo oculto não é proteção, e um relatório chamado “seguro” ainda pode conter um segredo.
 
 Monte um relatório a partir de uma **lista de permissão** (*allowlist*): o conjunto pequeno de fatos que o destinatário está autorizado a receber. Evite copiar configurações inteiras e tentar remover algumas chaves suspeitas. Um token pode aparecer em uma observação comum, sob outra chave. Uma busca literal é útil para o nosso marcador sintético conhecido, mas não consegue certificar que um material arbitrário está livre de segredos. Revise cada campo e o relatório completo.
 
 O [OWASP Secrets Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html) explica o menor privilégio e a revogação de segredos. Diante de uma suspeita real de exposição, siga o processo de incidentes do responsável e revogue ou substitua a credencial afetada conforme apropriado. Restringir permissões ou excluir uma cópia local não desfaz a divulgação. Praticamos a decisão apenas com dados sintéticos. Não coloque segredos reais em argumentos de comandos, na saída do terminal, em capturas de tela nem no histórico do shell; alterar as configurações de histórico não garante que outro software não registre os dados.
 
-Trate a configuração como dado. Executar `. arquivo`, `source arquivo` ou um shell sobre ela pode executar o seu conteúdo; nada disso é necessário aqui. Nossa sonda de leitura usa `cat arquivo > /dev/null` para descartar os bytes em vez de imprimir o token. Isso prova somente que o arquivo é legível, não que a configuração é válida, que há autenticação ou que existe um serviço em execução.
+Trate a configuração como dado. Executar `. file`, `source file` ou um shell sobre ela pode executar o seu conteúdo; nada disso é necessário aqui. Nossa sonda de leitura usa `cat file > /dev/null` para descartar os bytes em vez de imprimir o token. Isso prova somente que o arquivo é legível, não que a configuração é válida, que há autenticação ou que existe um serviço em execução.
 
 ## Recursos recomendados
 
@@ -134,7 +134,7 @@ Use a [orientação sobre diretório inicial](terminal-file-operations.md#encont
 env ENV= HISTFILE= /bin/sh
 ```
 
-Essas configurações de ambiente valem apenas para esse shell e evitam que um arquivo de inicialização `ENV` seja lido e que o histórico do shell seja gravado em um arquivo persistente; não são uma sandbox de segurança. No shell filho, inspecione a identidade:
+Essas configurações de ambiente valem apenas para esse shell e evitam um arquivo de inicialização `ENV` e um nome de arquivo de histórico persistente; não são uma sandbox de segurança. No shell filho, inspecione a identidade:
 
 ```sh
 id
@@ -159,7 +159,7 @@ else
 fi
 ```
 
-**Ponto de verificação:** registre o caminho físico de forma privada; ele deve identificar o `local-access-and-secrets-lab` recém-criado. Espere o modo de diretório `drwx------` e a sua propriedade. `mkdir` sem `-p` recusa um nome existente. Não exclua um diretório existente para forçar a preparação; use outro diretório pai adequado ou [retome o seu laboratório conhecido](#retomar-uma-sessão-interrompida). Se a propriedade, o modo ou o local estiver errado, pare antes de criar qualquer conteúdo.
+**Ponto de verificação:** registre o caminho físico de forma privada; ele deve identificar o `local-access-and-secrets-lab` recém-criado. Espere o modo de diretório `drwx------` e que o diretório pertença a você. `mkdir` sem `-p` recusa um nome existente. Não exclua um diretório existente para forçar a preparação; use outro diretório pai adequado ou [retome o seu laboratório conhecido](#retomar-uma-sessão-interrompida). Se a propriedade, o modo ou o local estiver errado, pare antes de criar qualquer conteúdo.
 
 #### 2. Crie a configuração sintética e inspecione o acesso
 
@@ -246,13 +246,13 @@ Se um relatório contiver conteúdo não intencional, mantenha-o privado, inspec
 
 #### 6. Revise antes de remover
 
-Mantenha o mesmo shell e o mesmo espaço de trabalho para o [desafio independente](#desafios-práticos). Responda às [perguntas](#perguntas), compare com as [orientações de resposta](#orientações-de-resposta) e revise os [critérios de conclusão](#critérios-de-conclusão) enquanto os artefatos ainda existem. Depois faça a [limpeza](#limpeza-após-a-avaliação). Guarde suas anotações pessoais fora do laboratório, para que sobrevivam à limpeza, e inclua nelas observações, não valores secretos. Os arquivos que o exercício cria permanecem no laboratório. Você também pode limpar uma tentativa incompleta; isso não estabelece a conclusão.
+Mantenha o mesmo shell e o mesmo espaço de trabalho para o [desafio independente](#desafios-práticos). Responda às [perguntas](#perguntas), compare com as [orientações de resposta](#orientações-de-resposta) e revise os [critérios de conclusão](#critérios-de-conclusão) enquanto os artefatos ainda existem. Depois faça a [limpeza](#limpeza-após-a-avaliação). Guarde suas anotações pessoais fora do laboratório, para que sobrevivam à limpeza, e inclua nelas observações, não valores secretos. Os arquivos que o exercício cria permanecem no laboratório. Se parar antes de terminar, você pode, em vez disso, limpar uma tentativa incompleta; isso não estabelece a conclusão.
 
 #### Retomar uma sessão interrompida
 
 Não execute novamente os blocos de preparação ou de criação sobre um laboratório existente. Se o shell filho continuar aberto e `access_lab_root` for válido, volte à raiz registrada e inspecione o estado. Se o shell foi fechado, inicie um novo shell filho com `env ENV= HISTFILE= /bin/sh` antes do bloco de restauração abaixo. Não aninhe shells sem necessidade.
 
-Substitua o marcador entre aspas pelo **caminho físico exato do laboratório que você registrou**. O marcador é deliberadamente inutilizável. Se você não conseguir identificar o seu espaço de trabalho, pare em vez de adivinhar.
+Substitua o texto de exemplo entre aspas (`/replace-with-your-recorded-path/…`) pelo **caminho físico exato do laboratório que você registrou**. O texto de exemplo é deliberadamente inutilizável. Se você não conseguir identificar o seu espaço de trabalho, pare em vez de adivinhar.
 
 ```sh
 unset access_lab_root
@@ -276,7 +276,7 @@ Confirme a mesma identidade comum, o local registrado, a propriedade, o modo da 
 | --- | --- |
 | A preparação ou a criação foi parcial | Inspecione o que existe; crie somente os artefatos especificados que faltam. O noclobber deve recusar a substituição de arquivos existentes. |
 | A configuração guiada está em `600` | Ela pode estar aguardando a política somente para leitura. Inspecione o estado da preparação e continue a partir do passo 3. |
-| A configuração guiada está em `000` após a falha controlada | Depois de confirmar a identidade dela e o caminho do diretório pai, use a recuperação `chmod u+r` do passo 4. Inspecione o `400` e tente a leitura novamente. Um estado recuperado não prova que uma negação anterior ocorreu. |
+| A configuração guiada está em `000` após a falha controlada | Depois de confirmar que se trata da configuração guiada e verificar o caminho do diretório pai, use a recuperação `chmod u+r` do passo 4. Inspecione o `400` e tente a leitura novamente. Um estado recuperado não prova que uma negação anterior ocorreu. |
 | A configuração guiada está em `400` | Repita as observações de somente leitura; não repita a criação nem conclua que terminou apenas pelo modo. |
 | O relatório já existe | Inspecione todo o conteúdo e os modos dele e depois repita a validação. Não acrescente um segundo relatório. Use a orientação de substituição do passo 5 somente se necessário. |
 | Existe trabalho do desafio | Inspecione as entradas e a saída nomeadas; preserve o texto original das entradas. Se a configuração identificada foi deixada em `000` ou `200` pela falha escolhida, restaure somente esse arquivo com `chmod 400 ./challenge/private/service.conf`, inspecione o modo e tente a leitura novamente. Não conclua que a negação foi observada; repita as observações que faltam antes de retomar o primeiro requisito não concluído. |
@@ -301,7 +301,7 @@ else
 fi
 ```
 
-Se você criou artefatos do desafio, siga primeiro a [limpeza do desafio](#limpeza-do-desafio). Inspecione quaisquer anotações extras do laboratório pelo nome exato e remova-as individualmente. Na raiz verificada, inspecione `./private` e `./reports`. Depois execute estas remoções uma de cada vez, confirmando cada alvo somente quando tiver certeza:
+Se você criou artefatos do desafio, siga primeiro a [limpeza do desafio](#limpeza-do-desafio). Inspecione quaisquer anotações extras do laboratório pelo nome exato e remova-as individualmente. Na raiz verificada, inspecione `./private` e `./reports`. Depois execute estas remoções uma de cada vez, confirmando cada alvo somente quando tiver certeza; responda `n` e pare se o alvo for incerto:
 
 ```sh
 rm -i ./reports/status.txt
