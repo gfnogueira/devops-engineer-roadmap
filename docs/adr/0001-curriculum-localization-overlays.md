@@ -1,6 +1,6 @@
 # ADR 0001: Curriculum localization overlays
 
-Status: **Architectural direction approved; MVP 0.4-B infrastructure implemented; module overlay contract added by [Amendment 1](#amendment-1-module-overlays).** The schema, loader, validator, hash and synthetic tests exist (see [Implementation status](#implementation-status)). Reviewed `pt-BR` overlays exist for the three Foundations competencies and the Foundations track (see the curriculum contract). *This record originally stated that no real translation existed; that was true at MVP 0.4-B and has since changed.* **No translated module exists**, and consumer integration, creating real translated modules and Markdown rendering remain **not authorized**.
+Status: **Architectural direction approved; MVP 0.4-B infrastructure implemented; module overlay contract added by [Amendment 1](#amendment-1-module-overlays).** The schema, loader, validator, hash and synthetic tests exist (see [Implementation status](#implementation-status)). Reviewed `pt-BR` overlays exist for the three Foundations competencies and the Foundations track (see the curriculum contract). *This record originally stated that no real translation existed; that was true at MVP 0.4-B and has since changed.* **No translated module exists**, and consumer integration, creating real translated modules and Markdown rendering remain **not authorized**. *A bounded publication policy for AI-assisted module translations was approved later and is recorded in [Amendment 2](#amendment-2-bounded-publication-of-ai-assisted-module-translations); its implementation contract is proposed, not implemented.*
 
 Numbering is local to this repository. Workspace-level records (for example the curriculum-contract ADR-0002 in the architecture register) are numbered independently.
 
@@ -46,6 +46,104 @@ Added after the original decision. The original text below is kept unchanged exc
 
 **Not changed by this amendment:** real translated modules are not created, the two modules with pending reconciliation work are not translated, no consumer behavior or Skill Tree decision is altered, and the Skill Tree repository and its ADRs are unaffected. Producer/consumer impact: a consumer that understands only competency and track overlays is unaffected until module overlays are published in a snapshot; it must then be updated before it reads them.
 
+## Amendment 2: bounded publication of AI-assisted module translations
+
+Added after Amendment 1. The decisions above are kept unchanged and remain readable as the record of what was decided at the time.
+
+**Status of this amendment.** The publication **policy** ("Model B-bounded") was approved by the maintainer on 2026-11-27 (task L04-B0, based on the assessment L04-A). The **implementation contract** described below (record fields, gate revision, evidence location, contract version) is a **proposed implementation contract**: it is not approved in detail and is **not implemented**. No schema, validator, overlay, translated Markdown or consumer behavior changes because of this amendment. Until the contract is implemented in both repositories, the existing rules apply unchanged: only `status: reviewed` with a current source hash is publishable, and all three Foundations module translations remain `draft` and not publishable.
+
+**Scope.** `pt-BR` **module** translations only (`kind: module`). Competency and track overlays are unchanged and keep the original rules.
+
+### Policy
+
+AI-assisted module translations may become eligible for publication **without a full human translation review**, but only after the explicit technical, security, provenance and publication-approval requirements below are satisfied.
+
+Mandatory distinctions:
+
+1. `status: reviewed` means a **genuine human translation review**, as before. It is never set, and `reviewedBy`/`reviewedAt` are never filled, to make an AI-assisted translation publishable.
+2. `status: draft` does not imply publication approval, and does not prevent it under this amendment.
+3. Publication approval is recorded **separately** from translation review status, in a publication record.
+4. AI-assisted publication is never presented, in data, documentation or learner-facing text, as a human translation review.
+5. Passing automated tests or validation is not sufficient to authorize publication. Validation establishes consistency, not semantic correctness.
+
+### What this amendment supersedes
+
+Decision 8 ("Only reviewed, current translations are shown to learners"), the [Review status](#review-status) and [Fallback policy](#fallback-policy) statements that only reviewed and current translations are shown ("Showing machine-translated or unreviewed text to learners is not permitted by this policy"), Amendment 1 item 5 and the curriculum contract statement that a translation is publishable only when `reviewed` are superseded **only** for module translations that satisfy every requirement of this amendment, and only once the contract is implemented. For everything else they remain in force.
+
+The original **human-reviewed publication path remains valid**: a module translation with `status: reviewed` (real `reviewedBy`/`reviewedAt`) and a current source hash keeps its existing eligibility. Whether that path will additionally require a publication record and a translation hash is an outstanding decision (see below); until then it is unchanged.
+
+### 1. Publication record
+
+A publication record, separate from `status` and from the review fields of `provenance`, identifies:
+
+| Element | Meaning |
+| --- | --- |
+| Publication basis | Why publication is allowed: AI-assisted publication under these gates, or human translation review. |
+| Canonical English `sourceHash` | The module source hash (Amendment 1, item 4) of the English Markdown that was assessed. |
+| Portuguese `translationHash` | SHA-256 of the NFC-normalized UTF-8 text of the whole translated Markdown that was assessed (same algorithm as the source hash). |
+| Gate revision | The revision of the requirement set (sections 2 and 3) the evidence satisfies. |
+| Evidence reference | The evidence record covering exactly this `(sourceHash, translationHash)` pair. |
+| Approving maintainer | Stable identifier of the maintainer who made the **publication decision** (not a translation review). |
+| Approval date | `YYYY-MM-DD` of that decision. |
+
+Approval binds to the exact English and Portuguese content. **Any change to either file invalidates the existing approval**: the record no longer matches and the translation falls back to English. Re-publication requires new evidence and a new decision; updating hashes alone is never permitted. A stale or inconsistent record is an error in release (strict) validation, not a silent pass. Values are recorded only for decisions that actually took place, on the date they took place; nothing is back-filled.
+
+### 2. Publication evidence
+
+Evidence for one `(sourceHash, translationHash)` pair must include:
+
+1. Structural validation (the existing strict producer validation, with 0 errors).
+2. Mechanical parity checks beyond structure (for example inline code, numbers, tables, lists and links per section).
+3. A safety-directive inventory pairing every English STOP condition, warning, privilege rule, secret-handling rule and cleanup boundary with its translated text.
+4. An independent AI fidelity review (a different model or at least a session separate from the translation), with a findings register.
+5. A focused security review of the safety-directive inventory and of state-modifying or destructive commands.
+6. An explicit disposition of every finding: fixed (which produces a new `translationHash`) or accepted as nonblocking with rationale.
+7. A clear statement of validation limitations, including that semantic correctness is not proven, that no human translation review took place and that the translated text was not executed.
+
+The maintainer must perform a **targeted human spot-check of the safety-critical translated instructions** and record it in the evidence. This spot-check is **not equivalent to a full human translation review**: it does not justify `status: reviewed`, `reviewedBy` or `reviewedAt`, and it must not be described as a review of the translation.
+
+Public evidence summarizes security findings without exposing sensitive vulnerability details (workspace security rule).
+
+### 3. Blocking findings
+
+Publication is blocked while any finding remains unresolved that affects:
+
+- command meaning (including expected output and the conditions under which a command is run);
+- STOP conditions;
+- privilege boundaries;
+- secret handling;
+- cleanup scope;
+- repository or filesystem isolation;
+- any other high-impact safety instruction.
+
+A blocking finding against the English source also blocks publication of its translation. Nonblocking editorial findings (wording, terminology, style) require documented acceptance by the maintainer.
+
+### 4. User-facing disclosure
+
+A published AI-assisted translation without human translation review must display an explicit notice in Portuguese and in English. The notice must identify AI assistance, state that the translation has not been reviewed by a human translator, identify English as canonical and avoid suggesting that automated validation guarantees semantic correctness. It must never say "reviewed" or "approved" for this basis. Proposed wording (subject to maintainer decision):
+
+- English: "Translated into Brazilian Portuguese with AI assistance. This translation has not been reviewed by a human translator. The English version is canonical."
+- Portuguese: "Traduzido para o português do Brasil com auxílio de IA. Esta tradução não foi revisada por um tradutor humano. A versão em inglês é a canônica."
+
+Consumer messages that equate "shown in Portuguese" with "reviewed" must be reworded before the first AI-assisted publication. The consumer-side rules are recorded in the Skill Tree ADR 0005, Amendment 4.
+
+### 5. Compatibility and rollout
+
+- **Contract versioning.** The publication record changes the localization contract. Because every schema object rejects unknown properties, a silent additive field would make an older consumer reject the snapshot. A new contract version (for example `localizationVersion` 2 or a new schema `$id`) is the recommended approach; the choice is an outstanding decision.
+- **Backward compatibility.** Existing version 1 overlays (competencies, tracks and modules) remain valid, keep their meaning and are not rewritten. IDs, prerequisites, `assessmentRevision` and progress never depend on locale or publication.
+- **Producer first.** Schema, hash and validator support are developed in the Roadmap first, tested with synthetic fixtures only, without changing any real overlay.
+- **Consumer before data.** The Skill Tree must support the new contract (eligibility, hash recomputation, basis-driven disclosure, reworded messages, tests) before any real publication record is introduced in a Roadmap commit intended for pinning.
+- **Pilot.** Terminal File Operations (TFO) is the first pilot. Local Access and Secrets (LAS) and Git Change Management (GCM) follow only after the pilot has been published and observed, each with its own evidence and decision.
+- **English fallback.** When the publication record is absent, stale (either hash differs) or invalid, the module falls back explicitly to English, as for missing, `draft` or `outdated` translations today.
+- **Unpublishing.** Remove the publication record in a producer commit, then repin and redeploy the consumer; the translated Markdown and its `draft` status remain. Record the reason, date and finding reference in the evidence.
+- **Rollback.** In an emergency, revert the consumer to the previous snapshot pin and redeploy; no producer change is needed first. Because only eligible translations get localized routes, unpublishing removes `/pt-BR/lessons/<id>/` and previously shared links stop working unless the consumer adds fallback routes.
+
+### Outstanding decisions (not settled by this amendment)
+
+Exact field names and location of the publication record; basis values; contract version strategy; whether the human-reviewed path also requires a publication record and `translationHash`; evidence location (public repository versus private) and its format; gate revision numbering; final disclosure wording; who besides the maintainer may approve; and authorization to implement producer and consumer support.
+
+**Not changed by this amendment:** schemas, validators, translation metadata, translated Markdown, publication eligibility logic, the Skill Tree application and its snapshot pin. Producer/consumer impact: none until the contract is implemented; the update order above then applies.
+
 ## Context
 
 - The Roadmap owns canonical curriculum content. Curriculum records are validated by `curriculum/schema/curriculum.schema.json` (`schemaVersion` 1), which rejects unknown properties at every object boundary. See the [curriculum contract](../curriculum-contract.md).
@@ -67,6 +165,8 @@ Approved for planning:
 8. Only reviewed, current translations are shown to learners; everything else falls back explicitly to English.
 9. Translation freshness is checked during validation.
 10. The Skill Tree consumes only pinned, validated curriculum snapshots and has no runtime dependency on the private Roadmap repository.
+
+*Decision 8 is superseded only for module translations that satisfy [Amendment 2](#amendment-2-bounded-publication-of-ai-assisted-module-translations), once that contract is implemented; it otherwise remains in force.*
 
 Not approved: field names, directory names, hash algorithm details, overlay granularity, how translated module bodies are stored, and any Markdown rendering. Sections below marked *Proposed detail* are starting points for MVP 0.4-B.
 
@@ -148,6 +248,8 @@ States: `draft`, `reviewed`, `outdated`.
 - A missing, `draft` or `outdated` translation falls back to the English canonical text. The fallback is **explicit**: the consumer knows it fell back and can say so, rather than silently mixing languages.
 - Fallback applies per entity and per field set; it never changes IDs, prerequisites, eligibility or progress.
 - Showing machine-translated or unreviewed text to learners is not permitted by this policy.
+
+*See [Amendment 2](#amendment-2-bounded-publication-of-ai-assisted-module-translations) for the bounded exception for module translations; this section otherwise remains in force.*
 
 ## Validation policy
 
