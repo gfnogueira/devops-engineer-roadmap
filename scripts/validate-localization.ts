@@ -2,10 +2,12 @@ import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import type { ValidateFunction } from 'ajv/dist/2020.js';
-import { competencySourceHash, moduleSourceHash, trackSourceHash } from './localization-hash.js';
+import {
+  competencySourceHash, moduleSourceHash, moduleTranslationHash, publicationEvidenceHash, trackSourceHash,
+} from './localization-hash.js';
 import { parseMarkdown, type MarkdownDocument } from './markdown-references.js';
 
-/** Locale directory names under `curriculum/locales/` accepted by localization contract 1. */
+/** Locale directory names under `curriculum/locales/` accepted by the localization contract. */
 export const SUPPORTED_LOCALES: readonly string[] = ['pt-BR'];
 export const LOCALES_DIRECTORY = 'curriculum/locales';
 
@@ -15,6 +17,33 @@ const MODULE_ROOT = 'docs/modules/';
 export type OverlayKind = 'competency' | 'track' | 'module';
 const KIND_DIRECTORIES: Record<OverlayKind, string> = {
   competency: 'competencies', track: 'tracks', module: 'modules',
+};
+/** `curriculum/locales/<locale>/publication/<id>.json`: module publication evidence, not an overlay. */
+export const PUBLICATION_DIRECTORY = 'publication';
+
+/** Localization contract versions this validator understands. Version 2 is defined for module overlays only. */
+export const SUPPORTED_LOCALIZATION_VERSIONS: readonly number[] = [1, 2];
+
+export type PublicationBasis = 'human-review' | 'technical-gates';
+export type EvidenceGate =
+  | 'structuralValidation' | 'mechanicalParity' | 'safetyDirectiveCoverage' | 'fidelityAssessment'
+  | 'securityAssessment' | 'safetySpotCheck' | 'humanTranslationReview';
+
+/**
+ * The gates each publication basis requires, per gate revision. A gate revision is a fixed
+ * requirement set: changing what a basis requires means adding a revision, never editing one.
+ * `forbidden` gates must be absent so that one basis cannot borrow the meaning of another.
+ */
+export const GATE_REQUIREMENTS: Readonly<Record<number, Readonly<Record<PublicationBasis, {
+  required: readonly EvidenceGate[]; forbidden: readonly EvidenceGate[];
+}>>>> = {
+  1: {
+    'technical-gates': {
+      required: ['structuralValidation', 'mechanicalParity', 'safetyDirectiveCoverage', 'fidelityAssessment', 'securityAssessment', 'safetySpotCheck'],
+      forbidden: ['humanTranslationReview'],
+    },
+    'human-review': { required: ['structuralValidation', 'humanTranslationReview'], forbidden: [] },
+  },
 };
 
 export type LocalizationIssueCode =
@@ -39,7 +68,21 @@ export type LocalizationIssueCode =
   | 'FENCED_CODE_MISMATCH'
   | 'EXTERNAL_URL_MISMATCH'
   | 'INVALID_INTERNAL_ANCHOR'
-  | 'HEADING_MAPPING_INVALID';
+  | 'HEADING_MAPPING_INVALID'
+  // Localization contract version 2: module publication records and their evidence.
+  | 'INVALID_PUBLICATION_RECORD'
+  | 'PUBLICATION_BASIS_MISMATCH'
+  | 'UNSUPPORTED_GATE_REVISION'
+  | 'PUBLICATION_SOURCE_STALE'
+  | 'PUBLICATION_TRANSLATION_STALE'
+  | 'PUBLICATION_EVIDENCE_MISSING'
+  | 'PUBLICATION_EVIDENCE_INVALID'
+  | 'PUBLICATION_EVIDENCE_HASH_MISMATCH'
+  | 'PUBLICATION_EVIDENCE_BINDING_MISMATCH'
+  | 'PUBLICATION_GATE_FAILED'
+  | 'UNRESOLVED_PUBLICATION_FINDING'
+  | 'PUBLICATION_RECORD_ABSENT'
+  | 'ORPHANED_PUBLICATION_EVIDENCE';
 
 export interface LocalizationIssue {
   code: LocalizationIssueCode;
@@ -84,10 +127,45 @@ export interface OverlayCounts {
   outdated: number;
 }
 
+/**
+ * Why an overlay is or is not publishable. Only overlays that passed the schema and the
+ * locale, kind, file-name, NFC, ID and duplicate checks are listed; every other overlay is
+ * invalid and never publishable.
+ */
+export type EligibilityReason =
+  /** Version 1 rule (all competency and track overlays, version 1 modules): `reviewed` and current. */
+  | 'reviewed-current'
+  /** Version 2 module with a valid, current publication record of that basis. */
+  | 'published-human-review'
+  | 'published-technical-gates'
+  /** `draft` without a publication record: intentionally unpublished. */
+  | 'draft'
+  /** Version 2 `reviewed` module without a publication record. */
+  | 'no-publication-record'
+  /** The English source changed; no current publication applies. */
+  | 'outdated'
+  /** A publication record exists but its source or translation hash no longer matches. */
+  | 'publication-stale'
+  /** A publication record exists but it, its evidence or its gates are invalid. */
+  | 'publication-invalid';
+
+export interface OverlayEligibility {
+  file: string;
+  kind: OverlayKind;
+  locale: string;
+  id: string;
+  localizationVersion: number;
+  publishable: boolean;
+  reason: EligibilityReason;
+  /** Present only for a publishable version 2 module. A publication basis is never a translation review unless it is `human-review`. */
+  basis?: PublicationBasis;
+}
+
 export interface LocalizationResult {
   errors: LocalizationIssue[];
   warnings: LocalizationIssue[];
   summary: LocalizationSummary;
+  eligibility: OverlayEligibility[];
 }
 
 /** The canonical metadata that overlays are checked against. */
@@ -112,14 +190,37 @@ export interface CanonicalModule {
   completionCriteriaAnchor: string;
 }
 
+/** One publication evidence file as found on disk: `curriculum/locales/<locale>/publication/<id>.json`. */
+export interface PublicationEvidenceFile {
+  file: string;
+  locale: string;
+  /** File name without `.json`: the competency ID. */
+  id: string;
+  /** Exact file text (strict UTF-8, byte-order mark kept), or `null` when the bytes are not valid UTF-8. */
+  text: string | null;
+}
+
 /** One translated Markdown file as found on disk: `docs/locales/<locale>/modules/<id>.md`. */
 export interface TranslatedMarkdown {
   file: string;
   locale: string;
   /** File name without `.md`: the competency ID. */
   id: string;
+  /**
+   * The text as version 1 has always read it: strict UTF-8 with a leading byte-order mark removed.
+   * Structural parity checks use this text for every overlay version.
+   */
   content: string;
+  /**
+   * True when the file starts with a byte-order mark that `content` omits. The version 2 translation
+   * hash covers the exact file text, so the mark is part of what a publication record approves.
+   */
+  byteOrderMark?: boolean;
 }
+
+/** The exact decoded text of a translated module, including a byte-order mark when the file has one. */
+export const exactTranslatedText = ({ content, byteOrderMark }: Pick<TranslatedMarkdown, 'content' | 'byteOrderMark'>): string =>
+  byteOrderMark === true ? `\uFEFF${content}` : content;
 
 // ---- Schema ------------------------------------------------------------------------------
 
@@ -137,21 +238,34 @@ const validators: Record<OverlayKind, ValidateFunction> = {
   track: ajv.getSchema(`${schemaId}#/$defs/trackOverlay`)!,
   module: ajv.getSchema(`${schemaId}#/$defs/moduleOverlay`)!,
 };
+const moduleV2Validator = ajv.getSchema(`${schemaId}#/$defs/moduleOverlayV2`)!;
+const evidenceValidator = ajv.getSchema(`${schemaId}#/$defs/publicationEvidence`)!;
 
-function schemaMessages(data: unknown): string[] {
-  const kind = typeof data === 'object' && data !== null ? (data as { kind?: unknown }).kind : undefined;
-  if (kind !== 'competency' && kind !== 'track' && kind !== 'module') {
-    return ['"kind" must be "competency", "track" or "module"; no other property was checked'];
-  }
-  const validate = validators[kind];
+interface SchemaProblem { path: string; message: string }
+
+function ajvProblems(validate: ValidateFunction, data: unknown): SchemaProblem[] {
   if (validate(data)) return [];
   return (validate.errors ?? []).map((error) => {
     const property: unknown = error.keyword === 'required'
       ? error.params.missingProperty
       : error.keyword === 'additionalProperties' ? error.params.additionalProperty : undefined;
-    const suffix = typeof property === 'string' ? `/${property}` : '';
-    return `${error.instancePath}${suffix || ''} ${error.message ?? 'is invalid'} [${error.keyword}]`.trim();
+    const path = `${error.instancePath}${typeof property === 'string' ? `/${property}` : ''}`;
+    return { path, message: `${path} ${error.message ?? 'is invalid'} [${error.keyword}]`.trim() };
   });
+}
+
+function schemaProblems(data: unknown, version: unknown): SchemaProblem[] {
+  const kind = typeof data === 'object' && data !== null ? (data as { kind?: unknown }).kind : undefined;
+  if (kind !== 'competency' && kind !== 'track' && kind !== 'module') {
+    return [{ path: '/kind', message: '"kind" must be "competency", "track" or "module"; no other property was checked' }];
+  }
+  return ajvProblems(kind === 'module' && version === 2 ? moduleV2Validator : validators[kind], data);
+}
+
+/** True for a `YYYY-MM-DD` string that names a real calendar date. */
+function isCalendarDate(value: string): boolean {
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
 // ---- Loading -----------------------------------------------------------------------------
@@ -174,7 +288,8 @@ export interface LoadedOverlays {
 /**
  * Read every overlay under `curriculum/locales/<locale>/{competencies,modules,tracks}/<id>.json`.
  * Nothing is followed through symbolic links, validated, or written. Unsupported locale
- * directories and stray entries are reported and never read.
+ * directories and stray entries are reported and never read. A `publication/` directory holds
+ * evidence, not overlays; it is read by {@link loadPublicationEvidence}.
  */
 export function loadLocalizationOverlays(rootDir: string): LoadedOverlays {
   const errors: LocalizationIssue[] = [];
@@ -211,8 +326,10 @@ export function loadLocalizationOverlays(rootDir: string): LoadedOverlays {
       const directory = `${localeDirectory}/${container}`;
       const kind = (Object.keys(KIND_DIRECTORIES) as OverlayKind[])
         .find((candidate) => KIND_DIRECTORIES[candidate] === container);
-      if (kind === undefined || entryKind(join(rootDir, directory)) !== 'directory') {
-        unexpected(directory, `${localeDirectory} may contain only the directories "competencies", "modules" and "tracks".`);
+      const isDirectory = entryKind(join(rootDir, directory)) === 'directory';
+      if (container === PUBLICATION_DIRECTORY && isDirectory) continue;
+      if (kind === undefined || !isDirectory) {
+        unexpected(directory, `${localeDirectory} may contain only the directories "competencies", "modules", "publication" and "tracks".`);
         continue;
       }
       for (const name of readdirSync(join(rootDir, directory)).sort(compareText)) {
@@ -243,6 +360,48 @@ export function loadLocalizationOverlays(rootDir: string): LoadedOverlays {
   return { present: true, overlays, errors };
 }
 
+export interface LoadedPublicationEvidence {
+  files: PublicationEvidenceFile[];
+  errors: LocalizationIssue[];
+}
+
+/**
+ * Read every evidence file under `curriculum/locales/<locale>/publication/<id>.json` as exact text.
+ * Only supported locale directories are visited (the overlay loader reports the others). Nothing is
+ * followed through symbolic links, parsed, or written here; parsing happens only for evidence that a
+ * publication record references.
+ */
+export function loadPublicationEvidence(rootDir: string): LoadedPublicationEvidence {
+  const errors: LocalizationIssue[] = [];
+  const files: PublicationEvidenceFile[] = [];
+  if (entryKind(join(rootDir, LOCALES_DIRECTORY)) !== 'directory') return { files, errors };
+  const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+  for (const locale of readdirSync(join(rootDir, LOCALES_DIRECTORY)).sort(compareText)) {
+    const directory = `${LOCALES_DIRECTORY}/${locale}/${PUBLICATION_DIRECTORY}`;
+    if (!SUPPORTED_LOCALES.includes(locale) || entryKind(join(rootDir, LOCALES_DIRECTORY, locale)) !== 'directory'
+      || entryKind(join(rootDir, directory)) !== 'directory') continue;
+    for (const name of readdirSync(join(rootDir, directory)).sort(compareText)) {
+      const file = `${directory}/${name}`;
+      if (!name.endsWith('.json') || entryKind(join(rootDir, file)) !== 'file') {
+        errors.push({
+          code: 'UNEXPECTED_ENTRY', severity: 'error', file,
+          message: `${file} is not allowed here. ${directory} may contain only regular <id>.json evidence files.`,
+        });
+        continue;
+      }
+      let text: string | null;
+      try {
+        text = decoder.decode(readFileSync(join(rootDir, file)));
+      } catch (error) {
+        if (!(error instanceof TypeError)) throw error;
+        text = null;
+      }
+      files.push({ file, locale, id: name.slice(0, -'.json'.length), text });
+    }
+  }
+  return { files, errors };
+}
+
 export interface LoadedTranslatedMarkdown {
   /** False when `docs/locales` does not exist. */
   present: boolean;
@@ -253,6 +412,9 @@ export interface LoadedTranslatedMarkdown {
 /**
  * Read every translated module under `docs/locales/<locale>/modules/<id>.md`. Nothing is followed
  * through symbolic links. Unsupported locale directories and stray entries are reported and never read.
+ * The text is decoded as strict UTF-8. `content` keeps the version 1 reading (a leading byte-order mark
+ * removed); `byteOrderMark` records whether one was present, so the version 2 translation hash can cover
+ * the exact bytes on disk, as the English source hash does.
  */
 export function loadTranslatedMarkdown(rootDir: string): LoadedTranslatedMarkdown {
   const errors: LocalizationIssue[] = [];
@@ -269,7 +431,7 @@ export function loadTranslatedMarkdown(rootDir: string): LoadedTranslatedMarkdow
     unexpected(DOCUMENT_LOCALES_DIRECTORY, `${DOCUMENT_LOCALES_DIRECTORY} must be a real directory, not a file or symbolic link. Nothing was read through it.`);
     return { present: true, files, errors };
   }
-  const decoder = new TextDecoder('utf-8', { fatal: true });
+  const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
   for (const locale of readdirSync(join(rootDir, DOCUMENT_LOCALES_DIRECTORY)).sort(compareText)) {
     const localeDirectory = `${DOCUMENT_LOCALES_DIRECTORY}/${locale}`;
     if (entryKind(join(rootDir, localeDirectory)) !== 'directory') {
@@ -295,9 +457,9 @@ export function loadTranslatedMarkdown(rootDir: string): LoadedTranslatedMarkdow
           unexpected(file, `${directory} may contain only regular <id>.md files.`);
           continue;
         }
-        let content: string;
+        let exact: string;
         try {
-          content = decoder.decode(readFileSync(join(rootDir, file)));
+          exact = decoder.decode(readFileSync(join(rootDir, file)));
         } catch (error) {
           if (!(error instanceof TypeError)) throw error;
           errors.push({
@@ -306,7 +468,11 @@ export function loadTranslatedMarkdown(rootDir: string): LoadedTranslatedMarkdow
           });
           continue;
         }
-        files.push({ file, locale, id: name.slice(0, -'.md'.length), content });
+        const byteOrderMark = exact.startsWith('\uFEFF');
+        files.push({
+          file, locale, id: name.slice(0, -'.md'.length),
+          content: byteOrderMark ? exact.slice(1) : exact, ...(byteOrderMark ? { byteOrderMark } : {}),
+        });
       }
     }
   }
@@ -446,14 +612,40 @@ export function compareModuleStructure(
 
 // ---- Validation --------------------------------------------------------------------------
 
+interface PublicationRecord {
+  basis: PublicationBasis;
+  sourceHash: string;
+  translationHash: string;
+  gateRevision: number;
+  evidence: { path: string; hash: string };
+  approvedBy: string;
+  approvedAt: string;
+}
+
 interface ParsedOverlay {
+  localizationVersion: 1 | 2;
   kind: OverlayKind;
   locale: string;
   id: string;
   title?: string;
   summary?: string;
   status: 'draft' | 'reviewed';
-  provenance: { sourceHash: string };
+  provenance: { sourceHash: string; reviewedBy?: string; reviewedAt?: string };
+  /** Version 2 module overlays only. */
+  publication?: PublicationRecord;
+}
+
+interface Gate { result: 'pass' | 'fail'; performedAt: string; [field: string]: unknown }
+interface PublicationEvidence {
+  locale: string;
+  id: string;
+  basis: PublicationBasis;
+  gateRevision: number;
+  sourceHash: string;
+  translationHash: string;
+  gates: Partial<Record<EvidenceGate, Gate>>;
+  limitations: { semanticCorrectnessProven: false; humanTranslationReview: boolean; translatedTextExecuted: boolean };
+  findings: { id: string; gate: EvidenceGate; target: string; impact: string; disposition: 'open' | 'fixed' | 'accepted'; decidedAt?: string }[];
 }
 
 function nonNfcStrings(value: unknown, path = ''): string[] {
@@ -467,28 +659,216 @@ function nonNfcStrings(value: unknown, path = ''): string[] {
 
 const emptyCounts = (): OverlayCounts => ({ total: 0, publishable: 0, draft: 0, outdated: 0 });
 
+/** Repository-relative location of the evidence for one module publication. */
+export const publicationEvidencePath = (locale: string, id: string): string =>
+  `${LOCALES_DIRECTORY}/${locale}/${PUBLICATION_DIRECTORY}/${id}.json`;
+
+type Report = (code: LocalizationIssueCode, file: string, message: string) => void;
+
+interface PublicationContext {
+  file: string;
+  overlay: ParsedOverlay;
+  record: PublicationRecord;
+  english: CanonicalModule;
+  /**
+   * Exact current translated Markdown (byte-order mark included), or undefined when it is missing or
+   * not NFC (already reported).
+   */
+  translation: string | undefined;
+  evidence: ReadonlyMap<string, PublicationEvidenceFile>;
+  error: Report;
+  /** Error in strict mode, warning in development: used for content that changed after approval. */
+  stale: Report;
+}
+
+/**
+ * Check one version 2 publication record. Returns true only when every requirement holds.
+ * Nothing here can establish that a person really approved, reviewed or spot-checked anything,
+ * or that the translation is semantically faithful: it checks that the recorded decision is
+ * complete, internally consistent and bound to the exact current content and evidence.
+ */
+function checkPublication(context: PublicationContext): { valid: boolean; stale: boolean } {
+  const { file, overlay, record, english, translation, error, stale } = context;
+  let valid = true;
+  const fail = (code: LocalizationIssueCode, message: string, where = file): void => { valid = false; error(code, where, message); };
+
+  // The record itself.
+  if (!isCalendarDate(record.approvedAt)) {
+    fail('INVALID_PUBLICATION_RECORD', `${file}: publication.approvedAt "${record.approvedAt}" is not a real calendar date.`);
+  }
+  if (record.sourceHash !== overlay.provenance.sourceHash) {
+    fail('INVALID_PUBLICATION_RECORD', `${file}: publication.sourceHash must equal provenance.sourceHash; an approval cannot cover a different English source than the translation was made from.`);
+  }
+  const expectedBasis: PublicationBasis = overlay.status === 'reviewed' ? 'human-review' : 'technical-gates';
+  if (record.basis !== expectedBasis) {
+    fail('PUBLICATION_BASIS_MISMATCH', record.basis === 'human-review'
+      ? `${file}: publication.basis "human-review" requires status "reviewed" with a genuine human translation review. An AI-assisted or unreviewed translation must use "technical-gates" and stay "draft".`
+      : `${file}: publication.basis "technical-gates" applies only to a "draft" translation. A genuinely human-reviewed translation must be published with basis "human-review".`);
+  }
+  const requirements = GATE_REQUIREMENTS[record.gateRevision];
+  if (requirements === undefined) {
+    fail('UNSUPPORTED_GATE_REVISION', `${file}: publication.gateRevision ${record.gateRevision} is not supported. Supported gate revisions: ${Object.keys(GATE_REQUIREMENTS).join(', ')}.`);
+  }
+
+  // Binding to the current content. Approval never survives an edit of either file.
+  let isStale = false;
+  const englishHash = moduleSourceHash(english.markdown);
+  if (record.sourceHash !== englishHash) {
+    isStale = true;
+    stale('PUBLICATION_SOURCE_STALE', file, `${file}: publication.sourceHash no longer matches the current English Markdown ${english.path} (now ${englishHash}). The approval is void; re-run every gate and record a new decision. Never update the hash alone.`);
+  }
+  const translationHash = translation === undefined ? undefined : moduleTranslationHash(translation);
+  if (translationHash !== undefined && record.translationHash !== translationHash) {
+    isStale = true;
+    stale('PUBLICATION_TRANSLATION_STALE', file, `${file}: publication.translationHash no longer matches the translated Markdown (now ${translationHash}). The approval is void; re-run every gate and record a new decision. Never update the hash alone.`);
+  }
+  if (translationHash === undefined) valid = false;
+
+  // The evidence.
+  const expectedPath = publicationEvidencePath(overlay.locale, overlay.id);
+  if (record.evidence.path !== expectedPath) {
+    fail('INVALID_PUBLICATION_RECORD', `${file}: publication.evidence.path must be ${expectedPath}.`);
+    return { valid: false, stale: isStale };
+  }
+  const evidenceFile = context.evidence.get(expectedPath);
+  if (evidenceFile === undefined) {
+    fail('PUBLICATION_EVIDENCE_MISSING', `${file}: the evidence file ${expectedPath} does not exist. A publication record without its evidence is never eligible.`);
+    return { valid: false, stale: isStale };
+  }
+  const invalidEvidence = (message: string): { valid: false; stale: boolean } => {
+    fail('PUBLICATION_EVIDENCE_INVALID', `${expectedPath}: ${message}`, expectedPath);
+    return { valid: false, stale: isStale };
+  };
+  if (evidenceFile.text === null) return invalidEvidence('is not valid UTF-8.');
+  if (evidenceFile.text !== evidenceFile.text.normalize('NFC')) return invalidEvidence('is not Unicode NFC normalized.');
+  const evidenceHash = publicationEvidenceHash(evidenceFile.text);
+  if (evidenceHash !== record.evidence.hash) {
+    fail('PUBLICATION_EVIDENCE_HASH_MISMATCH', `${file}: publication.evidence.hash does not match ${expectedPath} (now ${evidenceHash}). Evidence cannot change after a decision; record a new decision for new evidence.`);
+    return { valid: false, stale: isStale };
+  }
+  let data: unknown;
+  try {
+    data = JSON.parse(evidenceFile.text);
+  } catch (parseError) {
+    if (!(parseError instanceof SyntaxError)) throw parseError;
+    return invalidEvidence('is not valid JSON.');
+  }
+  const problems = ajvProblems(evidenceValidator, data);
+  if (problems.length > 0) {
+    for (const { message } of problems) fail('PUBLICATION_EVIDENCE_INVALID', `${expectedPath}: ${message}. Satisfy #/$defs/publicationEvidence in curriculum/schema/localization.schema.json.`, expectedPath);
+    return { valid: false, stale: isStale };
+  }
+  const evidence = data as PublicationEvidence;
+
+  const binding: [string, unknown, unknown][] = [
+    ['locale', evidence.locale, overlay.locale], ['id', evidence.id, overlay.id], ['basis', evidence.basis, record.basis],
+    ['gateRevision', evidence.gateRevision, record.gateRevision], ['sourceHash', evidence.sourceHash, record.sourceHash],
+    ['translationHash', evidence.translationHash, record.translationHash],
+  ];
+  for (const [field, actual, expected] of binding) {
+    if (actual !== expected) {
+      fail('PUBLICATION_EVIDENCE_BINDING_MISMATCH', `${expectedPath}: ${field} ${JSON.stringify(actual)} does not match the publication record (${JSON.stringify(expected)}). Evidence must cover exactly the approved content.`, expectedPath);
+    }
+  }
+
+  // Gates required by the basis at this gate revision.
+  const { gates } = evidence;
+  if (requirements !== undefined) {
+    const rule = requirements[record.basis];
+    for (const gate of rule.required) {
+      const recorded = gates[gate];
+      if (recorded === undefined) fail('PUBLICATION_GATE_FAILED', `${expectedPath}: the "${gate}" gate is required for basis "${record.basis}" at gate revision ${record.gateRevision} and is missing.`, expectedPath);
+      else if (recorded.result !== 'pass') fail('PUBLICATION_GATE_FAILED', `${expectedPath}: the "${gate}" gate did not pass.`, expectedPath);
+    }
+    for (const gate of rule.forbidden) {
+      if (gates[gate] !== undefined) fail('PUBLICATION_BASIS_MISMATCH', `${expectedPath}: the "${gate}" gate must not appear for basis "${record.basis}". A technical-gates publication never records or implies a human translation review.`, expectedPath);
+    }
+  }
+  if (gates.structuralValidation !== undefined && gates.structuralValidation.errorCount !== 0) {
+    fail('PUBLICATION_GATE_FAILED', `${expectedPath}: structuralValidation must report 0 errors.`, expectedPath);
+  }
+  if (evidence.limitations.humanTranslationReview !== (record.basis === 'human-review')) {
+    fail('PUBLICATION_BASIS_MISMATCH', `${expectedPath}: limitations.humanTranslationReview must be ${record.basis === 'human-review'} for basis "${record.basis}".`, expectedPath);
+  }
+  const review = gates.humanTranslationReview;
+  if (record.basis === 'human-review' && review !== undefined
+    && (review.reviewedBy !== overlay.provenance.reviewedBy || review.performedAt !== overlay.provenance.reviewedAt)) {
+    fail('PUBLICATION_EVIDENCE_BINDING_MISMATCH', `${expectedPath}: humanTranslationReview must name the same reviewer and date as provenance.reviewedBy and provenance.reviewedAt.`, expectedPath);
+  }
+  // The spot-check performer (evidence) and the approver (record) are separate, explicit identities.
+  // Neither is inferred from the other, and they may be the same person or different people.
+  const spotCheck = gates.safetySpotCheck;
+
+  // Safety directives: unique IDs, spot-check references, and lines that exist in the approved files.
+  const directives = (gates.safetyDirectiveCoverage?.directives ?? []) as { id: string; sourceLine: number; translationLine: number }[];
+  const directiveIds = new Set<string>();
+  for (const { id } of directives) {
+    if (directiveIds.has(id)) fail('PUBLICATION_EVIDENCE_INVALID', `${expectedPath}: safety directive ${id} is listed more than once.`, expectedPath);
+    directiveIds.add(id);
+  }
+  for (const id of (spotCheck?.directiveIds ?? []) as string[]) {
+    if (!directiveIds.has(id)) fail('PUBLICATION_EVIDENCE_INVALID', `${expectedPath}: safetySpotCheck references ${id}, which is not a listed safety directive.`, expectedPath);
+  }
+  if (!isStale && translation !== undefined) {
+    const englishLines = english.markdown.split('\n');
+    const translatedLines = translation.split('\n');
+    const blank = (lines: string[], line: number): boolean => (lines[line - 1] ?? '').trim() === '';
+    for (const { id, sourceLine, translationLine } of directives) {
+      if (blank(englishLines, sourceLine) || blank(translatedLines, translationLine)) {
+        fail('PUBLICATION_EVIDENCE_INVALID', `${expectedPath}: safety directive ${id} points to an empty or missing line (English ${sourceLine}, translation ${translationLine}).`, expectedPath);
+      }
+    }
+  }
+
+  // Dates: real, and none after the publication decision.
+  const dates: [string, string][] = Object.entries(gates).map(([gate, recorded]) => [`gates.${gate}.performedAt`, recorded.performedAt]);
+  for (const finding of evidence.findings) if (finding.decidedAt !== undefined) dates.push([`finding ${finding.id} decidedAt`, finding.decidedAt]);
+  for (const [label, date] of dates) {
+    if (!isCalendarDate(date)) fail('PUBLICATION_EVIDENCE_INVALID', `${expectedPath}: ${label} "${date}" is not a real calendar date.`, expectedPath);
+    else if (date > record.approvedAt) fail('INVALID_PUBLICATION_RECORD', `${file}: publication.approvedAt ${record.approvedAt} precedes ${label} ${date} in the evidence; a decision cannot rely on later evidence.`);
+  }
+
+  // Findings: every one dispositioned; blocking (non-editorial) ones can only be fixed.
+  const findingIds = new Set<string>();
+  for (const finding of evidence.findings) {
+    if (findingIds.has(finding.id)) fail('PUBLICATION_EVIDENCE_INVALID', `${expectedPath}: finding ${finding.id} is listed more than once.`, expectedPath);
+    findingIds.add(finding.id);
+    const blocking = finding.impact !== 'editorial';
+    if (finding.disposition === 'open') {
+      fail('UNRESOLVED_PUBLICATION_FINDING', `${expectedPath}: ${blocking ? 'blocking' : 'nonblocking'} finding ${finding.id} (${finding.impact}, ${finding.target}) is open. Every finding needs a maintainer disposition before publication.`, expectedPath);
+    } else if (blocking && finding.disposition === 'accepted') {
+      fail('UNRESOLVED_PUBLICATION_FINDING', `${expectedPath}: blocking finding ${finding.id} (${finding.impact}, ${finding.target}) was accepted. A finding that affects ${finding.impact} can only be fixed, never accepted.`, expectedPath);
+    }
+  }
+  return { valid, stale: isStale };
+}
+
 /**
  * Validate loaded overlays against the canonical catalog. Pure: it reads nothing. Missing
  * translations are never reported as problems; they only appear in the coverage summary.
  */
 export function validateLocalizationOverlays(
   overlays: readonly OverlayFile[], catalog: LocalizationCatalog, options: LocalizationOptions = {},
-  translatedMarkdown: readonly TranslatedMarkdown[] = [],
+  translatedMarkdown: readonly TranslatedMarkdown[] = [], publicationEvidence: readonly PublicationEvidenceFile[] = [],
 ): LocalizationResult {
   const strict = options.strictTranslations === true;
   const errors: LocalizationIssue[] = [];
   const warnings: LocalizationIssue[] = [];
+  const eligibility: OverlayEligibility[] = [];
   const error = (code: LocalizationIssueCode, file: string, message: string): void => {
     errors.push({ code, severity: 'error', file, message });
   };
   const warning = (code: LocalizationIssueCode, file: string, message: string): void => {
     warnings.push({ code, severity: 'warning', file, message });
   };
+  const stale: Report = strict ? error : warning;
 
   const competencies = new Map(catalog.competencies.map((record) => [record.id, record]));
   const tracks = new Map(catalog.tracks.map((record) => [record.id, record]));
   const modules = new Map((catalog.modules ?? []).map((record) => [record.id, record]));
   const translations = new Map(translatedMarkdown.map((record) => [`${record.locale}/${record.id}`, record]));
+  const evidence = new Map(publicationEvidence.map((record) => [record.file, record]));
+  const referencedEvidence = new Set<string>();
   const seen = new Map<string, string>();
   const counts = new Map<string, { competency: OverlayCounts; track: OverlayCounts; module: OverlayCounts }>();
   const countsFor = (locale: string) => {
@@ -500,17 +880,29 @@ export function validateLocalizationOverlays(
 
   for (const overlay of overlays) {
     const { file, data } = overlay;
-    const version = typeof data === 'object' && data !== null
-      ? (data as { localizationVersion?: unknown }).localizationVersion : undefined;
-    if (version !== undefined && version !== 1) {
+    const errorsBefore = errors.length;
+    const record = typeof data === 'object' && data !== null ? data as { localizationVersion?: unknown; kind?: unknown } : {};
+    const version = record.localizationVersion;
+    if (version !== undefined && !SUPPORTED_LOCALIZATION_VERSIONS.includes(version as number)) {
       error('UNSUPPORTED_LOCALIZATION_VERSION', file,
-        `${file} declares an unsupported localizationVersion; only version 1 is understood. It was not interpreted further.`);
+        `${file} declares an unsupported localizationVersion; only versions ${SUPPORTED_LOCALIZATION_VERSIONS.join(' and ')} are understood. It was not interpreted further.`);
       continue;
     }
-    const problems = schemaMessages(data);
+    if (version === 2 && (record.kind === 'competency' || record.kind === 'track')) {
+      error('UNSUPPORTED_LOCALIZATION_VERSION', file,
+        `${file} declares localizationVersion 2, which is defined only for module overlays. Competency and track overlays use version 1. It was not interpreted further.`);
+      continue;
+    }
+    const problems = schemaProblems(data, version);
     if (problems.length > 0) {
-      for (const problem of problems) {
-        error('SCHEMA_VIOLATION', file, `${file}: ${problem}. Remove forbidden fields and satisfy curriculum/schema/localization.schema.json.`);
+      for (const { path, message } of problems) {
+        if (path === '/publication' && version !== 2) {
+          error('SCHEMA_VIOLATION', file, `${file}: a publication record requires localizationVersion 2; it is never read as part of a version 1 overlay. ${message}.`);
+        } else if (path.startsWith('/publication')) {
+          error('INVALID_PUBLICATION_RECORD', file, `${file}: ${message}. A publication record must be complete; nothing in it is inferred.`);
+        } else {
+          error('SCHEMA_VIOLATION', file, `${file}: ${message}. Remove forbidden fields and satisfy curriculum/schema/localization.schema.json.`);
+        }
       }
       continue;
     }
@@ -549,6 +941,7 @@ export function validateLocalizationOverlays(
       continue;
     }
     seen.set(key, file);
+    if (parsed.publication !== undefined) referencedEvidence.add(parsed.publication.evidence.path);
     if (!consistent) continue;
 
     const expected = competencySource !== undefined
@@ -557,11 +950,12 @@ export function validateLocalizationOverlays(
         ? moduleSourceHash(moduleSource.markdown)
         : trackSourceHash(trackSource!.title);
     const outdated = parsed.provenance.sourceHash !== expected;
+    // Version 2 is defined only for modules; every other overlay keeps the version 1 rule.
+    const publicationContract = parsed.localizationVersion === 2;
     const tally = countsFor(parsed.locale)[parsed.kind];
     tally.total += 1;
     if (parsed.status === 'draft') tally.draft += 1;
     if (outdated) tally.outdated += 1;
-    if (parsed.status === 'reviewed' && !outdated) tally.publishable += 1;
 
     if (outdated) {
       const detail = `${file}: provenance.sourceHash does not match the current English ${parsed.kind === 'module' ? 'Markdown' : 'metadata'} of ${parsed.kind} "${parsed.id}" (expected ${expected}).`;
@@ -571,10 +965,14 @@ export function validateLocalizationOverlays(
         warning('STALE_TRANSLATION', file, `${detail} It is outdated and falls back to English.`);
       }
     }
-    if (strict && parsed.status === 'draft') {
+    if (strict && parsed.status === 'draft' && parsed.publication === undefined) {
       warning('DRAFT_NOT_PUBLISHABLE', file, `${file} is a draft and is not publishable; consumers must show English.`);
     }
+    if (strict && publicationContract && parsed.status === 'reviewed' && parsed.publication === undefined) {
+      warning('PUBLICATION_RECORD_ABSENT', file, `${file} is a localizationVersion 2 module without a publication record and is not publishable; consumers must show English.`);
+    }
 
+    let currentTranslation: string | undefined;
     if (moduleSource !== undefined) {
       const translated = translations.get(`${parsed.locale}/${parsed.id}`);
       const expectedFile = `${DOCUMENT_LOCALES_DIRECTORY}/${parsed.locale}/modules/${parsed.id}.md`;
@@ -582,11 +980,38 @@ export function validateLocalizationOverlays(
         error('MISSING_TRANSLATED_MARKDOWN', file, `${file} has no translated Markdown. Add ${expectedFile} or remove the overlay.`);
       } else if (translated.content !== translated.content.normalize('NFC')) {
         error('NOT_NFC', translated.file, `${translated.file} is not Unicode NFC normalized. Re-save the text in NFC form.`);
-      } else if (!outdated) {
-        // Parity is meaningful only against the English text the translation was made from.
-        for (const [code, message] of compareModuleStructure(moduleSource, translated).problems) error(code, translated.file, message);
+      } else {
+        currentTranslation = exactTranslatedText(translated);
+        if (!outdated) {
+          // Parity is meaningful only against the English text the translation was made from.
+          for (const [code, message] of compareModuleStructure(moduleSource, translated).problems) error(code, translated.file, message);
+        }
       }
     }
+
+    let entry: Pick<OverlayEligibility, 'publishable' | 'reason' | 'basis'>;
+    if (!publicationContract) {
+      entry = parsed.status === 'reviewed' && !outdated
+        ? { publishable: true, reason: 'reviewed-current' }
+        : { publishable: false, reason: outdated ? 'outdated' : 'draft' };
+    } else if (parsed.publication === undefined) {
+      entry = { publishable: false, reason: outdated ? 'outdated' : parsed.status === 'draft' ? 'draft' : 'no-publication-record' };
+    } else {
+      const checked = checkPublication({
+        file, overlay: parsed, record: parsed.publication, english: moduleSource!, translation: currentTranslation,
+        evidence, error, stale,
+      });
+      const clean = checked.valid && errors.length === errorsBefore;
+      entry = checked.stale
+        ? { publishable: false, reason: 'publication-stale' }
+        : clean
+          ? { publishable: true, reason: parsed.publication.basis === 'human-review' ? 'published-human-review' : 'published-technical-gates', basis: parsed.publication.basis }
+          : { publishable: false, reason: 'publication-invalid' };
+    }
+    if (entry.publishable) tally.publishable += 1;
+    eligibility.push({
+      file, kind: parsed.kind, locale: parsed.locale, id: parsed.id, localizationVersion: parsed.localizationVersion, ...entry,
+    });
   }
 
   const overlaidModules = new Set(overlays.filter(({ directoryKind }) => directoryKind === 'module')
@@ -595,6 +1020,12 @@ export function validateLocalizationOverlays(
     if (!overlaidModules.has(`${record.locale}/${record.id}`)) {
       error('ORPHANED_TRANSLATED_MARKDOWN', record.file,
         `${record.file} has no overlay. Add curriculum/locales/${record.locale}/modules/${record.id}.json or remove the file.`);
+    }
+  }
+  for (const record of publicationEvidence) {
+    if (!referencedEvidence.has(record.file)) {
+      warning('ORPHANED_PUBLICATION_EVIDENCE', record.file,
+        `${record.file} is not referenced by any publication record. It grants nothing and was not interpreted.`);
     }
   }
 
@@ -607,7 +1038,7 @@ export function validateLocalizationOverlays(
       modules: { ...entry.module, missing: modules.size - entry.module.total },
     })),
   };
-  return { errors, warnings, summary };
+  return { errors, warnings, summary, eligibility };
 }
 
 /** Load and validate every overlay under `rootDir`. `present` is false when there are none to check. */
@@ -616,12 +1047,13 @@ export function validateLocalization(
 ): LocalizationResult & { present: boolean } {
   const loaded = loadLocalizationOverlays(rootDir);
   const markdown = loadTranslatedMarkdown(rootDir);
+  const evidence = loadPublicationEvidence(rootDir);
   const withModules: LocalizationCatalog = {
     ...catalog, modules: catalog.modules ?? canonicalModules(rootDir, catalog.competencies),
   };
-  const result = validateLocalizationOverlays(loaded.overlays, withModules, options, markdown.files);
+  const result = validateLocalizationOverlays(loaded.overlays, withModules, options, markdown.files, evidence.files);
   return {
-    ...result, errors: [...loaded.errors, ...markdown.errors, ...result.errors],
+    ...result, errors: [...loaded.errors, ...evidence.errors, ...markdown.errors, ...result.errors],
     present: loaded.present || markdown.present,
   };
 }

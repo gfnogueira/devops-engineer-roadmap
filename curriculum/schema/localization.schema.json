@@ -1,12 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:devops-engineer-roadmap:localization:1",
-  "title": "Curriculum localization overlay contract v1",
-  "description": "Validates the structure of one translation overlay (competency, track, or module). A module overlay carries only status and provenance; the translated Markdown lives in docs/locales/<locale>/modules/<id>.md and is associated with the canonical module through the competency ID. Locale, file location, ID existence, NFC normalization and source-hash freshness require separate checks against the curriculum.",
+  "title": "Curriculum localization overlay contract (versions 1 and 2)",
+  "description": "Validates the structure of one translation overlay (competency, track, or module) and of one module publication evidence record. localizationVersion 1 covers competency, track and module overlays. localizationVersion 2 is defined for module overlays only and adds an optional publication record that binds an explicit publication decision to the exact English and translated Markdown by hash. A module overlay carries only status, provenance and (version 2) publication; the translated Markdown lives in docs/locales/<locale>/modules/<id>.md and is associated with the canonical module through the competency ID. Publication evidence lives in curriculum/locales/<locale>/publication/<id>.json and is validated with #/$defs/publicationEvidence. Locale, file location, ID existence, NFC normalization, hash recomputation, gate requirements and finding dispositions require separate checks; this schema checks shape only and never establishes that a review or approval took place.",
   "oneOf": [
     { "$ref": "#/$defs/competencyOverlay" },
     { "$ref": "#/$defs/trackOverlay" },
-    { "$ref": "#/$defs/moduleOverlay" }
+    { "$ref": "#/$defs/moduleOverlay" },
+    { "$ref": "#/$defs/moduleOverlayV2" }
   ],
   "$defs": {
     "identifier": {
@@ -101,6 +102,557 @@
       "if": { "type": "object", "required": ["status"], "properties": { "status": { "const": "reviewed" } } },
       "then": { "type": "object", "properties": { "provenance": { "$ref": "#/$defs/reviewedProvenance" } } },
       "else": { "type": "object", "properties": { "provenance": { "$ref": "#/$defs/draftProvenance" } } }
+    },
+    "githubHandle": {
+      "type": "string",
+      "description": "A stable account identifier such as a GitHub handle, without a leading @. Not a display name or e-mail address.",
+      "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}(?![\\s\\S])"
+    },
+    "moduleOverlayV2": {
+      "type": "object",
+      "required": [
+        "localizationVersion",
+        "kind",
+        "locale",
+        "id",
+        "status",
+        "provenance"
+      ],
+      "properties": {
+        "localizationVersion": {
+          "type": "integer",
+          "const": 2
+        },
+        "kind": {
+          "const": "module"
+        },
+        "locale": {
+          "$ref": "#/$defs/locale"
+        },
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "reviewed"
+          ]
+        },
+        "provenance": true,
+        "publication": {
+          "$ref": "#/$defs/publicationRecord"
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "$ref": "#/$defs/statusProvenance"
+        }
+      ]
+    },
+    "publicationRecord": {
+      "type": "object",
+      "description": "An explicit publication decision for one module translation. It is not a translation review and never implies one.",
+      "additionalProperties": false,
+      "required": [
+        "basis",
+        "sourceHash",
+        "translationHash",
+        "gateRevision",
+        "evidence",
+        "approvedBy",
+        "approvedAt"
+      ],
+      "properties": {
+        "basis": {
+          "type": "string",
+          "enum": [
+            "human-review",
+            "technical-gates"
+          ]
+        },
+        "sourceHash": {
+          "$ref": "#/$defs/sourceHash"
+        },
+        "translationHash": {
+          "$ref": "#/$defs/sourceHash"
+        },
+        "gateRevision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidenceReference"
+        },
+        "approvedBy": {
+          "$ref": "#/$defs/githubHandle"
+        },
+        "approvedAt": {
+          "$ref": "#/$defs/reviewDate"
+        }
+      }
+    },
+    "evidenceReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "hash"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^curriculum/locales/[A-Za-z]{2}(?:-[A-Za-z0-9]+)*/publication/[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\.json(?![\\s\\S])"
+        },
+        "hash": {
+          "$ref": "#/$defs/sourceHash"
+        }
+      }
+    },
+    "evidenceGates": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Every gate is optional in shape; which gates a basis requires is decided by the validator from the gate revision.",
+      "properties": {
+        "structuralValidation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "result",
+            "performedAt",
+            "command",
+            "errorCount"
+          ],
+          "properties": {
+            "result": {
+              "type": "string",
+              "enum": [
+                "pass",
+                "fail"
+              ]
+            },
+            "performedAt": {
+              "$ref": "#/$defs/reviewDate"
+            },
+            "command": {
+              "$ref": "#/$defs/text"
+            },
+            "errorCount": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "mechanicalParity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "result",
+            "performedAt",
+            "checks"
+          ],
+          "properties": {
+            "result": {
+              "type": "string",
+              "enum": [
+                "pass",
+                "fail"
+              ]
+            },
+            "performedAt": {
+              "$ref": "#/$defs/reviewDate"
+            },
+            "checks": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "enum": [
+                  "inline-code",
+                  "numbers",
+                  "tables",
+                  "lists",
+                  "emphasis",
+                  "links"
+                ]
+              }
+            }
+          }
+        },
+        "safetyDirectiveCoverage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "result",
+            "performedAt",
+            "directives"
+          ],
+          "properties": {
+            "result": {
+              "type": "string",
+              "enum": [
+                "pass",
+                "fail"
+              ]
+            },
+            "performedAt": {
+              "$ref": "#/$defs/reviewDate"
+            },
+            "directives": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/safetyDirective"
+              }
+            }
+          }
+        },
+        "fidelityAssessment": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "result",
+            "performedAt",
+            "assessor",
+            "independence"
+          ],
+          "properties": {
+            "result": {
+              "type": "string",
+              "enum": [
+                "pass",
+                "fail"
+              ]
+            },
+            "performedAt": {
+              "$ref": "#/$defs/reviewDate"
+            },
+            "assessor": {
+              "$ref": "#/$defs/text"
+            },
+            "independence": {
+              "type": "string",
+              "enum": [
+                "different-model",
+                "separate-session"
+              ]
+            }
+          }
+        },
+        "securityAssessment": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "result",
+            "performedAt",
+            "assessor"
+          ],
+          "properties": {
+            "result": {
+              "type": "string",
+              "enum": [
+                "pass",
+                "fail"
+              ]
+            },
+            "performedAt": {
+              "$ref": "#/$defs/reviewDate"
+            },
+            "assessor": {
+              "$ref": "#/$defs/text"
+            }
+          }
+        },
+        "safetySpotCheck": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "result",
+            "performedAt",
+            "performedBy",
+            "directiveIds",
+            "isTranslationReview"
+          ],
+          "properties": {
+            "result": {
+              "type": "string",
+              "enum": [
+                "pass",
+                "fail"
+              ]
+            },
+            "performedAt": {
+              "$ref": "#/$defs/reviewDate"
+            },
+            "performedBy": {
+              "$ref": "#/$defs/githubHandle"
+            },
+            "directiveIds": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/evidenceItemId"
+              }
+            },
+            "isTranslationReview": {
+              "const": false
+            }
+          }
+        },
+        "humanTranslationReview": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "result",
+            "performedAt",
+            "reviewedBy"
+          ],
+          "properties": {
+            "result": {
+              "type": "string",
+              "enum": [
+                "pass",
+                "fail"
+              ]
+            },
+            "performedAt": {
+              "$ref": "#/$defs/reviewDate"
+            },
+            "reviewedBy": {
+              "$ref": "#/$defs/githubHandle"
+            }
+          }
+        }
+      }
+    },
+    "evidenceItemId": {
+      "type": "string",
+      "pattern": "^[A-Z]{1,4}-[0-9]{1,4}(?![\\s\\S])"
+    },
+    "safetyDirective": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "category",
+        "sourceLine",
+        "translationLine"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/evidenceItemId"
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "stop-condition",
+            "warning",
+            "privilege-rule",
+            "secret-handling",
+            "cleanup-boundary",
+            "isolation"
+          ]
+        },
+        "sourceLine": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "translationLine": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "evidenceLimitations": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "semanticCorrectnessProven",
+        "humanTranslationReview",
+        "translatedTextExecuted",
+        "statement"
+      ],
+      "properties": {
+        "semanticCorrectnessProven": {
+          "const": false
+        },
+        "humanTranslationReview": {
+          "type": "boolean"
+        },
+        "translatedTextExecuted": {
+          "type": "boolean"
+        },
+        "statement": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "evidenceFinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "gate",
+        "target",
+        "impact",
+        "disposition"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/evidenceItemId"
+        },
+        "gate": {
+          "type": "string",
+          "enum": [
+            "structuralValidation",
+            "mechanicalParity",
+            "safetyDirectiveCoverage",
+            "fidelityAssessment",
+            "securityAssessment",
+            "safetySpotCheck",
+            "humanTranslationReview"
+          ]
+        },
+        "target": {
+          "type": "string",
+          "enum": [
+            "source",
+            "translation"
+          ]
+        },
+        "impact": {
+          "type": "string",
+          "enum": [
+            "command-meaning",
+            "stop-condition",
+            "privilege-boundary",
+            "secret-handling",
+            "cleanup-scope",
+            "isolation",
+            "other-safety",
+            "editorial"
+          ]
+        },
+        "disposition": {
+          "type": "string",
+          "enum": [
+            "open",
+            "fixed",
+            "accepted"
+          ]
+        },
+        "rationale": {
+          "$ref": "#/$defs/text"
+        },
+        "decidedBy": {
+          "$ref": "#/$defs/githubHandle"
+        },
+        "decidedAt": {
+          "$ref": "#/$defs/reviewDate"
+        }
+      },
+      "if": {
+        "type": "object",
+        "required": [
+          "disposition"
+        ],
+        "properties": {
+          "disposition": {
+            "const": "open"
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "decidedBy": false,
+          "decidedAt": false
+        }
+      },
+      "else": {
+        "type": "object",
+        "required": [
+          "rationale",
+          "decidedBy",
+          "decidedAt"
+        ],
+        "properties": {
+          "rationale": {
+            "$ref": "#/$defs/text"
+          },
+          "decidedBy": {
+            "$ref": "#/$defs/githubHandle"
+          },
+          "decidedAt": {
+            "$ref": "#/$defs/reviewDate"
+          }
+        }
+      }
+    },
+    "publicationEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Structured, hash-bound evidence for one module publication decision. It records what was checked; it does not prove semantic correctness or that any person performed the recorded work.",
+      "required": [
+        "evidenceVersion",
+        "kind",
+        "locale",
+        "id",
+        "basis",
+        "gateRevision",
+        "sourceHash",
+        "translationHash",
+        "gates",
+        "limitations",
+        "findings"
+      ],
+      "properties": {
+        "evidenceVersion": {
+          "type": "integer",
+          "const": 1
+        },
+        "kind": {
+          "const": "module-publication-evidence"
+        },
+        "locale": {
+          "$ref": "#/$defs/locale"
+        },
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "basis": {
+          "type": "string",
+          "enum": [
+            "human-review",
+            "technical-gates"
+          ]
+        },
+        "gateRevision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sourceHash": {
+          "$ref": "#/$defs/sourceHash"
+        },
+        "translationHash": {
+          "$ref": "#/$defs/sourceHash"
+        },
+        "gates": {
+          "$ref": "#/$defs/evidenceGates"
+        },
+        "limitations": {
+          "$ref": "#/$defs/evidenceLimitations"
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidenceFinding"
+          }
+        }
+      }
     }
   }
 }

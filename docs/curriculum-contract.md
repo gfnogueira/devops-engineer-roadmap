@@ -4,7 +4,7 @@ The Roadmap owns the canonical curriculum. C01 validates JSON structure; C02 add
 
 ## Localization overlays
 
-The structural contract below is English-only and stays at `schemaVersion` 1; `curriculum.schema.json` and the canonical records are unchanged. Translations are separate overlays with their own schema and version, described in [ADR 0001](adr/0001-curriculum-localization-overlays.md) and under [Localization overlay contract](#localization-overlay-contract). The infrastructure (schema, loader, validator, hash and tests) is implemented; the first reviewed `pt-BR` overlays (three competencies and the Foundations track) are included. Module overlays (complete translated Markdown modules) are supported by the contract as an additive extension of `localizationVersion` 1; three machine-assisted `pt-BR` draft module overlays (one per Foundations module) now exist; all remain `draft`, none is reviewed or publishable, and English stays canonical.
+The structural contract below is English-only and stays at `schemaVersion` 1; `curriculum.schema.json` and the canonical records are unchanged. Translations are separate overlays with their own schema and version, described in [ADR 0001](adr/0001-curriculum-localization-overlays.md) and under [Localization overlay contract](#localization-overlay-contract). The infrastructure (schema, loader, validator, hash and tests) is implemented; the first reviewed `pt-BR` overlays (three competencies and the Foundations track) are included. Module overlays (complete translated Markdown modules) are supported by the contract as an additive extension of `localizationVersion` 1; three machine-assisted `pt-BR` draft module overlays (one per Foundations module) now exist; all remain `draft`, none is reviewed or publishable, and English stays canonical. `localizationVersion` 2 adds an optional, hash-bound [publication record](#module-publication-records-localizationversion-2) for module overlays (ADR 0001, Amendment 2); the producer-side schema, validator and synthetic tests are implemented, but **no real publication record or evidence exists and no real translation has been approved for publication**.
 
 ## Run the checks
 
@@ -365,7 +365,7 @@ No new dependency is required for C06. Passing these checks does not establish e
 
 ## Localization overlay contract
 
-Implemented in MVP 0.4-B. The overlay contract is versioned independently (`localizationVersion`, currently `1`) from `schemaVersion` and `curriculumVersion`. Nothing here changes how the English curriculum is validated; the localization stage runs only after every canonical stage has passed, and only when `curriculum/locales/` exists.
+Implemented in MVP 0.4-B. The overlay contract is versioned independently (`localizationVersion`) from `schemaVersion` and `curriculumVersion`. Version `1` covers competency, track and module overlays; version `2` is defined for module overlays only and is described under [Module publication records](#module-publication-records-localizationversion-2). Both versions are validated by the same schema file, whose `$id` is unchanged. Nothing here changes how the English curriculum is validated; the localization stage runs only after every canonical stage has passed, and only when `curriculum/locales/` exists.
 
 ### Layout and schema
 
@@ -374,6 +374,7 @@ curriculum/schema/localization.schema.json
 curriculum/locales/<locale>/competencies/<competency-id>.json
 curriculum/locales/<locale>/tracks/<track-id>.json
 curriculum/locales/<locale>/modules/<competency-id>.json
+curriculum/locales/<locale>/publication/<competency-id>.json   (version 2 publication evidence)
 docs/locales/<locale>/modules/<competency-id>.md
 ```
 
@@ -462,7 +463,7 @@ Test vectors (from [the tests](../tests/localization.test.ts) and [the module te
 | `UNEXPECTED_ENTRY` | A stray file or directory, or a symbolic link, where only locale directories, `competencies/`, `modules/`, `tracks/`, `<id>.json` files (or, under `docs/locales/<locale>/`, `modules/<id>.md` files) are allowed. Nothing is read through it. |
 | `UNSUPPORTED_LOCALE` | A directory under `curriculum/locales/` or `docs/locales/` that is not a supported locale. |
 | `INVALID_JSON` | A file that does not parse; the parser message is not echoed. |
-| `UNSUPPORTED_LOCALIZATION_VERSION` | `localizationVersion` is present and not `1`; the file is not interpreted further. |
+| `UNSUPPORTED_LOCALIZATION_VERSION` | `localizationVersion` is present and not `1` or `2`, or is `2` on a competency or track overlay; the file is not interpreted further. |
 | `SCHEMA_VIOLATION` | Any structural error, including forbidden fields. |
 | `LOCALE_MISMATCH`, `KIND_MISMATCH`, `FILE_ID_MISMATCH` | The overlay disagrees with its directory or file name. |
 | `UNKNOWN_ID` | The competency, track or module does not exist. Overlays cannot create entities. |
@@ -478,9 +479,11 @@ Test vectors (from [the tests](../tests/localization.test.ts) and [the module te
 | `DUPLICATE_OVERLAY` | Two overlays for the same locale, kind and ID. |
 | `STALE_TRANSLATION` (warning) | `sourceHash` differs from the current English hash. |
 | `OUTDATED_REVIEWED_TRANSLATION` (error, strict only) | A `reviewed` overlay whose hash is stale. |
-| `DRAFT_NOT_PUBLISHABLE` (warning, strict only) | A `draft` overlay: valid, but a consumer must show English. |
+| `DRAFT_NOT_PUBLISHABLE` (warning, strict only) | A `draft` overlay without a publication record: valid, but a consumer must show English. |
 
-A translation is **publishable** only when it is `reviewed` and its hash matches. Missing translations are never an error in either mode; they are only counted as coverage.
+Version 2 publication codes are listed under [Module publication records](#module-publication-records-localizationversion-2).
+
+For competency, track and version 1 module overlays a translation is **publishable** only when it is `reviewed` and its hash matches. A version 2 module is publishable only through a valid, current publication record (see below). Missing translations are never an error in either mode; they are only counted as coverage.
 
 | Condition | Development (default) | Strict (`--strict-translations`) |
 | --- | --- | --- |
@@ -502,6 +505,171 @@ Structural parity is checked for every module overlay whose hash is **current**,
 
 This mapping is a **structural contract**: it states which translated heading corresponds to which English heading, using the validator's own anchor reader. It is **not** a guarantee of the heading IDs that Astro or any other renderer will generate. Slug rules for translated headings (accents, repeated headings, punctuation) can differ between renderers, so a future rendering integration must verify or generate its own anchors and must not assume the anchors returned here.
 
+### Module publication records (`localizationVersion` 2)
+
+Implements the producer side of [ADR 0001, Amendment 2](adr/0001-curriculum-localization-overlays.md#amendment-2-bounded-publication-of-ai-assisted-module-translations). Field names, basis values, the contract version, the gate revision and the evidence location below are the implemented contract. **No real module translation has a publication record or evidence; none is approved.** Competency and track overlays, and every version 1 overlay, keep the rules above unchanged.
+
+#### Overlay shape
+
+```json
+{
+  "localizationVersion": 2,
+  "kind": "module",
+  "locale": "pt-BR",
+  "id": "<competency-id>",
+  "status": "draft",
+  "provenance": {
+    "sourceHash": "sha256:<English module hash>",
+    "method": "machine-assisted",
+    "translatedBy": "<role or account identifier>"
+  },
+  "publication": {
+    "basis": "technical-gates",
+    "sourceHash": "sha256:<English module hash>",
+    "translationHash": "sha256:<translated Markdown hash>",
+    "gateRevision": 1,
+    "evidence": {
+      "path": "curriculum/locales/pt-BR/publication/<competency-id>.json",
+      "hash": "sha256:<evidence file hash>"
+    },
+    "approvedBy": "<maintainer account handle>",
+    "approvedAt": "YYYY-MM-DD"
+  }
+}
+```
+
+`publication` is optional. All seven fields are required when it is present and unknown fields are rejected. `status` and `provenance` keep their version 1 meaning: `status: reviewed`, `reviewedBy` and `reviewedAt` record a genuine human translation review only.
+
+| Field | Meaning and rule |
+| --- | --- |
+| `basis` | `human-review` (the translation has a genuine human review; requires `status: reviewed`) or `technical-gates` (AI-assisted publication under the gates of Amendment 2; requires `status: draft`). A reviewed translation cannot use `technical-gates`, and a draft cannot use `human-review`. |
+| `sourceHash` | The English module hash that was assessed. Must equal `provenance.sourceHash` and the hash recomputed from the current English Markdown. |
+| `translationHash` | The hash of the exact translated Markdown that was assessed, recomputed from `docs/locales/<locale>/modules/<id>.md`. |
+| `gateRevision` | The requirement set the evidence satisfies. Only revision `1` is supported. A revision is never edited: changing requirements adds a revision. |
+| `evidence.path` | Must be exactly `curriculum/locales/<locale>/publication/<id>.json`. |
+| `evidence.hash` | The hash of the evidence file as it was when the decision was made. |
+| `approvedBy` | Account handle (for example a GitHub handle, without `@`) of the person who made the **publication decision**. It is not a translation reviewer and is recorded independently of the spot-check performer. Display names and e-mail addresses are rejected. It is an **identity claim, not proof of authorization** (see [Approval authority](#approval-authority)). |
+| `approvedAt` | `YYYY-MM-DD` of that decision; must be a real calendar date and not earlier than any date in the evidence. |
+
+Values are recorded only for decisions that actually took place, on the date they took place. The validator never infers, defaults or synthesizes an identity, date or hash.
+
+#### Hashes and invalidation
+
+All three hashes use the module source algorithm and the shared function `textHash` in [the hash module](../scripts/localization-hash.ts) (`moduleSourceHash`, `moduleTranslationHash`, `publicationEvidenceHash`):
+
+```text
+"sha256:" + hex( SHA-256( UTF-8( NFC(whole file text) ) ) )
+```
+
+Files are decoded as strict UTF-8 and hashed exactly as decoded, including a leading byte-order mark. Line endings, trailing whitespace and a byte-order mark are significant, so adding or removing a mark after approval makes the record stale. (Version 1 structural parity checks keep their original reading of translated Markdown, with a leading mark removed; only the version 2 hash covers it.) The translated Markdown and the evidence must already be NFC (otherwise `NOT_NFC` or `PUBLICATION_EVIDENCE_INVALID`), so normalization never changes what is hashed for an accepted file. The result does not depend on the platform, file system or Git line-ending settings beyond the bytes checked out.
+
+- Any edit to the English module changes its hash: `PUBLICATION_SOURCE_STALE`.
+- Any edit to the translated Markdown changes its hash: `PUBLICATION_TRANSLATION_STALE`.
+- Any edit to the evidence after the decision: `PUBLICATION_EVIDENCE_HASH_MISMATCH`.
+- Updating the record hashes alone does not re-approve anything: the evidence still records the old hashes (`PUBLICATION_EVIDENCE_BINDING_MISMATCH`), and rewriting the evidence changes its hash. Re-publication requires new evidence and a new, real decision.
+
+A stale source or translation hash is a warning in development and an **error** with `--strict-translations`, like a stale `reviewed` translation. A stale evidence hash is an error in both modes. In every mode a stale record yields `publishable: false` (`publication-stale` or `publication-invalid`) and the module falls back to English: development severity only affects the exit status, never eligibility.
+
+#### Evidence file
+
+Evidence is versioned with the content it covers, at `curriculum/locales/<locale>/publication/<competency-id>.json`, and validated by `#/$defs/publicationEvidence` in [the localization schema](../curriculum/schema/localization.schema.json). It is structured data, not prose: each gate records a `result` (`pass` or `fail`) and a `performedAt` date.
+
+```json
+{
+  "evidenceVersion": 1,
+  "kind": "module-publication-evidence",
+  "locale": "pt-BR",
+  "id": "<competency-id>",
+  "basis": "technical-gates",
+  "gateRevision": 1,
+  "sourceHash": "sha256:…",
+  "translationHash": "sha256:…",
+  "gates": {
+    "structuralValidation": { "result": "pass", "performedAt": "YYYY-MM-DD", "command": "npm run validate:curriculum -- --strict-translations", "errorCount": 0 },
+    "mechanicalParity": { "result": "pass", "performedAt": "YYYY-MM-DD", "checks": ["inline-code", "numbers", "tables", "lists", "links"] },
+    "safetyDirectiveCoverage": { "result": "pass", "performedAt": "YYYY-MM-DD", "directives": [
+      { "id": "SD-1", "category": "stop-condition", "sourceLine": 42, "translationLine": 42 }
+    ] },
+    "fidelityAssessment": { "result": "pass", "performedAt": "YYYY-MM-DD", "assessor": "<model or session identifier>", "independence": "different-model" },
+    "securityAssessment": { "result": "pass", "performedAt": "YYYY-MM-DD", "assessor": "<model or session identifier>" },
+    "safetySpotCheck": { "result": "pass", "performedAt": "YYYY-MM-DD", "performedBy": "<spot-check performer handle>", "directiveIds": ["SD-1"], "isTranslationReview": false }
+  },
+  "limitations": {
+    "semanticCorrectnessProven": false,
+    "humanTranslationReview": false,
+    "translatedTextExecuted": false,
+    "statement": "<what was not established>"
+  },
+  "findings": [
+    { "id": "F-1", "gate": "fidelityAssessment", "target": "translation", "impact": "editorial", "disposition": "accepted", "rationale": "…", "decidedBy": "<maintainer handle>", "decidedAt": "YYYY-MM-DD" }
+  ]
+}
+```
+
+Gate revision 1 requires:
+
+| Basis | Required gates | Forbidden gates |
+| --- | --- | --- |
+| `technical-gates` | `structuralValidation`, `mechanicalParity`, `safetyDirectiveCoverage`, `fidelityAssessment`, `securityAssessment`, `safetySpotCheck` | `humanTranslationReview` |
+| `human-review` | `structuralValidation`, `humanTranslationReview` (its `reviewedBy` and `performedAt` must equal `provenance.reviewedBy` and `reviewedAt`) | none |
+
+The validator also checks, for evidence referenced by a record:
+
+- `locale`, `id`, `basis`, `gateRevision`, `sourceHash` and `translationHash` equal the record (`PUBLICATION_EVIDENCE_BINDING_MISMATCH`).
+- Every required gate is present with `result: pass`, and `structuralValidation.errorCount` is `0` (`PUBLICATION_GATE_FAILED`).
+- `limitations.semanticCorrectnessProven` is always `false`; `limitations.humanTranslationReview` is `true` only for `human-review` (`PUBLICATION_BASIS_MISMATCH`). The spot-check always has `isTranslationReview: false`, names its own `performedBy` handle, and references listed safety directives; directive IDs are unique and, for current content, point to non-blank lines of the English and translated files.
+- Findings: `impact` is one of `command-meaning`, `stop-condition`, `privilege-boundary`, `secret-handling`, `cleanup-scope`, `isolation`, `other-safety` (all **blocking**) or `editorial` (nonblocking). Any `open` finding, and any blocking finding with `disposition: accepted`, blocks publication (`UNRESOLVED_PUBLICATION_FINDING`): a blocking finding can only be `fixed`. Closed findings require `rationale`, `decidedBy` and `decidedAt`. Findings against the English source (`target: source`) block in the same way.
+- All dates are real calendar dates and none is later than `approvedAt`.
+
+Evidence must not contain credentials, tokens, private infrastructure details or personal data beyond account handles. Security findings are summarized ("SF-n fixed"), never described in exploitable detail. An evidence file that no record references is reported as `ORPHANED_PUBLICATION_EVIDENCE` (warning), is not interpreted and grants nothing; this keeps evidence available after unpublishing. Existing private project evidence is never copied into the repository automatically.
+
+#### Eligibility decision
+
+| Overlay | Result |
+| --- | --- |
+| Competency or track (version 1) | Unchanged: publishable only when `reviewed` and current. |
+| Module, version 1, `reviewed` and current | Publishable (`reviewed-current`), unchanged; no publication record is required or allowed. |
+| Module, version 1, `draft` | Not publishable (`draft`). |
+| Module, version 2, no `publication` | Not publishable: `draft`, or `no-publication-record` for `reviewed` (`PUBLICATION_RECORD_ABSENT`, strict warning). |
+| Module, version 2, valid and current `publication` | Publishable: `published-technical-gates` or `published-human-review`. |
+| Module, version 2, English or translation changed | Not publishable (`publication-stale`). |
+| Module, version 2, record, evidence, gates or findings invalid | Not publishable (`publication-invalid`); an error in both modes. |
+| `publication` under version 1 or without a version, malformed record, unsupported version | Error; the overlay is not interpreted and never falls back to a version 1 reading. |
+
+`validateLocalizationOverlays` and `validateLocalization` return these decisions as `eligibility` (one entry per overlay that passed the schema and file checks). Coverage counts keep their shape: a `technical-gates` publication is counted as `draft` (its review status) **and** `publishable`.
+
+| Code | Severity | When |
+| --- | --- | --- |
+| `INVALID_PUBLICATION_RECORD` | error | The record is malformed or incomplete, its `sourceHash` differs from `provenance.sourceHash`, its evidence path is not the expected one, or `approvedAt` is not a real date or precedes the evidence. |
+| `PUBLICATION_BASIS_MISMATCH` | error | Basis and `status` disagree, or the evidence implies a human translation review for `technical-gates`. |
+| `UNSUPPORTED_GATE_REVISION` | error | `gateRevision` is not a supported revision. |
+| `PUBLICATION_SOURCE_STALE`, `PUBLICATION_TRANSLATION_STALE` | warning; error in strict | A recorded hash no longer matches the current file. |
+| `PUBLICATION_EVIDENCE_MISSING` | error | The evidence file does not exist. |
+| `PUBLICATION_EVIDENCE_INVALID` | error | The evidence is not UTF-8, NFC, JSON or schema-valid, or its IDs, references, lines or dates are inconsistent. |
+| `PUBLICATION_EVIDENCE_HASH_MISMATCH` | error | The evidence changed after the decision. |
+| `PUBLICATION_EVIDENCE_BINDING_MISMATCH` | error | The evidence covers different content, basis, revision or reviewer. |
+| `PUBLICATION_GATE_FAILED` | error | A required gate is missing or did not pass. |
+| `UNRESOLVED_PUBLICATION_FINDING` | error | An open finding, or an accepted blocking finding. |
+| `PUBLICATION_RECORD_ABSENT` | warning, strict only | A version 2 `reviewed` module without a publication record. |
+| `ORPHANED_PUBLICATION_EVIDENCE` | warning | Evidence that no publication record references. |
+
+#### Responsibilities and limits of the checks
+
+- **Approval is a human act outside the validator.** Only the maintainer's explicit decision, recorded with real values, creates a publication record. Passing tests or validation never creates, implies or substitutes for that decision, and nothing in this repository writes a record automatically.
+- **A publication record is not a translation review.** `technical-gates` publication leaves `status: draft`; the safety spot-check is targeted and does not justify `status: reviewed`, `reviewedBy` or `reviewedAt`.
+- **Spot-check performer and approver are separate identities.** `gates.safetySpotCheck.performedBy` (in the evidence) and `publication.approvedBy` (in the record) are each required and recorded explicitly. They may name the same person or different people; neither is inferred, defaulted or copied from the other. The performer is bound to the decision by the evidence hash, and the approver by the record that carries that hash: changing either after the decision requires a new decision.
+- **What is verified:** shape, completeness, internal consistency, dates, the binding of record, evidence, English and translation by recomputed hashes, required gates per basis, and finding dispositions.
+- **What is not verified:** that the translation is semantically faithful; that any person or model actually performed a recorded gate, review, spot-check or decision; that an `approvedBy` handle belongs to an authorized maintainer (see [Approval authority](#approval-authority)); that `independence` is true; that dates are not in the future; or that commands in the translation were executed. These rest on repository access control, review of the commit that adds a record, and the honesty of the recorded evidence.
+- **Schema identifier:** the localization schema keeps `$id` `urn:devops-engineer-roadmap:localization:1`. The overlay version is carried by `localizationVersion`, and the schema remains backward compatible with every version 1 overlay. The Skill Tree consumer accepts the schema only when `$id` equals that value and otherwise ignores **all** overlays, so changing it would silently remove reviewed competency and track translations from the consumer; it changes only together with a coordinated consumer update.
+- **Consumers:** the Skill Tree must recompute the hashes itself and must not treat the presence of a record as sufficient. Version 2 overlays and the `publication/` directory are rejected by a consumer that understands only version 1, so consumer support must ship before any real record is committed for pinning.
+
+#### Approval authority
+
+`approvedBy` records **who claims** to have made the publication decision. It is not proof that the person was authorized, and the validator cannot establish authorization: a handle in a file can be written by anyone who can propose a change.
+
+- **Initial pilot:** only an explicit decision by the repository maintainer may authorize a publication. The decision is made and recorded by the maintainer, outside the validator; a record is accepted into the repository only through a change the maintainer makes or approves. Nothing in this repository creates, infers or completes a record.
+- **No approver allowlist exists at gate revision 1.** A deterministic allowlist was evaluated and not introduced: no maintainer identity is recorded in the repository today, and choosing the authorized handles, how they are changed and whether anyone besides the maintainer may approve are open policy decisions (ADR 0001, Amendment 2). An allowlist stored in the repository would also be editable in the same change that adds a record, so it would add no guarantee beyond repository access control. Introducing one requires a maintainer decision and a new gate revision; no role-management system is planned.
+
 ### Commands
 
 ```sh
@@ -511,7 +679,7 @@ npm run validate:curriculum -- --strict-translations
 
 Warnings go to standard error and do not change the exit status; errors fail the command at the `localization` stage with status `1`. When `curriculum/locales/` or `docs/locales/` exists, the success output adds a coverage line per locale (publishable, draft, outdated and missing counts for competencies, tracks and modules). An unknown option is rejected. Without either directory the command and its result are identical to before. Module coverage counts every competency module as translatable, so `missing` equals the number of modules without an overlay.
 
-Not implemented: reviewed (publishable) translated modules (the three `pt-BR` module overlays are unreviewed drafts), Markdown rendering, a renderer-compatible translated anchor policy, snapshot export of overlays, `curriculumVersion` policy for overlays, translation of code comments, and any consumer behavior. Competency and track hashes cover title and summary only, so a module edit does not make a competency overlay stale; module overlays have their own hash over the whole English Markdown.
+Not implemented: reviewed or published translated modules (the three `pt-BR` module overlays are unreviewed version 1 drafts with no publication record), consumer support for `localizationVersion` 2, Markdown rendering, a renderer-compatible translated anchor policy, snapshot export of overlays, `curriculumVersion` policy for overlays, translation of code comments, and any consumer behavior. Competency and track hashes cover title and summary only, so a module edit does not make a competency overlay stale; module overlays have their own hash over the whole English Markdown.
 
 ## Tool references
 

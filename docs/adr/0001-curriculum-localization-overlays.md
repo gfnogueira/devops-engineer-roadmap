@@ -52,6 +52,10 @@ Added after Amendment 1. The decisions above are kept unchanged and remain reada
 
 **Status of this amendment.** The publication **policy** ("Model B-bounded") was approved by the maintainer on 2026-11-27 (task L04-B0, based on the assessment L04-A). The **implementation contract** described below (record fields, gate revision, evidence location, contract version) is a **proposed implementation contract**: it is not approved in detail and is **not implemented**. No schema, validator, overlay, translated Markdown or consumer behavior changes because of this amendment. Until the contract is implemented in both repositories, the existing rules apply unchanged: only `status: reviewed` with a current source hash is publishable, and all three Foundations module translations remain `draft` and not publishable.
 
+*Implementation note (added later, task L04-C1): the producer side of this contract is now implemented as `localizationVersion` 2 in the Roadmap (schema, hash, validator and synthetic tests); the [curriculum contract](../curriculum-contract.md#module-publication-records-localizationversion-2) is authoritative for the implemented fields, gate revision 1 and the evidence location. Consumer support is not implemented, no real publication record or evidence exists, and no translation has been approved; the three Foundations module translations remain `draft` and unpublished.*
+
+*Maintainer decisions (added later, task L04-C1.1): the safety spot-check performer and the publication approver are recorded as separate, explicit identities and need not be the same person; `approvedBy` is an identity claim, not proof of authorization, and for the initial pilot only an explicit decision by the repository maintainer authorizes a publication. No approver allowlist exists at gate revision 1. See the [curriculum contract](../curriculum-contract.md#approval-authority).*
+
 **Scope.** `pt-BR` **module** translations only (`kind: module`). Competency and track overlays are unchanged and keep the original rules.
 
 ### Policy
