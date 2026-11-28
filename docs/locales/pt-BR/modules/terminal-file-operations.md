@@ -233,7 +233,7 @@ Se o shell do laboratório foi fechado, inicie um novo com o comando a seguir. S
 env ENV= HISTFILE= /bin/sh
 ```
 
-No bloco abaixo, **substitua o texto de exemplo entre aspas (`/replace-with-your-recorded-path/…`) pelo caminho absoluto exato do laboratório que você registrou**, mantendo as aspas. Não invente nem adivinhe um caminho. O texto de exemplo deliberadamente não identifica um espaço de trabalho real. Se você não guardou o caminho, localize e identifique seu laboratório antes de continuar; se não tiver certeza de qual é o seu laboratório, pare; não execute a limpeza em outro diretório.
+No bloco abaixo, **substitua o texto de exemplo entre aspas pelo caminho absoluto exato do laboratório que você registrou**, mantendo as aspas. Não invente nem adivinhe um caminho. O texto de exemplo deliberadamente não identifica um espaço de trabalho real. Se você não guardou o caminho, localize e identifique seu laboratório antes de continuar; não execute a limpeza em outro diretório.
 
 ```sh
 unset lab_root
@@ -279,7 +279,7 @@ else
 fi
 ```
 
-Remova primeiro os artefatos do desafio, se você os criou, usando a [limpeza do desafio](#limpeza-do-desafio). Remova qualquer relatório extra do laboratório somente depois de inspecionar o nome explícito do arquivo. Execute a limpeza somente no shell do laboratório e confirme que o diretório atual é o seu laboratório antes de remover qualquer coisa. Depois, execute cada um destes comandos separadamente, respondendo a cada pergunta somente depois de conferir o alvo. `rm -i` remove permanentemente estas entradas indicadas pelo nome quando você confirma; responda `n` e pare se o alvo da exclusão for incerto.
+Remova primeiro os artefatos do desafio, se você os criou, usando a [limpeza do desafio](#limpeza-do-desafio). Remova qualquer relatório extra do laboratório somente depois de inspecionar o nome explícito do arquivo. Depois, execute cada um destes comandos separadamente, respondendo a cada pergunta somente depois de conferir o alvo. `rm -i` remove permanentemente estas entradas indicadas pelo nome quando você confirma; responda `n` se o alvo da exclusão for incerto.
 
 ```sh
 rm -i './work/handoff notes.txt'
