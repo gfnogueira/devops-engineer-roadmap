@@ -108,7 +108,7 @@ ls -ld .
 
 O segundo caminho identifica seu diretório pessoal, geralmente em `/home` no Linux ou em `/Users` no macOS; use a saída real, não esses exemplos como um caminho para copiar. `ls -ld .` descreve esse diretório. Em um computador pessoal com um diretório pessoal local e não sincronizado, use-o como pai do novo laboratório. O exercício criará apenas o próprio diretório filho ali.
 
-Se o seu diretório pessoal for compartilhado, sincronizado, gerenciado ou um repositório, peça a um instrutor ou administrador que indique um diretório local gravável já existente. Para entrar nele, digite `cd`, um espaço e o caminho absoluto real entre aspas simples; depois execute `pwd -P` e confirme a localização. Não adivinhe um caminho nem altere suas permissões. Se não conseguir identificar um local adequado, pare antes da preparação.
+Se o seu diretório pessoal for compartilhado, sincronizado, gerenciado ou um repositório, peça a um instrutor ou administrador que indique um diretório local gravável já existente. Para entrar nele, digite `cd`, um espaço e o caminho absoluto real entre aspas simples; depois execute `pwd -P` e confirme a localização. Não adivinhe um caminho nem altere as permissões desse diretório. Se não conseguir identificar um local adequado, pare antes da preparação.
 
 Você acaba de praticar como identificar e mudar de localização antes de criar qualquer coisa. Os blocos que controlam configurações do shell e o tratamento de erros, mais adiante, são auxiliares de segurança: entenda quando parar, mas você não precisa memorizar a sintaxe de controle deles para demonstrar as operações com arquivos.
 
