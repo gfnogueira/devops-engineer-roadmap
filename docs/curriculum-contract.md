@@ -670,6 +670,32 @@ Evidence must not contain credentials, tokens, private infrastructure details or
 - **Initial pilot:** only an explicit decision by the repository maintainer may authorize a publication. The decision is made and recorded by the maintainer, outside the validator; a record is accepted into the repository only through a change the maintainer makes or approves. Nothing in this repository creates, infers or completes a record.
 - **No approver allowlist exists at gate revision 1.** A deterministic allowlist was evaluated and not introduced: no maintainer identity is recorded in the repository today, and choosing the authorized handles, how they are changed and whether anyone besides the maintainer may approve are open policy decisions (ADR 0001, Amendment 2). An allowlist stored in the repository would also be editable in the same change that adds a record, so it would add no guarantee beyond repository access control. Introducing one requires a maintainer decision and a new gate revision; no role-management system is planned.
 
+#### Gate revision 2 (policy defined, not implemented)
+
+[ADR 0001, Amendment 3](adr/0001-curriculum-localization-overlays.md#amendment-3-risk-based-publication-gate-revision-2) defines gate revision 2 as governance policy for the `technical-gates` basis. **It is not implemented.** Everything above describes the implemented contract: gate revision 1 is the only supported revision, a record or evidence with `gateRevision: 2` is rejected with `UNSUPPORTED_GATE_REVISION` in the producer and is a hard error in the Skill Tree, and no real publication record exists at either revision. The ADR is authoritative for the policy; the exact fields are settled by the implementation task.
+
+Summary of the policy:
+
+- **Four assurance layers**, recorded separately: automated technical validation, AI-assisted per-directive review, targeted human safety review, and the maintainer's publication authorization. An AI result is never a human result, and no layer substitutes for authorization.
+- **Two independent AI evaluation passes** with structured results per safety directive (`PASS`, `CLARIFICATION` or `FAIL`), preferably from different model families and never from the instance that produced the translation. Limited independence is disclosed and widens human review. AI results are advisory.
+- **A risk-based human-review set**: every AI `CLARIFICATION` or `FAIL`, every disagreement between passes, every directive whose text changed since the previous accepted assessment, every directive connected to a corrected blocking finding, and a module-specific critical-risk baseline chosen by risk before AI results are known. Each member needs a human `PASS` based on reading the English and Portuguese text; the review records `isTranslationReview: false`.
+- **A findings taxonomy** (translation, source-content, consumer implementation, contract-imposed limitation, test-coverage limitation) that keeps identifiers, aliases, impact and a resolution reference. A safety impact is never downgraded to `editorial`; a contract-imposed limitation with a safety impact can be accepted only with documented, human-checked Portuguese safety coverage.
+- **Whole-file hash binding**, unchanged: every AI and human result is bound to the same `(sourceHash, translationHash)` as the record and is invalidated by any change to either file. No reusable paragraph-level approval exists.
+- **Compatibility:** gate revision 1 stays valid and unchanged; gate revision 2 is opt-in through `gateRevision: 2` and a new evidence version; unknown revisions fail closed; producer support ships first, then consumer support, before any real gate revision 2 record is committed for pinning.
+
+Differences between the policy and the implemented validator (planned implementation work, not defects to hide):
+
+| Implemented at gate revision 1 | Required by gate revision 2 |
+| --- | --- |
+| `GATE_REQUIREMENTS` and the consumer's requirement table define revision `1` only | A revision `2` requirement set, identical in producer and consumer |
+| `evidenceVersion` is the constant `1` | A new evidence version for the structured layer B and C results |
+| `fidelityAssessment` has one assessor, one overall result and `independence` `different-model` or `separate-session` | At least two passes with per-directive results, model and version, timestamp, rationale, related findings, escalation flag and a disagreement check |
+| `safetySpotCheck` accepts any non-empty subset of listed directives with one overall result | One human result per directive of the human-review set, a recorded baseline with rationale, the trigger of each member, and a coverage check that the set is complete |
+| A finding's `target` is `source` or `translation`; a blocking finding can only be `fixed` | A finding class, aliases and a resolution reference; consumer findings without a producer target; acceptance of a contract-imposed limitation only under the conditions of the ADR |
+| `mechanicalParity` (for example inline code) is a recorded claim | Inline code parity recomputed by the validator |
+| In-page anchors are checked with the line-based reader only | A recorded, deterministic check against the consumer's rendered heading IDs |
+| No dangerous command detection | Advisory detection that feeds safety-directive coverage |
+
 ### Commands
 
 ```sh

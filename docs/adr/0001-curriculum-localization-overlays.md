@@ -1,6 +1,6 @@
 # ADR 0001: Curriculum localization overlays
 
-Status: **Architectural direction approved; MVP 0.4-B infrastructure implemented; module overlay contract added by [Amendment 1](#amendment-1-module-overlays).** The schema, loader, validator, hash and synthetic tests exist (see [Implementation status](#implementation-status)). Reviewed `pt-BR` overlays exist for the three Foundations competencies and the Foundations track (see the curriculum contract). *This record originally stated that no real translation existed; that was true at MVP 0.4-B and has since changed.* **No translated module exists**, and consumer integration, creating real translated modules and Markdown rendering remain **not authorized**. *A bounded publication policy for AI-assisted module translations was approved later and is recorded in [Amendment 2](#amendment-2-bounded-publication-of-ai-assisted-module-translations); its implementation contract is proposed, not implemented.*
+Status: **Architectural direction approved; MVP 0.4-B infrastructure implemented; module overlay contract added by [Amendment 1](#amendment-1-module-overlays).** The schema, loader, validator, hash and synthetic tests exist (see [Implementation status](#implementation-status)). Reviewed `pt-BR` overlays exist for the three Foundations competencies and the Foundations track (see the curriculum contract). *This record originally stated that no real translation existed; that was true at MVP 0.4-B and has since changed.* **No translated module exists**, and consumer integration, creating real translated modules and Markdown rendering remain **not authorized**. *A bounded publication policy for AI-assisted module translations was approved later and is recorded in [Amendment 2](#amendment-2-bounded-publication-of-ai-assisted-module-translations); its implementation contract is proposed, not implemented.* *A risk-based gate revision 2 was later formalized as governance policy in [Amendment 3](#amendment-3-risk-based-publication-gate-revision-2); it is not implemented, and gate revision 1 remains the only supported revision.*
 
 Numbering is local to this repository. Workspace-level records (for example the curriculum-contract ADR-0002 in the architecture register) are numbered independently.
 
@@ -147,6 +147,191 @@ Consumer messages that equate "shown in Portuguese" with "reviewed" must be rewo
 Exact field names and location of the publication record; basis values; contract version strategy; whether the human-reviewed path also requires a publication record and `translationHash`; evidence location (public repository versus private) and its format; gate revision numbering; final disclosure wording; who besides the maintainer may approve; and authorization to implement producer and consumer support.
 
 **Not changed by this amendment:** schemas, validators, translation metadata, translated Markdown, publication eligibility logic, the Skill Tree application and its snapshot pin. Producer/consumer impact: none until the contract is implemented; the update order above then applies.
+
+## Amendment 3: risk-based publication gate revision 2
+
+Added after Amendment 2 (task L04-D7, 2026-11-29). Amendments 1 and 2, their implementation notes and gate revision 1 are kept unchanged and remain in force.
+
+**Status of this amendment.** The maintainer approved proceeding with the gate revision 2 architecture described here, and this amendment formalizes it as **governance policy**. Gate revision 2 is **not implemented**: the schema, the producer validator, the producer tests and the Skill Tree consumer support gate revision 1 only and reject `gateRevision: 2` as unsupported. Field names given below are **proposed** and are settled only by the implementation task. This amendment authorizes no publication, no publication record, no evidence file, no human-review result, no finding disposition, no content change and no consumer change. It does not establish that the Terminal File Operations (TFO) pilot satisfies gate revision 2, or gate revision 1.
+
+**Scope.** `technical-gates` publication of `pt-BR` module translations (Amendment 2). The `human-review` basis, the version 1 `reviewed` path, and competency and track overlays are unchanged.
+
+**Problem addressed.** Gate revision 1 requires a `safetySpotCheck` gate that references at least one listed safety directive and records one overall result. It does not say **which** directives a human must inspect, does not record a result per directive, does not distinguish AI recommendations from human results per directive, and allows only `fixed` for a blocking finding, even when the finding is a limitation imposed by the contract itself (for example the rule that fenced code stays untranslated). A full human check of every directive of every module is costly, while an unconstrained "at least one directive" is too weak. Gate revision 2 replaces this with an explicit, risk-based selection rule and structured, layered evidence.
+
+### 1. Four assurance layers
+
+Publication under gate revision 2 rests on four independent layers. Evidence records each layer separately, with its own performer, date and result, so that no layer can be read as another.
+
+| Layer | Performed by | Establishes | Does not establish |
+| --- | --- | --- | --- |
+| A. Automated technical validation | Deterministic tooling in the producer and the consumer | Hash binding, structure, syntactic parity and record consistency, recomputed from the exact files | Meaning, fidelity or safety of translated prose |
+| B. AI-assisted semantic and operational safety review | At least two independent AI evaluation passes | An advisory, per-directive assessment of whether each safety directive keeps its meaning | Human judgment, translation review or approval |
+| C. Targeted human safety review | A named person who reads the English and Portuguese text | A human result for each directive in the human-review set (section 4) | A full translation review: it never justifies `status: reviewed`, `reviewedBy` or `reviewedAt` |
+| D. Explicit maintainer publication authorization | The repository maintainer | The decision to publish exactly the assessed pair of files | Anything the evidence does not show; authority is never inferred from layers A to C |
+
+Rules that apply to every layer:
+
+- An AI result is never represented as a human result. A human agreeing with an AI recommendation without reading the text is not a human result.
+- No layer substitutes for another. Passing layers A to C is technical eligibility; only layer D is publication authorization.
+- Every layer's result is bound to the same `(sourceHash, translationHash)` pair (section 7).
+
+### 2. Layer A: automated validation
+
+Each check is deterministic, runs on the exact files bound by the record and reports stable diagnostics. **Mandatory** checks must pass before publication. **Advisory** checks produce signals that feed layers B and C; they never make a module publishable by themselves and never replace a mandatory check.
+
+| Check | Class | Status at the time of this amendment |
+| --- | --- | --- |
+| English source hash and translation hash recomputed and equal to the record and evidence | Mandatory | Implemented (gate revision 1) |
+| Unicode NFC normalization and strict UTF-8 of the translation and the evidence | Mandatory | Implemented |
+| File structure: exactly one H1, identical ordered heading levels, positional mapping of objectives and completion-criteria headings | Mandatory | Implemented |
+| Fenced code parity: identical ordered blocks, info strings and bytes | Mandatory | Implemented |
+| Inline code parity: the ordered multiset of inline code spans per section matches, or each difference is listed and dispositioned | Mandatory | Planned; today `mechanicalParity` is a recorded claim, not recomputed by the validator |
+| External URL set parity | Mandatory | Implemented |
+| Relative links and cross-file anchors | Mandatory | Implemented (content stage) |
+| In-page anchors resolve in the producer's line-based reader | Mandatory | Implemented |
+| In-page anchors resolve against the consumer's rendered heading IDs | Mandatory before publication | Planned as a recorded, deterministic consumer build check (finding ST-02) |
+| Dangerous command detection: locate state-modifying, destructive, privilege-changing and network commands (for example `rm`, `rmdir`, `mv`, `cp`, `chmod`, `chown`, `sudo`, output redirection) in fences and inline code | Advisory | Planned |
+| Safety directive coverage: every inventory directive has an existing, non-blank English and Portuguese location; every directive in the human-review set has a human result; every fence or inline span flagged by dangerous command detection is associated with at least one directive or explicitly recorded as not safety-relevant | Mandatory | Partly implemented (unique IDs and non-blank lines); the rest is planned |
+| Numbers, tables and list structure per section | Advisory | Recorded claim; not recomputed |
+| Evidence schema validation | Mandatory | Implemented for evidence version 1; version 2 planned |
+| Publication record consistency (basis, status, dates, evidence path and hash, binding) | Mandatory | Implemented for gate revision 1 |
+| Producer/consumer compatibility: both sides support the gate revision, the evidence version and the shared hash test vectors | Mandatory | Implemented for gate revision 1; gate revision 2 planned |
+
+Parity checks establish that code, commands, links and structure were carried over **syntactically**. Equal command counts, byte-identical fences and matching links do not prove that the surrounding prose tells a learner when to run, stop, answer `n` or not act. That meaning is the subject of layers B and C.
+
+### 3. Layer B: AI-assisted review
+
+The AI review produces one structured result per identified safety directive, for each evaluation pass:
+
+| Field | Content |
+| --- | --- |
+| Directive ID | The inventory ID (for example `SD-43`) |
+| English location | Path and line of the canonical English text |
+| Portuguese location | Path and line of the translated text |
+| Source hash, translation hash | The pair the pass assessed; must equal the evidence binding |
+| Reviewer model and version | Exact model identifier and version, plus the evaluation pass |
+| Review timestamp | Date and time of the pass |
+| Result | `PASS`, `CLARIFICATION` or `FAIL` |
+| Rationale | Why the meaning is or is not preserved |
+| Relevant findings | Finding IDs connected to the directive |
+| Human escalation required | `true` whenever section 4 requires it |
+
+Independence:
+
+- At least **two independent evaluation passes** are required, preferably from **different model families**.
+- An evaluator must not be the model instance or session that generated or corrected the translation.
+- When independent models or families are unavailable, the evidence states the limitation explicitly (for example two passes of the same family in separate sessions). It never claims a degree of independence that did not exist. With limited independence, every directive of the highest severity tier of the inventory joins the human-review set, in addition to the triggers of section 4.
+
+Interpretation:
+
+- A **disagreement** is any directive for which the passes return different results. A disagreement triggers human review even when one pass returned `PASS`.
+- AI results are **advisory**. An AI `PASS` is never counted as a human `PASS`, never fills a human-review field and never resolves a finding.
+- An AI result is valid only for the exact pair of files it assessed. Any change to either file invalidates every AI result for that module.
+
+### 4. Layer C: risk-based human safety review
+
+The **human-review set** of a module is the union of these mandatory triggers:
+
+1. Any directive that any AI pass marked `CLARIFICATION` or `FAIL`.
+2. Any directive on which independent AI passes disagree.
+3. Any directive whose relevant English or Portuguese text changed after the previous accepted assessment of that module.
+4. Any directive connected to a blocking finding that was corrected.
+5. The module's **critical-risk baseline** (below).
+6. With limited AI independence, every directive of the highest severity tier (section 3).
+
+**Baseline selection policy (reusable for every module).** The baseline is a module-specific list, not a global list of IDs.
+
+- It is selected from the module's own safety-directive inventory by the risk of the instruction, **not** by AI outcomes, and it is recorded with a rationale per directive **before** the AI passes of the assessment are known. An AI `PASS` never removes a directive from the baseline.
+- Among the highest-severity directives, it covers at least each of these concerns that the module contains: an irreversible deletion or replacement; a privilege, permission or ownership change; a guard or STOP condition that gates a destructive step; the identification of a target or path on which a destructive step depends; secret handling; repository or filesystem isolation.
+- It names the directives that the maintainer judges most likely to cause data loss, privilege escalation, secret exposure or execution against the wrong target if mistranslated.
+- It is recorded in the evidence. Changing it for a later assessment requires a recorded rationale, and a directive is never dropped only because an earlier assessment passed.
+
+Requirements for a human result:
+
+- The performer reads the applicable English and Portuguese text of each directive in the set, in the exact files bound by the evidence, and records `PASS`, `FAIL` or `NEEDS_CLARIFICATION` per directive with their own notes, their handle and the date.
+- The performer computes the two hashes and confirms they match the binding before recording results.
+- The human safety review records `isTranslationReview: false`. It is not a translation review and is never described as one.
+- The gate passes only when **every** directive in the human-review set has a human `PASS`. A `FAIL` or `NEEDS_CLARIFICATION` blocks publication until it is resolved by a content change (which produces a new hash and a new assessment) or by a documented clarification that leads to a new human `PASS` on unchanged text.
+- Directives outside the human-review set are covered by layers A and B only. The evidence lists them as such; they are never reported as human-inspected.
+
+Because evidence is bound to whole files (section 7), any content change invalidates every earlier human result for the module, including results for passages that did not change, as already applied in task L04-D3. Trigger 3 makes the changed directives mandatory in the next human-review set; unchanged directives need new AI passes and enter the set only through another trigger.
+
+### 5. Findings taxonomy
+
+Every finding has exactly one **class**, which states where the problem is and how it can be resolved:
+
+| Class | Location of the problem | Resolution | Blocking |
+| --- | --- | --- | --- |
+| Translation finding | The translated Markdown | A correction (new `translationHash`) or, for editorial impact only, documented acceptance | Blocking when its impact is a safety impact (Amendment 2, section 3) |
+| Source-content finding | The canonical English module | A correction of the English source (new `sourceHash`, which invalidates the translation's evidence) or, for editorial impact only, documented acceptance | A blocking source finding blocks the translation too (Amendment 2, section 3) |
+| Consumer implementation finding | The Skill Tree (for example disclosure text or rendering) | A consumer change, identified by repository and commit, verified by consumer tests or build against the snapshot that would be pinned | Blocks publication until verified in the consumer revision that would be deployed |
+| Contract-imposed limitation | A rule of the localization contract (for example untranslated fenced code) that the translation cannot satisfy differently | Explicit maintainer acceptance with compensating Portuguese safety coverage (below) | Blocking until accepted under those conditions |
+| Test-coverage limitation | What the assessment could not establish (for example translated prose was not executed) | Explicit disclosure in the evidence limitations; it is not evidence of a defect | Not a defect; it must remain disclosed |
+
+Rules:
+
+- A finding keeps its **impact** (the existing impact vocabulary of gate revision 1). Changing the class never changes the impact, and a finding is never downgraded to `editorial` to satisfy a validator.
+- A blocking safety finding stays a publication blocker until it is legitimately resolved under this policy. For translation and source-content findings with a safety impact, the only resolution remains a correction (`fixed`), as in gate revision 1.
+- A **contract-imposed limitation with a safety impact** may be accepted only when: the maintainer explicitly accepts it with a rationale; the evidence names the Portuguese prose directives that carry the safety meaning instead; each of those directives is in the human-review set and has a human `PASS`; and the limitation is disclosed in the evidence. Its impact remains a safety impact, so it is never presented as editorial.
+- Historical findings are never erased. When a finding is migrated to this taxonomy it keeps its identifier, its aliases (for example ST-01 and MP-01 as parts of FA-04) and a **resolution reference**: the commit and repository of a correction, or the decision and evidence that accepted it. Identifiers are never reused.
+- A consumer finding is tracked without a producer `source`/`translation` target. It records the consumer repository, the commit that addresses it and the verification performed; it does not change the translation hash.
+- Every disposition records who decided it and when. An AI may prepare a disposition; it never records one on the maintainer's behalf.
+
+### 6. Known TFO cases
+
+The intended treatment of the current TFO cases is recorded here. Nothing below changes the current evidence, records a disposition or resolves a finding.
+
+| Case | Current state | Intended treatment under gate revision 2 |
+| --- | --- | --- |
+| FA-09 (alias SF-02) | The five `STOP:` messages and the diagnostic text inside fenced code stay in English because fenced-code parity is required; the failure paths are explained in Portuguese prose. | Candidate **contract-imposed limitation**. It is not marked fixed without a real correction and its impact is not silently downgraded. Acceptance requires the conditions of section 5, including explicit maintainer acceptance and documented Portuguese coverage of each failure path by directives with a human `PASS`. |
+| FA-14 / SD-16 | Translation corrected in producer commit `3d69df4` (`pt:111`); the formal disposition, its author and its date are not recorded. | Eligible for a `fixed` disposition, with the commit as resolution reference, once the maintainer records it. SD-16 stays in the human-review set (triggers 3 and 4). |
+| SD-43 (potential FA-15) | English: answer `n` when uncertain. Portuguese: answer `n` when the deletion target is uncertain. This is a potential narrowing of a safety directive. | A **planned content decision**: whether the Portuguese must restore the unrestricted English condition. `FA-15` is reserved for this potential translation finding; its impact and disposition are decided by the maintainer. The translation is not modified by this amendment. SD-43 is in the human-review set (trigger 1). |
+| SD-54 / FA-08 | The translation is faithful, but the English "Do not force recursive deletion" is itself ambiguous about unforced recursive deletion. | A **source-level decision** is required: keep the English as is (FA-08 then remains a translation finding for disposition, and SD-54 is judged by the human review), or correct the English source, which requires a source-content finding that references FA-08, a new `sourceHash`, a translation update and a new assessment. The English source is not modified by this amendment. SD-54 is in the human-review set (trigger 1). |
+| SF-03 | The Portuguese disclosure did not literally identify English as canonical. A correction exists in consumer commit `29b4912`. | **Consumer implementation finding**, resolved by reference to that commit once verified in the consumer revision that would be deployed; it is not forced into the producer `target` field. |
+| SF-04 | Neither the translated lesson nor its commands was executed. | **Test-coverage limitation**, not a translation defect. It stays disclosed (`translatedTextExecuted: false`). |
+| ST-02 | Accented in-page anchors are verified only by the producer's line-based reader. | Verified preferably by a **deterministic anchor check** against the consumer's rendered heading IDs, recorded in layer A, with traceability to ST-02. |
+
+**TFO pilot baseline.** For TFO, the maintainer set the critical-risk baseline to SD-13, SD-20, SD-21, SD-35, SD-42, SD-44, SD-45 and SD-51. The current assessment additionally escalates SD-16 (triggers 3 and 4), SD-43 and SD-54 (trigger 1). The resulting initial human-review candidate set is these **11 directives**. It is **provisional** until the final content and the final AI assessments exist; any further trigger adds to it. These IDs apply to TFO only and are not a requirement for any other module.
+
+**TFO state at the time of this amendment.** 41 required safety directives are inventoried; the current AI assessment recommends `PASS` for 39 and `CLARIFICATION` for SD-43 and SD-54. No directive has a human result and none is recorded as human-reviewed. 16 findings have no formal disposition. The English and Portuguese fenced code blocks are byte-identical. That assessment is not recorded as two independent evaluation passes, so layer B must be completed on the final content.
+
+### 7. Evidence and versioning
+
+Gate revision 2 keeps every safeguard of Amendment 2 and gate revision 1:
+
+- English remains canonical, and AI assistance is disclosed.
+- The human safety review records `isTranslationReview: false`; `technical-gates` publication keeps `status: draft`.
+- The record, the evidence and every layer's results are bound to the **whole** English file and the **whole** translated file by `sourceHash` and `translationHash`. Any change to either file invalidates the record and every AI and human result automatically.
+- Maintainer identity and dates are explicit for every disposition and for the publication decision; nothing is inferred, defaulted or back-filled.
+- Publication fails closed: a missing, stale, inconsistent or unsupported record or evidence never makes a translation eligible.
+- Technical eligibility (layers A to C) and publication authorization (layer D) stay separate.
+
+**Directive-level binding.** Each AI and human result names a directive, its English and Portuguese locations, and the `(sourceHash, translationHash)` pair it assessed. That pair must equal the evidence binding, and the locations are checked against those exact files. No per-paragraph or per-directive approval is reusable across file versions: this revision deliberately keeps whole-file binding. Reusable paragraph-level approvals would need precise validity and invalidation rules and a separate amendment.
+
+**Proposed evidence content** (names settled by the implementation task): a new evidence version carrying the per-directive results of each AI pass with model, version and timestamp; the recorded independence and any limitation; the baseline with its rationale; the human-review set with the trigger(s) of each member; one human result per member, with the performer, the date and the hashes the performer computed; findings with class, impact, disposition, aliases and resolution reference; and the limitations already required.
+
+### 8. Compatibility
+
+- **Gate revision 1 remains valid.** Its requirements are not edited, and an existing record and evidence at gate revision 1 keep their meaning.
+- **Gate revision 2 is opt-in**, selected only by an explicit `gateRevision: 2` in a versioned publication record and a matching evidence version.
+- **Unknown revisions fail closed.** A gate revision or evidence version that a validator does not support is an error in the producer and a hard error in the consumer, never a fallback to another revision. This is today's behavior for `gateRevision: 2`.
+- **Same semantics on both sides.** The producer and the Skill Tree implement the same requirement set for each revision, verified by shared synthetic fixtures.
+- **Update order.** (1) this governance amendment; (2) producer schema, validator and synthetic tests for gate revision 2, with gate revision 1 unchanged; (3) consumer support, documented in a Skill Tree ADR amendment, verified against the producer revision; (4) final TFO content decisions and AI passes; (5) the human safety review; (6) finding dispositions; (7) evidence and a publication record, under separate authorization; (8) snapshot re-pin and (9) deployment, each under separate authorization. No real gate revision 2 record is committed for pinning before the consumer can validate it.
+
+### 9. Learner-facing disclosure
+
+The disclosure keeps four facts distinct and never merges them:
+
+| Fact | May be stated when | Must never be stated as |
+| --- | --- | --- |
+| AI-assisted translation | Always, for `technical-gates` | — |
+| Automated technical and security checks | The evidence passed layers A and B | A guarantee of semantic correctness |
+| Targeted human safety review | The evidence contains human results for the human-review set | A full translation review, or "reviewed" or "approved" as a description of the translation |
+| Full human translation review | Only for the `human-review` basis | — |
+
+The current Skill Tree `technical-gates` notice (Skill Tree ADR 0005, Amendment 5, as revised by consumer commit `29b4912`) states AI assistance, technical and security checks and the absence of a full human translation review, and the Portuguese text identifies English as canonical. It remains truthful under gate revision 2, because it does not claim a human review. **Proposed, not authorized:** if the notice is to mention the targeted human safety review, the addition must say that selected safety-critical instructions were checked by a person against the English, and nothing more. A gate revision 2 notice needs its own maintainer decision and a separately authorized consumer change. The English `technical-gates` message does not itself call English canonical; its link label does ("Read the canonical English version"). Whether that satisfies Amendment 2, section 4 for the English text is left to the same decision.
+
+**Not changed by this amendment:** the localization schema, the producer validator and tests, the Skill Tree, translated or English Markdown, translation metadata, the human spot-check checklist, existing findings and evidence, publication records and snapshot pins. Producer/consumer impact: none until gate revision 2 is implemented; the update order above then applies.
 
 ## Context
 
