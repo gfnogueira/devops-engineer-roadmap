@@ -672,7 +672,7 @@ Evidence must not contain credentials, tokens, private infrastructure details or
 
 #### Gate revision 2 (policy defined, not implemented)
 
-[ADR 0001, Amendment 3](adr/0001-curriculum-localization-overlays.md#amendment-3-risk-based-publication-gate-revision-2) defines gate revision 2 as governance policy for the `technical-gates` basis. **It is not implemented.** Everything above describes the implemented contract: gate revision 1 is the only supported revision, a record or evidence with `gateRevision: 2` is rejected with `UNSUPPORTED_GATE_REVISION` in the producer and is a hard error in the Skill Tree, and no real publication record exists at either revision. The ADR is authoritative for the policy; the exact fields are settled by the implementation task.
+[ADR 0001, Amendment 3](adr/0001-curriculum-localization-overlays.md#amendment-3-risk-based-publication-gate-revision-2) defines gate revision 2 as governance policy for the `technical-gates` basis. **It is not implemented.** Everything above describes the implemented contract: gate revision 1 is the only supported revision, a record or evidence with `gateRevision: 2` is rejected with `UNSUPPORTED_GATE_REVISION` in the producer and is a hard error in the Skill Tree, and no real publication record exists at either revision. The ADR is authoritative for the policy. The evidence version 2 fields are now defined by the schema (see [Evidence version 2 schema](#evidence-version-2-schema)); the validator rules for gate revision 2 remain to be implemented.
 
 Summary of the policy:
 
@@ -688,13 +688,50 @@ Differences between the policy and the implemented validator (planned implementa
 | Implemented at gate revision 1 | Required by gate revision 2 |
 | --- | --- |
 | `GATE_REQUIREMENTS` and the consumer's requirement table define revision `1` only | A revision `2` requirement set, identical in producer and consumer |
-| `evidenceVersion` is the constant `1` | A new evidence version for the structured layer B and C results |
+| `evidenceVersion` is the constant `1` | Evidence version 2 is defined in the schema (see [Evidence version 2 schema](#evidence-version-2-schema)); the validator does not accept it yet |
 | `fidelityAssessment` has one assessor, one overall result and `independence` `different-model` or `separate-session` | At least two passes with per-directive results, model and version, timestamp, rationale, related findings, escalation flag and a disagreement check |
 | `safetySpotCheck` accepts any non-empty subset of listed directives with one overall result | One human result per directive of the human-review set, a recorded baseline with rationale, the trigger of each member, and a coverage check that the set is complete |
 | A finding's `target` is `source` or `translation`; a blocking finding can only be `fixed` | A finding class, aliases and a resolution reference; consumer findings without a producer target; acceptance of a contract-imposed limitation only under the conditions of the ADR |
 | `mechanicalParity` (for example inline code) is a recorded claim | Inline code parity recomputed by the validator |
 | In-page anchors are checked with the line-based reader only | A recorded, deterministic check against the consumer's rendered heading IDs |
 | No dangerous command detection | Advisory detection that feeds safety-directive coverage |
+
+#### Evidence version 2 schema
+
+The shape of gate revision 2 evidence is defined in [the localization schema](../curriculum/schema/localization.schema.json) and covered by synthetic schema tests (`tests/localization-evidence-v2.test.ts`). **Only the schema exists.** The producer validator's behavior is unchanged: it still validates evidence with `#/$defs/publicationEvidence` (version 1) and rejects `gateRevision: 2` with `UNSUPPORTED_GATE_REVISION`, so version 2 evidence can make nothing publishable. No real version 2 evidence exists.
+
+| Definition | Role |
+| --- | --- |
+| `publicationEvidence` | Evidence version 1, **unchanged**. Existing version 1 evidence keeps its meaning. |
+| `publicationEvidenceV2` | Evidence version 2: `evidenceVersion: 2`, `gateRevision: 2`, `basis: technical-gates` only. |
+| `publicationEvidenceVersioned` | Strict dispatch on `evidenceVersion`: `1` is read only as version 1 and only with `gateRevision: 1`; `2` only as version 2; any other value, or none, is rejected. Nothing is inferred or migrated between versions. |
+
+Version 2 top-level fields, all required, unknown fields rejected at every object boundary:
+
+| Field | Content |
+| --- | --- |
+| `locale`, `id`, `sourceHash`, `translationHash` | The whole-file binding, as in version 1. Every check and every AI and human result repeats `sourceHash` and `translationHash`; the validator will require each to equal this binding. There is no paragraph-level or per-directive evidence reuse. |
+| `safetyDirectives` | The module's own inventory: `id`, `category` (version 1 enum), `riskTier` (`critical`, `high`, `standard`; `critical` is the "highest severity tier" of the ADR) and line ranges in the English and translated files. Paths are not stored because the binding names the files. No directive ID is fixed by the schema. |
+| `automatedValidation` | Layer A. `mandatory` checks (`result` `pass` or `fail`) and `advisory` checks (`result` `no-signals` or `signals`, with a matching `signalCount`) are separate lists with disjoint `checkId` enums, so an advisory check can never count as a mandatory pass. Each check records `performedAt`, both hashes, a `verification` reference (`producer-command`, `consumer-check` at a full commit, or a hash-bound `artifact`) and related `findingIds`. **A recorded `pass` is a claim, not proof that the check ran**; the validator must recompute every check it implements. |
+| `aiReview` | Layer B. At least two `passes`; each names an `evaluator` (`actorKind: ai-model`, `provider`, `modelFamily`, `model`, `modelVersion`, `sessionId`, `participatedInTranslation`) and one result per directive: `directiveId`, `reviewedAt` (UTC timestamp), hashes, locations, `result` (`PASS`, `CLARIFICATION` or `FAIL`), `rationale`, `findingIds`, `humanEscalationRequired`. `independence.claimedLevel` is `strong`, `limited` or `insufficient`; `limited` and `insufficient` require a `limitationStatement`. |
+| `humanSafetyReview` | Layer C. `isTranslationReview: false`; the `criticalRiskBaseline` (recorded by a person, with a timestamp, a rationale per directive, its concerns, and `initial` or `revised` with the previous baseline and a rationale); the `reviewSet` with at least one typed trigger per member; and `results`, one per directive, by a `humanActor` (`actorKind: human`, account handle), with `reviewedOn`, `inspected: source-and-translation`, hashes, locations, `result` (`PASS`, `FAIL` or `NEEDS_CLARIFICATION`; a rationale is required unless `PASS`) and `findingIds`. An empty `results` list states honestly that no human result exists. |
+| `findings` | The complete audit trail. Each finding has its original `id`, `aliases`, a `class` (`translation`, `source-content`, `consumer-implementation`, `contract-imposed-limitation`, `test-coverage-limitation`), the version 1 `impact` vocabulary, `origin` (`this-assessment`, or `prior-assessment` with a hash-bound reference and the `originalImpact`, which must equal `impact`), an attributed `classHistory` that changes the class only, and a `disposition`. |
+| `limitations` | The version 1 statements (`semanticCorrectnessProven: false`, `humanTranslationReview: false`, `translatedTextExecuted`, `statement`) plus `entries`: one per limitation finding, naming its `findingId`, `impact`, `rationale`, `mitigatingControls` (description and compensating directive IDs) and `verification`. A `contract-imposed` entry also has the `contractRule`, at least one verification reference and an `acceptance` that is `pending` or `accepted` by a `humanActor` with date and rationale; with a safety impact it needs at least one compensating directive. A `test-coverage` entry has a `disclosure` and no acceptance. |
+
+Dispositions are tied to the class by the schema:
+
+| Class | Allowed dispositions |
+| --- | --- |
+| `translation`, `source-content` with a safety impact | `open`, `fixed` (producer commit and human decision) |
+| `translation`, `source-content` with `editorial` impact | `open`, `fixed`, `accepted` (human decision) |
+| `consumer-implementation` | `open`, `consumer-resolved` (consumer repository, full commit, `consumer-check` verification and human decision) |
+| `contract-imposed-limitation`, `test-coverage-limitation` | `open`, `recorded-as-limitation` (decided by the limitation entry; the finding stays in `findings`) |
+
+Every decision, acceptance, reclassification and baseline names a `humanActor`; an `aiActor` never fits those fields, and an AI result never fits a human result. The evidence has no publication authorization field: layer D stays in the publication record (`approvedBy`, `approvedAt`), and an evidence file that adds one is rejected.
+
+**Effective independence (validator rule, not implemented).** The validator will not trust `claimedLevel`. It will compute the effective level from the evaluator metadata of the passes that cover every inventory directive: **insufficient** when fewer than two such passes exist, when two passes share a `sessionId`, or when any pass has `participatedInTranslation: true`; **strong** when the qualifying passes come from at least two different `modelFamily` values; otherwise **limited**. A claim stronger than the computed level is an error; the effective level is the lower of the two. Insufficient fails the gate, and limited adds every `critical` directive to the required human-review set (trigger 6).
+
+**Other validator rules the schema cannot express (not implemented):** unique directive, finding, pass and check IDs; every referenced directive and finding exists; every AI pass covers every directive; locations equal the inventory, lie within the bound files and are non-blank with `startLine <= endLine`; all hashes equal the binding and the files; the required mandatory check set for gate revision 2 is present and passing; the computed human-review set (triggers 1 to 6 and compensating directives) is contained in `reviewSet`, each recorded trigger is true, and every member has exactly one human `PASS`; `humanEscalationRequired` is consistent; the baseline was recorded before every AI result; dates are real and not later than `approvedAt`; each limitation entry matches exactly one finding of a limitation class with the same impact and the right category; the `classHistory` chain ends at the current class; impacts are compared with any earlier evidence for the same finding IDs; and an `open` finding, a `pending` acceptance or a non-`PASS` human result blocks publication.
 
 ### Commands
 

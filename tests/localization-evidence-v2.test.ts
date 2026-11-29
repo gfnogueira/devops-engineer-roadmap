@@ -1,0 +1,442 @@
+import { readFileSync } from 'node:fs';
+import { Ajv2020 } from 'ajv/dist/2020.js';
+import type { ValidateFunction } from 'ajv/dist/2020.js';
+import { describe, expect, it } from 'vitest';
+
+// Schema-only tests for publication evidence version 2 (gate revision 2, ADR 0001 Amendment 3).
+// Every value is synthetic: no real module, hash, model session, reviewer or decision is used.
+// These tests check shape; cross-references and recomputation are validator work (not implemented).
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Fixture = Record<string, any>;
+
+const schema = JSON.parse(
+  readFileSync(new URL('../curriculum/schema/localization.schema.json', import.meta.url), 'utf8'),
+) as { $id: string };
+// Same options as the producer validator, so the definitions compile under strict mode.
+const ajv = new Ajv2020({
+  strict: true, allErrors: true, coerceTypes: false, useDefaults: false, removeAdditional: false, ownProperties: true,
+});
+ajv.addSchema(schema);
+const compile = (name: string): ValidateFunction => {
+  const validate = ajv.getSchema(`${schema.$id}#/$defs/${name}`);
+  if (validate === undefined) throw new Error(`Missing schema definition ${name}`);
+  return validate;
+};
+const versioned = compile('publicationEvidenceVersioned');
+const v1 = compile('publicationEvidence');
+const v2 = compile('publicationEvidenceV2');
+
+const SOURCE = `sha256:${'a'.repeat(64)}`;
+const TRANSLATION = `sha256:${'b'.repeat(64)}`;
+const ARTIFACT = { path: 'synthetic/assessment.md', hash: `sha256:${'c'.repeat(64)}` };
+const COMMIT = '0123456789abcdef0123456789abcdef01234567';
+const human = (handle = 'synthetic-maintainer'): Fixture => ({ actorKind: 'human', handle });
+const range = (line: number): Fixture => ({ startLine: line, endLine: line });
+
+function evidenceV1(): Fixture {
+  return {
+    evidenceVersion: 1, kind: 'module-publication-evidence', locale: 'pt-BR', id: 'a', basis: 'technical-gates', gateRevision: 1,
+    sourceHash: SOURCE, translationHash: TRANSLATION,
+    gates: {
+      structuralValidation: { result: 'pass', performedAt: '2026-01-10', command: 'npm run validate:curriculum -- --strict-translations', errorCount: 0 },
+      mechanicalParity: { result: 'pass', performedAt: '2026-01-10', checks: ['inline-code', 'links'] },
+      safetyDirectiveCoverage: { result: 'pass', performedAt: '2026-01-10', directives: [{ id: 'SD-1', category: 'stop-condition', sourceLine: 9, translationLine: 9 }] },
+      fidelityAssessment: { result: 'pass', performedAt: '2026-01-11', assessor: 'synthetic-model-b', independence: 'different-model' },
+      securityAssessment: { result: 'pass', performedAt: '2026-01-11', assessor: 'synthetic-model-c' },
+      safetySpotCheck: { result: 'pass', performedAt: '2026-01-12', performedBy: 'synthetic-maintainer', directiveIds: ['SD-1'], isTranslationReview: false },
+    },
+    limitations: { semanticCorrectnessProven: false, humanTranslationReview: false, translatedTextExecuted: false, statement: 'Synthetic statement.' },
+    findings: [{
+      id: 'F-1', gate: 'fidelityAssessment', target: 'translation', impact: 'editorial', disposition: 'accepted',
+      rationale: 'Synthetic wording preference.', decidedBy: 'synthetic-maintainer', decidedAt: '2026-01-12',
+    }],
+  };
+}
+
+const check = (checkId: string, result = 'pass'): Fixture => ({
+  checkId, result, performedAt: '2026-01-10T10:00:00Z', sourceHash: SOURCE, translationHash: TRANSLATION,
+  verification: { type: 'producer-command', command: 'npm run validate:curriculum -- --strict-translations' }, findingIds: [],
+});
+
+const aiResult = (directiveId: string, result: string, line: number, findingIds: string[] = []): Fixture => ({
+  directiveId, reviewedAt: '2026-01-11T09:00:00Z', sourceHash: SOURCE, translationHash: TRANSLATION,
+  sourceLocation: range(line), translationLocation: range(line), result,
+  rationale: 'Synthetic rationale.', findingIds, humanEscalationRequired: result !== 'PASS',
+});
+
+const aiPass = (passId: string, modelFamily: string, sessionId: string, results: Fixture[]): Fixture => ({
+  passId,
+  evaluator: {
+    actorKind: 'ai-model', provider: 'synthetic-provider', modelFamily, model: `synthetic-${modelFamily}`,
+    modelVersion: '1.0', sessionId, participatedInTranslation: false,
+  },
+  results,
+});
+
+const humanResult = (directiveId: string, line: number, result = 'PASS'): Fixture => ({
+  directiveId, reviewer: human('synthetic-reviewer'), reviewedOn: '2026-01-12', inspected: 'source-and-translation',
+  sourceHash: SOURCE, translationHash: TRANSLATION, sourceLocation: range(line), translationLocation: range(line),
+  result, findingIds: [],
+});
+
+const decision = (): Fixture => ({ decidedBy: human(), decidedAt: '2026-01-12', rationale: 'Synthetic decision rationale.' });
+
+/** A complete, schema-valid version 2 evidence record covering every structure at least once. */
+function evidenceV2(): Fixture {
+  return {
+    evidenceVersion: 2, kind: 'module-publication-evidence', locale: 'pt-BR', id: 'a', basis: 'technical-gates', gateRevision: 2,
+    sourceHash: SOURCE, translationHash: TRANSLATION,
+    safetyDirectives: [
+      { id: 'SD-1', category: 'stop-condition', riskTier: 'critical', sourceLocation: range(9), translationLocation: range(9) },
+      { id: 'SD-2', category: 'cleanup-boundary', riskTier: 'standard', sourceLocation: { startLine: 12, endLine: 13 }, translationLocation: { startLine: 12, endLine: 13 } },
+    ],
+    automatedValidation: {
+      mandatory: [
+        check('source-translation-hash-binding'),
+        { ...check('consumer-rendered-anchors'), verification: { type: 'consumer-check', repository: 'synthetic-consumer', commit: COMMIT, command: 'npm run build' } },
+      ],
+      advisory: [
+        { ...check('dangerous-command-detection', 'signals'), signalCount: 2, verification: { type: 'artifact', artifact: ARTIFACT } },
+        { ...check('numbers-tables-lists', 'no-signals'), signalCount: 0 },
+      ],
+    },
+    aiReview: {
+      passes: [
+        aiPass('pass-1', 'family-a', 'session-1', [aiResult('SD-1', 'PASS', 9), aiResult('SD-2', 'CLARIFICATION', 12, ['F-2'])]),
+        aiPass('pass-2', 'family-b', 'session-2', [aiResult('SD-1', 'PASS', 9), aiResult('SD-2', 'PASS', 12)]),
+      ],
+      independence: { claimedLevel: 'strong', rationale: 'Synthetic: two model families in separate sessions.' },
+    },
+    humanSafetyReview: {
+      isTranslationReview: false,
+      criticalRiskBaseline: {
+        recordedBy: human(), recordedAt: '2026-01-10T08:00:00Z', revision: { type: 'initial' },
+        directives: [{ directiveId: 'SD-1', concerns: ['destructive-step-guard'], rationale: 'Synthetic: guards a deletion.' }],
+      },
+      reviewSet: [
+        { directiveId: 'SD-1', triggers: [{ type: 'critical-risk-baseline' }, { type: 'contract-limitation-coverage', findingId: 'F-3' }] },
+        { directiveId: 'SD-2', triggers: [{ type: 'ai-clarification-or-fail' }, { type: 'ai-disagreement' }, { type: 'corrected-blocking-finding', findingId: 'F-1' }, { type: 'content-changed', previousAssessment: ARTIFACT }] },
+      ],
+      results: [humanResult('SD-1', 9), { ...humanResult('SD-2', 12, 'NEEDS_CLARIFICATION'), rationale: 'Synthetic: scope unclear.' }],
+    },
+    findings: [
+      {
+        id: 'F-1', aliases: ['ST-1', 'MP-1'], class: 'translation', impact: 'cleanup-scope', summary: 'Synthetic narrowed cleanup scope.',
+        identifiedBy: 'ai-review', directiveIds: ['SD-2'],
+        origin: { type: 'prior-assessment', reference: ARTIFACT, originalImpact: 'cleanup-scope' }, classHistory: [],
+        disposition: { disposition: 'fixed', resolution: { repository: 'devops-engineer-roadmap', commit: COMMIT }, decision: decision() },
+      },
+      {
+        id: 'F-2', aliases: [], class: 'translation', impact: 'editorial', summary: 'Synthetic wording.', identifiedBy: 'ai-review',
+        directiveIds: [], origin: { type: 'this-assessment' }, classHistory: [], disposition: { disposition: 'accepted', decision: decision() },
+      },
+      {
+        id: 'F-3', aliases: ['SF-9'], class: 'contract-imposed-limitation', impact: 'stop-condition', summary: 'Synthetic: fenced messages stay in English.',
+        identifiedBy: 'maintainer', directiveIds: ['SD-1'], origin: { type: 'prior-assessment', reference: ARTIFACT, originalImpact: 'stop-condition' },
+        classHistory: [{ fromClass: 'translation', toClass: 'contract-imposed-limitation', rationale: 'Synthetic: the contract forbids translating fences.', recordedBy: human(), recordedAt: '2026-01-11' }],
+        disposition: { disposition: 'recorded-as-limitation' },
+      },
+      {
+        id: 'F-4', aliases: [], class: 'consumer-implementation', impact: 'other-safety', summary: 'Synthetic disclosure wording.', identifiedBy: 'maintainer',
+        directiveIds: [], origin: { type: 'this-assessment' }, classHistory: [],
+        disposition: {
+          disposition: 'consumer-resolved', decision: decision(),
+          resolution: { repository: 'synthetic-consumer', commit: COMMIT, verification: { type: 'consumer-check', repository: 'synthetic-consumer', commit: COMMIT, command: 'npm test' } },
+        },
+      },
+      {
+        id: 'F-5', aliases: [], class: 'test-coverage-limitation', impact: 'editorial', summary: 'Synthetic: translated text not executed.',
+        identifiedBy: 'automated-validation', directiveIds: [], origin: { type: 'this-assessment' }, classHistory: [],
+        disposition: { disposition: 'recorded-as-limitation' },
+      },
+      {
+        id: 'F-6', aliases: [], class: 'source-content', impact: 'isolation', summary: 'Synthetic ambiguous English directive.',
+        identifiedBy: 'human-safety-review', directiveIds: ['SD-2'], origin: { type: 'this-assessment' }, classHistory: [],
+        disposition: { disposition: 'open' },
+      },
+    ],
+    limitations: {
+      semanticCorrectnessProven: false, humanTranslationReview: false, translatedTextExecuted: false,
+      statement: 'Synthetic: semantic correctness is not proven and the translated text was not executed.',
+      entries: [
+        {
+          category: 'contract-imposed', findingId: 'F-3', impact: 'stop-condition', contractRule: 'Fenced code stays untranslated (Amendment 1, item 7).',
+          rationale: 'Synthetic rationale.', mitigatingControls: { description: 'Translated prose explains each failure path.', compensatingDirectiveIds: ['SD-1'] },
+          verification: [{ type: 'artifact', artifact: ARTIFACT }],
+          acceptance: { status: 'accepted', acceptedBy: human(), acceptedAt: '2026-01-12', rationale: 'Synthetic acceptance.' },
+        },
+        {
+          category: 'test-coverage', findingId: 'F-5', impact: 'editorial', rationale: 'Synthetic rationale.',
+          mitigatingControls: { description: 'Synthetic: English lesson executed separately.', compensatingDirectiveIds: [] },
+          verification: [], disclosure: 'The translated text was not executed.',
+        },
+      ],
+    },
+  };
+}
+
+const errorsOf = (validate: ValidateFunction, data: unknown): string[] =>
+  validate(data) ? [] : (validate.errors ?? []).map((e) => `${e.instancePath} ${e.keyword}`);
+
+function expectValid(data: unknown, validate = versioned): void {
+  expect(errorsOf(validate, data)).toEqual([]);
+}
+function expectInvalid(data: unknown, path?: string, validate = versioned): void {
+  const errors = errorsOf(validate, data);
+  expect(errors.length).toBeGreaterThan(0);
+  if (path !== undefined) expect(errors.some((e) => e.startsWith(`${path} `))).toBe(true);
+}
+function mutate(edit: (e: Fixture) => void, base: () => Fixture = evidenceV2): Fixture {
+  const data = structuredClone(base());
+  edit(data);
+  return data;
+}
+
+describe('evidence version dispatch', () => {
+  it('compiles every schema definition under strict options, as producer and consumer compile it', () => {
+    const definitions = Object.keys((schema as unknown as { $defs: Record<string, unknown> }).$defs);
+    expect(definitions).toEqual(expect.arrayContaining(['publicationEvidence', 'publicationEvidenceV2', 'publicationEvidenceVersioned']));
+    for (const name of definitions) expect(() => compile(name)).not.toThrow();
+    expect(() => new Ajv2020({ allErrors: true, strict: true }).compile(schema)).not.toThrow();
+  });
+
+  it('accepts existing evidence version 1 unchanged through both the version 1 and the dispatching definition', () => {
+    const data = evidenceV1();
+    const before = structuredClone(data);
+    expectValid(data, v1);
+    expectValid(data);
+    expect(data).toEqual(before);
+  });
+
+  it('accepts a complete evidence version 2 record', () => {
+    expectValid(evidenceV2(), v2);
+    expectValid(evidenceV2());
+  });
+
+  it('rejects unsupported, missing or non-integer evidence versions', () => {
+    for (const version of [0, 3, 99, '2', 2.5, null]) expectInvalid(mutate((e) => { e.evidenceVersion = version; }), '/evidenceVersion');
+    expectInvalid(mutate((e) => { delete e.evidenceVersion; }));
+  });
+
+  it('never migrates implicitly: each version is read only with its own shape and gate revision', () => {
+    expectInvalid(mutate((e) => { e.evidenceVersion = 2; }, evidenceV1));
+    expectInvalid(mutate((e) => { e.evidenceVersion = 1; }));
+    expectInvalid(mutate((e) => { e.gateRevision = 2; }, evidenceV1), '/gateRevision');
+    expectInvalid(mutate((e) => { e.gateRevision = 1; }), '/gateRevision');
+    expectInvalid(mutate((e) => { e.basis = 'human-review'; }), '/basis');
+  });
+
+  it('keeps the version 1 definition exactly as before: it rejects version 2 evidence', () => {
+    expectInvalid(evidenceV2(), '', v1);
+  });
+});
+
+describe('evidence version 2: required fields and unknown properties', () => {
+  const requiredTopLevel = [
+    'evidenceVersion', 'kind', 'locale', 'id', 'basis', 'gateRevision', 'sourceHash', 'translationHash',
+    'safetyDirectives', 'automatedValidation', 'aiReview', 'humanSafetyReview', 'findings', 'limitations',
+  ];
+  it.each(requiredTopLevel)('rejects evidence without %s', (field) => {
+    expectInvalid(mutate((e) => { delete e[field]; }), undefined, v2);
+  });
+
+  it('rejects missing nested fields', () => {
+    expectInvalid(mutate((e) => { delete e.automatedValidation.mandatory[0].verification; }), '/automatedValidation/mandatory/0');
+    expectInvalid(mutate((e) => { delete e.aiReview.passes[0].results[0].sourceHash; }), '/aiReview/passes/0/results/0');
+    expectInvalid(mutate((e) => { delete e.aiReview.passes[0].results[0].rationale; }), '/aiReview/passes/0/results/0');
+    expectInvalid(mutate((e) => { delete e.humanSafetyReview.results[0].translationHash; }), '/humanSafetyReview/results/0');
+    expectInvalid(mutate((e) => { delete e.humanSafetyReview.criticalRiskBaseline.revision; }), '/humanSafetyReview/criticalRiskBaseline');
+    expectInvalid(mutate((e) => { delete e.findings[0].aliases; }), '/findings/0');
+    expectInvalid(mutate((e) => { delete e.findings[0].origin; }), '/findings/0');
+    expectInvalid(mutate((e) => { delete e.safetyDirectives[0].riskTier; }), '/safetyDirectives/0');
+  });
+
+  it('rejects unknown properties at every object boundary', () => {
+    const cases: [string, (e: Fixture) => void][] = [
+      ['', (e) => { e.extra = true; }],
+      ['/automatedValidation', (e) => { e.automatedValidation.extra = []; }],
+      ['/automatedValidation/mandatory/0', (e) => { e.automatedValidation.mandatory[0].extra = 1; }],
+      ['/aiReview/passes/0/evaluator', (e) => { e.aiReview.passes[0].evaluator.extra = 'x'; }],
+      ['/aiReview/passes/0/results/0', (e) => { e.aiReview.passes[0].results[0].extra = 'x'; }],
+      ['/humanSafetyReview', (e) => { e.humanSafetyReview.extra = 'x'; }],
+      ['/humanSafetyReview/results/0', (e) => { e.humanSafetyReview.results[0].extra = 'x'; }],
+      ['/findings/0', (e) => { e.findings[0].extra = 'x'; }],
+      ['/findings/0/disposition', (e) => { e.findings[0].disposition.extra = 'x'; }],
+      ['/limitations', (e) => { e.limitations.extra = 'x'; }],
+      ['/limitations/entries/0', (e) => { e.limitations.entries[0].extra = 'x'; }],
+    ];
+    for (const [path, edit] of cases) expectInvalid(mutate(edit), path);
+  });
+
+  it('rejects abbreviated commits, non-UTC timestamps and malformed hashes', () => {
+    expectInvalid(mutate((e) => { e.findings[0].disposition.resolution.commit = '3d69df4'; }), '/findings/0/disposition/resolution/commit');
+    expectInvalid(mutate((e) => { e.aiReview.passes[0].results[0].reviewedAt = '2026-01-11T09:00:00+01:00'; }), '/aiReview/passes/0/results/0/reviewedAt');
+    expectInvalid(mutate((e) => { e.automatedValidation.mandatory[0].sourceHash = 'sha256:short'; }), '/automatedValidation/mandatory/0/sourceHash');
+  });
+});
+
+describe('evidence version 2: automated validation', () => {
+  it('keeps mandatory and advisory checks separate', () => {
+    expectInvalid(mutate((e) => { e.automatedValidation.mandatory.push(check('dangerous-command-detection')); }), '/automatedValidation/mandatory/2/checkId');
+    expectInvalid(mutate((e) => { e.automatedValidation.advisory.push({ ...check('fenced-code-parity', 'no-signals'), signalCount: 0 }); }), '/automatedValidation/advisory/2/checkId');
+  });
+
+  it('gives advisory checks no pass result, and ties the signal count to the result', () => {
+    expectInvalid(mutate((e) => { e.automatedValidation.advisory[1].result = 'pass'; }), '/automatedValidation/advisory/1/result');
+    expectInvalid(mutate((e) => { e.automatedValidation.advisory[1].signalCount = 3; }), '/automatedValidation/advisory/1/signalCount');
+    expectInvalid(mutate((e) => { e.automatedValidation.advisory[0].signalCount = 0; }), '/automatedValidation/advisory/0/signalCount');
+  });
+
+  it('rejects an unknown check identifier or result', () => {
+    expectInvalid(mutate((e) => { e.automatedValidation.mandatory[0].checkId = 'trust-me'; }), '/automatedValidation/mandatory/0/checkId');
+    expectInvalid(mutate((e) => { e.automatedValidation.mandatory[0].result = 'PASS'; }), '/automatedValidation/mandatory/0/result');
+    expectInvalid(mutate((e) => { e.automatedValidation.mandatory = []; }), '/automatedValidation/mandatory');
+  });
+});
+
+describe('evidence version 2: AI review', () => {
+  it('rejects an invalid directive result', () => {
+    for (const result of ['pass', 'NEEDS_CLARIFICATION', 'UNKNOWN', '']) {
+      expectInvalid(mutate((e) => { e.aiReview.passes[0].results[0].result = result; }), '/aiReview/passes/0/results/0/result');
+    }
+  });
+
+  it('requires at least two evaluation passes', () => {
+    expectInvalid(mutate((e) => { e.aiReview.passes.pop(); }), '/aiReview/passes');
+  });
+
+  it.each(['provider', 'modelFamily', 'model', 'modelVersion', 'sessionId', 'participatedInTranslation'])(
+    'rejects an evaluator without independence metadata field %s', (field) => {
+      expectInvalid(mutate((e) => { delete e.aiReview.passes[1].evaluator[field]; }), '/aiReview/passes/1/evaluator');
+    },
+  );
+
+  it('requires a limitation statement for limited or insufficient independence and rejects unknown levels', () => {
+    expectInvalid(mutate((e) => { e.aiReview.independence = { claimedLevel: 'limited', rationale: 'Same family.' }; }), '/aiReview/independence');
+    expectInvalid(mutate((e) => { e.aiReview.independence = { claimedLevel: 'insufficient', rationale: 'One session.' }; }), '/aiReview/independence');
+    expectInvalid(mutate((e) => { e.aiReview.independence = { claimedLevel: 'total', rationale: 'x' }; }), '/aiReview/independence');
+    expectInvalid(mutate((e) => { delete e.aiReview.independence; }), '/aiReview');
+    expectValid(mutate((e) => { e.aiReview.independence = { claimedLevel: 'limited', rationale: 'Same family, separate sessions.', limitationStatement: 'Synthetic limitation.' }; }));
+  });
+
+  it('never accepts an AI evaluator as a human or a human as an AI evaluator', () => {
+    expectInvalid(mutate((e) => { e.aiReview.passes[0].evaluator = human(); }), '/aiReview/passes/0/evaluator');
+    expectInvalid(mutate((e) => { e.aiReview.passes[0].evaluator.actorKind = 'human'; }), '/aiReview/passes/0/evaluator/actorKind');
+  });
+});
+
+describe('evidence version 2: human safety review', () => {
+  const aiAsHuman = (): Fixture => ({ ...evidenceV2().aiReview.passes[0].evaluator });
+
+  it('rejects AI review represented as human review', () => {
+    expectInvalid(mutate((e) => { e.humanSafetyReview.results[0].reviewer = aiAsHuman(); }), '/humanSafetyReview/results/0/reviewer');
+    expectInvalid(mutate((e) => { e.humanSafetyReview.results[0].reviewer.actorKind = 'ai-model'; }), '/humanSafetyReview/results/0/reviewer/actorKind');
+    expectInvalid(mutate((e) => { e.humanSafetyReview.results[0].result = 'CLARIFICATION'; }), '/humanSafetyReview/results/0/result');
+    expectInvalid(mutate((e) => { e.humanSafetyReview.results[0].model = 'synthetic-family-a'; }), '/humanSafetyReview/results/0');
+    expectInvalid(mutate((e) => { e.humanSafetyReview.results.push(aiResult('SD-1', 'PASS', 9)); }), '/humanSafetyReview/results/2');
+    expectInvalid(mutate((e) => { e.humanSafetyReview.criticalRiskBaseline.recordedBy = aiAsHuman(); }), '/humanSafetyReview/criticalRiskBaseline/recordedBy');
+  });
+
+  it('is never a translation review and records inspection of both texts', () => {
+    expectInvalid(mutate((e) => { e.humanSafetyReview.isTranslationReview = true; }), '/humanSafetyReview/isTranslationReview');
+    expectInvalid(mutate((e) => { e.humanSafetyReview.results[0].inspected = 'translation'; }), '/humanSafetyReview/results/0/inspected');
+    expectInvalid(mutate((e) => { e.humanSafetyReview.results[0].reviewer = { actorKind: 'human', handle: 'Synthetic Person <x@example.com>' }; }), '/humanSafetyReview/results/0/reviewer/handle');
+  });
+
+  it('requires a rationale for every non-PASS human result', () => {
+    expectInvalid(mutate((e) => { delete e.humanSafetyReview.results[1].rationale; }), '/humanSafetyReview/results/1');
+    expectInvalid(mutate((e) => { e.humanSafetyReview.results[0].result = 'FAIL'; }), '/humanSafetyReview/results/0');
+  });
+
+  it('allows evidence that honestly records no human result yet', () => {
+    expectValid(mutate((e) => { e.humanSafetyReview.results = []; }));
+  });
+
+  it('requires a trigger for every review-set member and rejects unknown triggers', () => {
+    expectInvalid(mutate((e) => { e.humanSafetyReview.reviewSet[0].triggers = []; }), '/humanSafetyReview/reviewSet/0/triggers');
+    expectInvalid(mutate((e) => { e.humanSafetyReview.reviewSet[0].triggers = [{ type: 'ai-pass' }]; }), '/humanSafetyReview/reviewSet/0/triggers/0');
+    expectInvalid(mutate((e) => { e.humanSafetyReview.reviewSet[1].triggers = [{ type: 'content-changed' }]; }), '/humanSafetyReview/reviewSet/1/triggers/0');
+    expectInvalid(mutate((e) => { e.humanSafetyReview.reviewSet[1].triggers = [{ type: 'corrected-blocking-finding' }]; }), '/humanSafetyReview/reviewSet/1/triggers/0');
+  });
+
+  it('requires a rationale for a revised baseline', () => {
+    expectInvalid(mutate((e) => { e.humanSafetyReview.criticalRiskBaseline.revision = { type: 'revised', previous: ARTIFACT }; }), '/humanSafetyReview/criticalRiskBaseline/revision');
+    expectValid(mutate((e) => { e.humanSafetyReview.criticalRiskBaseline.revision = { type: 'revised', previous: ARTIFACT, rationale: 'Synthetic.' }; }));
+  });
+});
+
+describe('evidence version 2: findings', () => {
+  it('rejects an invalid finding class or impact', () => {
+    for (const value of ['editorial', 'source', 'security', '']) expectInvalid(mutate((e) => { e.findings[1].class = value; }), '/findings/1/class');
+    expectInvalid(mutate((e) => { e.findings[1].impact = 'cosmetic'; }), '/findings/1/impact');
+  });
+
+  it('never downgrades a carried-over safety impact, and keeps every original impact exactly', () => {
+    expectInvalid(mutate((e) => { e.findings[0].impact = 'editorial'; }), '/findings/0/impact');
+    expectInvalid(mutate((e) => { e.findings[0].impact = 'isolation'; }), '/findings/0/impact');
+    expectInvalid(mutate((e) => { e.findings[2].impact = 'editorial'; }), '/findings/2/impact');
+  });
+
+  it('allows only fixed for a translation or source-content finding with a safety impact', () => {
+    expectInvalid(mutate((e) => { e.findings[0].disposition = { disposition: 'accepted', decision: decision() }; }), '/findings/0/disposition/disposition');
+    expectInvalid(mutate((e) => { e.findings[5].disposition = { disposition: 'accepted', decision: decision() }; }), '/findings/5/disposition/disposition');
+    expectInvalid(mutate((e) => { e.findings[5].disposition = { disposition: 'recorded-as-limitation' }; }), '/findings/5/disposition/disposition');
+  });
+
+  it('matches dispositions to the finding class', () => {
+    expectInvalid(mutate((e) => { e.findings[3].disposition = evidenceV2().findings[0].disposition; }), '/findings/3/disposition/disposition');
+    expectInvalid(mutate((e) => { e.findings[2].disposition = evidenceV2().findings[0].disposition; }), '/findings/2/disposition/disposition');
+    expectInvalid(mutate((e) => { e.findings[4].disposition = { disposition: 'accepted', decision: decision() }; }), '/findings/4/disposition/disposition');
+    expectInvalid(mutate((e) => { e.findings[1].disposition = { disposition: 'recorded-as-limitation' }; }), '/findings/1/disposition/disposition');
+  });
+
+  it('requires a human decision and a resolution reference for closed findings', () => {
+    expectInvalid(mutate((e) => { delete e.findings[0].disposition.decision; }), '/findings/0/disposition');
+    expectInvalid(mutate((e) => { delete e.findings[0].disposition.resolution; }), '/findings/0/disposition');
+    expectInvalid(mutate((e) => { e.findings[1].disposition.decision.decidedBy = aiPass('p', 'f', 's', []).evaluator; }), '/findings/1/disposition/decision/decidedBy');
+    expectInvalid(mutate((e) => { e.findings[3].disposition.resolution.verification = { type: 'producer-command', command: 'npm test' }; }), '/findings/3/disposition/resolution/verification');
+    expectInvalid(mutate((e) => { e.findings[0].disposition = { disposition: 'open', decision: decision() }; }), '/findings/0/disposition');
+  });
+
+  it('records reclassification as an attributed human change', () => {
+    expectInvalid(mutate((e) => { delete e.findings[2].classHistory[0].recordedBy; }), '/findings/2/classHistory/0');
+    expectInvalid(mutate((e) => { e.findings[2].classHistory[0].impact = 'editorial'; }), '/findings/2/classHistory/0');
+  });
+});
+
+describe('evidence version 2: limitations', () => {
+  it('rejects an invalid limitation structure', () => {
+    expectInvalid(mutate((e) => { e.limitations.entries[0].category = 'contract'; }), '/limitations/entries/0');
+    expectInvalid(mutate((e) => { delete e.limitations.entries[0].findingId; }), '/limitations/entries/0');
+    expectInvalid(mutate((e) => { delete e.limitations.entries[0].contractRule; }), '/limitations/entries/0');
+    expectInvalid(mutate((e) => { e.limitations.entries[0].verification = []; }), '/limitations/entries/0');
+    expectInvalid(mutate((e) => { e.limitations.entries[1].acceptance = { status: 'pending' }; }), '/limitations/entries/1');
+    expectInvalid(mutate((e) => { delete e.limitations.entries[1].disclosure; }), '/limitations/entries/1');
+  });
+
+  it('requires compensating directives for a safety-impact contract-imposed limitation', () => {
+    expectInvalid(mutate((e) => { e.limitations.entries[0].mitigatingControls.compensatingDirectiveIds = []; }), '/limitations/entries/0');
+  });
+
+  it('requires complete human acceptance fields and never accepts AI acceptance', () => {
+    for (const field of ['acceptedBy', 'acceptedAt', 'rationale']) {
+      expectInvalid(mutate((e) => { delete e.limitations.entries[0].acceptance[field]; }), '/limitations/entries/0');
+    }
+    expectInvalid(mutate((e) => { e.limitations.entries[0].acceptance.acceptedBy = aiPass('p', 'f', 's', []).evaluator; }), '/limitations/entries/0');
+    expectValid(mutate((e) => { e.limitations.entries[0].acceptance = { status: 'pending' }; }));
+  });
+
+  it('keeps the gate revision 1 limitation statements and never claims a human translation review', () => {
+    expectInvalid(mutate((e) => { e.limitations.semanticCorrectnessProven = true; }), '/limitations/semanticCorrectnessProven');
+    expectInvalid(mutate((e) => { e.limitations.humanTranslationReview = true; }), '/limitations/humanTranslationReview');
+    expectInvalid(mutate((e) => { delete e.limitations.entries; }), '/limitations');
+  });
+});
+
+describe('evidence version 2: publication authorization stays in the record', () => {
+  it('rejects authorization or eligibility fields in the evidence', () => {
+    for (const field of ['approvedBy', 'approvedAt', 'publicationAuthorization', 'technicallyEligible']) {
+      expectInvalid(mutate((e) => { e[field] = field === 'approvedAt' ? '2026-01-13' : 'synthetic-maintainer'; }), '');
+    }
+  });
+});

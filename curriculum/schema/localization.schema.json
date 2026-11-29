@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:devops-engineer-roadmap:localization:1",
   "title": "Curriculum localization overlay contract (versions 1 and 2)",
-  "description": "Validates the structure of one translation overlay (competency, track, or module) and of one module publication evidence record. localizationVersion 1 covers competency, track and module overlays. localizationVersion 2 is defined for module overlays only and adds an optional publication record that binds an explicit publication decision to the exact English and translated Markdown by hash. A module overlay carries only status, provenance and (version 2) publication; the translated Markdown lives in docs/locales/<locale>/modules/<id>.md and is associated with the canonical module through the competency ID. Publication evidence lives in curriculum/locales/<locale>/publication/<id>.json and is validated with #/$defs/publicationEvidence. Locale, file location, ID existence, NFC normalization, hash recomputation, gate requirements and finding dispositions require separate checks; this schema checks shape only and never establishes that a review or approval took place.",
+  "description": "Validates the structure of one translation overlay (competency, track, or module) and of one module publication evidence record. localizationVersion 1 covers competency, track and module overlays. localizationVersion 2 is defined for module overlays only and adds an optional publication record that binds an explicit publication decision to the exact English and translated Markdown by hash. A module overlay carries only status, provenance and (version 2) publication; the translated Markdown lives in docs/locales/<locale>/modules/<id>.md and is associated with the canonical module through the competency ID. Publication evidence lives in curriculum/locales/<locale>/publication/<id>.json and is validated with #/$defs/publicationEvidence (evidence version 1, gate revision 1; the only version the producer validator accepts). #/$defs/publicationEvidenceV2 defines evidence version 2 for gate revision 2 and #/$defs/publicationEvidenceVersioned dispatches strictly on evidenceVersion; gate revision 2 is not yet accepted by the validator. Locale, file location, ID existence, NFC normalization, hash recomputation, gate requirements and finding dispositions require separate checks; this schema checks shape only and never establishes that a review or approval took place.",
   "oneOf": [
     { "$ref": "#/$defs/competencyOverlay" },
     { "$ref": "#/$defs/trackOverlay" },
@@ -652,6 +652,717 @@
             "$ref": "#/$defs/evidenceFinding"
           }
         }
+      }
+    },
+    "publicationEvidenceVersioned": {
+      "type": "object",
+      "description": "Version dispatch for module publication evidence. evidenceVersion 1 is #/$defs/publicationEvidence (gate revision 1) and evidenceVersion 2 is #/$defs/publicationEvidenceV2 (gate revision 2). Any other version is rejected. A version is never inferred from the content and evidence is never migrated from one version to another: version 1 evidence is read only as version 1 and only for gate revision 1. This definition checks shape only; the producer validator does not use it yet and still accepts evidence version 1 only.",
+      "required": ["evidenceVersion"],
+      "properties": {
+        "evidenceVersion": { "type": "integer", "enum": [1, 2] }
+      },
+      "allOf": [
+        {
+          "if": { "type": "object", "required": ["evidenceVersion"], "properties": { "evidenceVersion": { "const": 1 } } },
+          "then": {
+            "allOf": [
+              { "$ref": "#/$defs/publicationEvidence" },
+              { "type": "object", "required": ["gateRevision"], "properties": { "gateRevision": { "const": 1 } } }
+            ]
+          }
+        },
+        {
+          "if": { "type": "object", "required": ["evidenceVersion"], "properties": { "evidenceVersion": { "const": 2 } } },
+          "then": { "$ref": "#/$defs/publicationEvidenceV2" }
+        }
+      ]
+    },
+    "dateTimeUtc": {
+      "type": "string",
+      "description": "An RFC 3339 timestamp in UTC with second precision, for example 2026-01-10T14:05:00Z. Calendar validity and ordering are validator checks.",
+      "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z(?![\\s\\S])"
+    },
+    "gitCommit": {
+      "type": "string",
+      "description": "A full, lower-case 40-character Git commit identifier. Abbreviated identifiers are rejected because they are not stable.",
+      "pattern": "^[0-9a-f]{40}(?![\\s\\S])"
+    },
+    "evidenceImpact": {
+      "type": "string",
+      "description": "The gate revision 1 impact vocabulary, unchanged. Every value except editorial is a safety impact and blocking.",
+      "enum": ["command-meaning", "stop-condition", "privilege-boundary", "secret-handling", "cleanup-scope", "isolation", "other-safety", "editorial"]
+    },
+    "safetyImpact": {
+      "type": "string",
+      "enum": ["command-meaning", "stop-condition", "privilege-boundary", "secret-handling", "cleanup-scope", "isolation", "other-safety"]
+    },
+    "findingClass": {
+      "type": "string",
+      "description": "Where the problem is (ADR 0001, Amendment 3, section 5). The class never changes the impact.",
+      "enum": ["translation", "source-content", "consumer-implementation", "contract-imposed-limitation", "test-coverage-limitation"]
+    },
+    "humanActor": {
+      "type": "object",
+      "description": "A person, identified by an account handle. It is an identity claim, not proof that the person acted. An AI model or automated check is never a humanActor.",
+      "additionalProperties": false,
+      "required": ["actorKind", "handle"],
+      "properties": {
+        "actorKind": { "const": "human" },
+        "handle": { "$ref": "#/$defs/githubHandle" }
+      }
+    },
+    "aiActor": {
+      "type": "object",
+      "description": "One AI evaluator session. The metadata is what the validator uses to determine the effective independence of the passes; a self-declared independence level is never trusted on its own.",
+      "additionalProperties": false,
+      "required": ["actorKind", "provider", "modelFamily", "model", "modelVersion", "sessionId", "participatedInTranslation"],
+      "properties": {
+        "actorKind": { "const": "ai-model" },
+        "provider": { "$ref": "#/$defs/text" },
+        "modelFamily": { "$ref": "#/$defs/identifier" },
+        "model": { "$ref": "#/$defs/text" },
+        "modelVersion": { "$ref": "#/$defs/text" },
+        "sessionId": { "$ref": "#/$defs/text" },
+        "participatedInTranslation": {
+          "type": "boolean",
+          "description": "true when this model instance or session generated or corrected the translation. Such a pass is not independent."
+        }
+      }
+    },
+    "humanDecision": {
+      "type": "object",
+      "description": "A decision recorded by a person. An AI may prepare a recommendation elsewhere; it never fills this object.",
+      "additionalProperties": false,
+      "required": ["decidedBy", "decidedAt", "rationale"],
+      "properties": {
+        "decidedBy": { "$ref": "#/$defs/humanActor" },
+        "decidedAt": { "$ref": "#/$defs/reviewDate" },
+        "rationale": { "$ref": "#/$defs/text" }
+      }
+    },
+    "lineRange": {
+      "type": "object",
+      "description": "Inclusive 1-based line range in a file named by the evidence binding: the English module docs/modules/<id>.md or the translation docs/locales/<locale>/modules/<id>.md. Paths are not stored because whole-file binding already names the files.",
+      "additionalProperties": false,
+      "required": ["startLine", "endLine"],
+      "properties": {
+        "startLine": { "type": "integer", "minimum": 1 },
+        "endLine": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "artifactReference": {
+      "type": "object",
+      "description": "A file that supports the evidence, bound by its hash at the time it was referenced.",
+      "additionalProperties": false,
+      "required": ["path", "hash"],
+      "properties": {
+        "path": { "$ref": "#/$defs/text" },
+        "hash": { "$ref": "#/$defs/sourceHash" }
+      }
+    },
+    "consumerCheckReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "repository", "commit", "command"],
+      "properties": {
+        "type": { "const": "consumer-check" },
+        "repository": { "$ref": "#/$defs/identifier" },
+        "commit": { "$ref": "#/$defs/gitCommit" },
+        "command": { "$ref": "#/$defs/text" }
+      }
+    },
+    "verificationReference": {
+      "description": "How a result can be re-verified: a producer command, a consumer check at a named commit, or a hash-bound artifact. A reference makes a claim checkable; it does not prove that the check ran.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "command"],
+          "properties": {
+            "type": { "const": "producer-command" },
+            "command": { "$ref": "#/$defs/text" }
+          }
+        },
+        { "$ref": "#/$defs/consumerCheckReference" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "artifact"],
+          "properties": {
+            "type": { "const": "artifact" },
+            "artifact": { "$ref": "#/$defs/artifactReference" }
+          }
+        }
+      ]
+    },
+    "automatedCheckCommon": {
+      "type": "object",
+      "required": ["performedAt", "sourceHash", "translationHash", "verification", "findingIds"],
+      "properties": {
+        "performedAt": { "$ref": "#/$defs/dateTimeUtc" },
+        "sourceHash": { "$ref": "#/$defs/sourceHash" },
+        "translationHash": { "$ref": "#/$defs/sourceHash" },
+        "verification": { "$ref": "#/$defs/verificationReference" },
+        "findingIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/evidenceItemId" } }
+      }
+    },
+    "mandatoryCheck": {
+      "type": "object",
+      "description": "A layer A check that must pass. A recorded pass is a claim: the validator recomputes every check it implements and never treats the recorded result as proof that the check ran.",
+      "additionalProperties": false,
+      "allOf": [{ "$ref": "#/$defs/automatedCheckCommon" }],
+      "required": ["checkId", "result"],
+      "properties": {
+        "checkId": {
+          "type": "string",
+          "enum": [
+            "source-translation-hash-binding",
+            "unicode-nfc-utf8",
+            "markdown-structure",
+            "fenced-code-parity",
+            "inline-code-parity",
+            "external-url-parity",
+            "relative-links-and-anchors",
+            "producer-in-page-anchors",
+            "consumer-rendered-anchors",
+            "safety-directive-coverage",
+            "evidence-schema",
+            "publication-record-consistency",
+            "producer-consumer-compatibility"
+          ]
+        },
+        "result": { "type": "string", "enum": ["pass", "fail"] },
+        "performedAt": true,
+        "sourceHash": true,
+        "translationHash": true,
+        "verification": true,
+        "findingIds": true
+      }
+    },
+    "advisoryCheck": {
+      "type": "object",
+      "description": "A layer A check that produces signals for layers B and C. It has no pass result: an advisory check never makes a module publishable and never replaces a mandatory check.",
+      "additionalProperties": false,
+      "allOf": [
+        { "$ref": "#/$defs/automatedCheckCommon" },
+        {
+          "if": { "type": "object", "required": ["result"], "properties": { "result": { "const": "no-signals" } } },
+          "then": { "type": "object", "properties": { "signalCount": { "const": 0 } } },
+          "else": { "type": "object", "properties": { "signalCount": { "type": "integer", "minimum": 1 } } }
+        }
+      ],
+      "required": ["checkId", "result", "signalCount"],
+      "properties": {
+        "checkId": { "type": "string", "enum": ["dangerous-command-detection", "numbers-tables-lists"] },
+        "result": { "type": "string", "enum": ["no-signals", "signals"] },
+        "signalCount": { "type": "integer", "minimum": 0 },
+        "performedAt": true,
+        "sourceHash": true,
+        "translationHash": true,
+        "verification": true,
+        "findingIds": true
+      }
+    },
+    "automatedValidation": {
+      "type": "object",
+      "description": "Layer A. Mandatory and advisory checks are kept in separate lists with disjoint identifiers, so an advisory signal can never be read as a mandatory pass.",
+      "additionalProperties": false,
+      "required": ["mandatory", "advisory"],
+      "properties": {
+        "mandatory": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/mandatoryCheck" } },
+        "advisory": { "type": "array", "items": { "$ref": "#/$defs/advisoryCheck" } }
+      }
+    },
+    "safetyDirectiveV2": {
+      "type": "object",
+      "description": "One entry of the module's safety-directive inventory. Directive IDs are module-specific; no ID is fixed by this schema.",
+      "additionalProperties": false,
+      "required": ["id", "category", "riskTier", "sourceLocation", "translationLocation"],
+      "properties": {
+        "id": { "$ref": "#/$defs/evidenceItemId" },
+        "category": { "$ref": "#/$defs/safetyDirective/properties/category" },
+        "riskTier": {
+          "type": "string",
+          "description": "critical is the highest severity tier of the inventory (ADR 0001, Amendment 3, sections 3 and 4, trigger 6).",
+          "enum": ["critical", "high", "standard"]
+        },
+        "sourceLocation": { "$ref": "#/$defs/lineRange" },
+        "translationLocation": { "$ref": "#/$defs/lineRange" }
+      }
+    },
+    "aiDirectiveResult": {
+      "type": "object",
+      "description": "Layer B: one advisory AI assessment of one directive within one pass. The reviewer model and version are those of the enclosing pass. An AI PASS is never a human PASS and never resolves a finding.",
+      "additionalProperties": false,
+      "required": ["directiveId", "reviewedAt", "sourceHash", "translationHash", "sourceLocation", "translationLocation", "result", "rationale", "findingIds", "humanEscalationRequired"],
+      "properties": {
+        "directiveId": { "$ref": "#/$defs/evidenceItemId" },
+        "reviewedAt": { "$ref": "#/$defs/dateTimeUtc" },
+        "sourceHash": { "$ref": "#/$defs/sourceHash" },
+        "translationHash": { "$ref": "#/$defs/sourceHash" },
+        "sourceLocation": { "$ref": "#/$defs/lineRange" },
+        "translationLocation": { "$ref": "#/$defs/lineRange" },
+        "result": { "type": "string", "enum": ["PASS", "CLARIFICATION", "FAIL"] },
+        "rationale": { "$ref": "#/$defs/text" },
+        "findingIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/evidenceItemId" } },
+        "humanEscalationRequired": { "type": "boolean" }
+      }
+    },
+    "aiPass": {
+      "type": "object",
+      "description": "One AI evaluation pass by one evaluator session.",
+      "additionalProperties": false,
+      "required": ["passId", "evaluator", "results"],
+      "properties": {
+        "passId": { "$ref": "#/$defs/identifier" },
+        "evaluator": { "$ref": "#/$defs/aiActor" },
+        "results": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/aiDirectiveResult" } }
+      }
+    },
+    "aiIndependence": {
+      "description": "The independence level the evidence claims. The validator determines the effective level from the evaluator metadata and rejects a claim stronger than the metadata supports. limited and insufficient require an explicit limitation statement.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["claimedLevel", "rationale"],
+          "properties": {
+            "claimedLevel": { "const": "strong" },
+            "rationale": { "$ref": "#/$defs/text" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["claimedLevel", "rationale", "limitationStatement"],
+          "properties": {
+            "claimedLevel": { "type": "string", "enum": ["limited", "insufficient"] },
+            "rationale": { "$ref": "#/$defs/text" },
+            "limitationStatement": { "$ref": "#/$defs/text" }
+          }
+        }
+      ]
+    },
+    "aiReview": {
+      "type": "object",
+      "description": "Layer B: at least two evaluation passes and the claimed independence between them. Advisory only.",
+      "additionalProperties": false,
+      "required": ["passes", "independence"],
+      "properties": {
+        "passes": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/aiPass" } },
+        "independence": { "$ref": "#/$defs/aiIndependence" }
+      }
+    },
+    "baselineEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["directiveId", "concerns", "rationale"],
+      "properties": {
+        "directiveId": { "$ref": "#/$defs/evidenceItemId" },
+        "concerns": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "irreversible-deletion-or-replacement",
+              "privilege-permission-or-ownership",
+              "destructive-step-guard",
+              "destructive-target-identification",
+              "secret-handling",
+              "isolation"
+            ]
+          }
+        },
+        "rationale": { "$ref": "#/$defs/text" }
+      }
+    },
+    "criticalRiskBaseline": {
+      "type": "object",
+      "description": "The module's critical-risk baseline, chosen by a person by risk and recorded before the AI passes (recordedAt precedes every AI reviewedAt; a validator check). An AI PASS never removes a directive from it.",
+      "additionalProperties": false,
+      "required": ["recordedBy", "recordedAt", "directives", "revision"],
+      "properties": {
+        "recordedBy": { "$ref": "#/$defs/humanActor" },
+        "recordedAt": { "$ref": "#/$defs/dateTimeUtc" },
+        "directives": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/baselineEntry" } },
+        "revision": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["type"],
+              "properties": { "type": { "const": "initial" } }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["type", "previous", "rationale"],
+              "properties": {
+                "type": { "const": "revised" },
+                "previous": { "$ref": "#/$defs/artifactReference" },
+                "rationale": { "$ref": "#/$defs/text" }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "humanReviewTrigger": {
+      "description": "Why a directive is in the human-review set (ADR 0001, Amendment 3, section 4). contract-limitation-coverage records the section 5 requirement that compensating directives of an accepted contract-imposed limitation are human-checked.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type"],
+          "properties": {
+            "type": { "type": "string", "enum": ["ai-clarification-or-fail", "ai-disagreement", "critical-risk-baseline", "limited-independence"] }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "previousAssessment"],
+          "properties": {
+            "type": { "const": "content-changed" },
+            "previousAssessment": { "$ref": "#/$defs/artifactReference" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "findingId"],
+          "properties": {
+            "type": { "type": "string", "enum": ["corrected-blocking-finding", "contract-limitation-coverage"] },
+            "findingId": { "$ref": "#/$defs/evidenceItemId" }
+          }
+        }
+      ]
+    },
+    "humanReviewSetMember": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["directiveId", "triggers"],
+      "properties": {
+        "directiveId": { "$ref": "#/$defs/evidenceItemId" },
+        "triggers": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/humanReviewTrigger" } }
+      }
+    },
+    "humanDirectiveResult": {
+      "type": "object",
+      "description": "Layer C: one result recorded by a person who read the English and translated text of the directive in the exact bound files and computed both hashes. It is not a translation review. Recording it without that inspection is false evidence.",
+      "additionalProperties": false,
+      "required": ["directiveId", "reviewer", "reviewedOn", "inspected", "sourceHash", "translationHash", "sourceLocation", "translationLocation", "result", "findingIds"],
+      "properties": {
+        "directiveId": { "$ref": "#/$defs/evidenceItemId" },
+        "reviewer": { "$ref": "#/$defs/humanActor" },
+        "reviewedOn": { "$ref": "#/$defs/reviewDate" },
+        "inspected": { "const": "source-and-translation" },
+        "sourceHash": { "$ref": "#/$defs/sourceHash" },
+        "translationHash": { "$ref": "#/$defs/sourceHash" },
+        "sourceLocation": { "$ref": "#/$defs/lineRange" },
+        "translationLocation": { "$ref": "#/$defs/lineRange" },
+        "result": { "type": "string", "enum": ["PASS", "FAIL", "NEEDS_CLARIFICATION"] },
+        "rationale": { "$ref": "#/$defs/text" },
+        "findingIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/evidenceItemId" } }
+      },
+      "if": { "type": "object", "required": ["result"], "properties": { "result": { "enum": ["FAIL", "NEEDS_CLARIFICATION"] } } },
+      "then": { "type": "object", "required": ["rationale"], "properties": { "rationale": { "$ref": "#/$defs/text" } } }
+    },
+    "humanSafetyReview": {
+      "type": "object",
+      "description": "Layer C: the baseline, the human-review set with the triggers of each member, and the human results. An empty results list means no human result exists. Directives outside the set are covered by layers A and B only and are never reported as human-inspected.",
+      "additionalProperties": false,
+      "required": ["isTranslationReview", "criticalRiskBaseline", "reviewSet", "results"],
+      "properties": {
+        "isTranslationReview": { "const": false },
+        "criticalRiskBaseline": { "$ref": "#/$defs/criticalRiskBaseline" },
+        "reviewSet": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/humanReviewSetMember" } },
+        "results": { "type": "array", "items": { "$ref": "#/$defs/humanDirectiveResult" } }
+      }
+    },
+    "findingOrigin": {
+      "description": "Where the finding was first recorded. A finding carried over from an earlier assessment keeps its ID and records its original impact, which must equal its current impact.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type"],
+          "properties": { "type": { "const": "this-assessment" } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "reference", "originalImpact"],
+          "properties": {
+            "type": { "const": "prior-assessment" },
+            "reference": { "$ref": "#/$defs/artifactReference" },
+            "originalImpact": { "$ref": "#/$defs/evidenceImpact" }
+          }
+        }
+      ]
+    },
+    "classChange": {
+      "type": "object",
+      "description": "One reclassification. It changes the class only; the impact and the ID never change.",
+      "additionalProperties": false,
+      "required": ["fromClass", "toClass", "rationale", "recordedBy", "recordedAt"],
+      "properties": {
+        "fromClass": { "$ref": "#/$defs/findingClass" },
+        "toClass": { "$ref": "#/$defs/findingClass" },
+        "rationale": { "$ref": "#/$defs/text" },
+        "recordedBy": { "$ref": "#/$defs/humanActor" },
+        "recordedAt": { "$ref": "#/$defs/reviewDate" }
+      }
+    },
+    "findingDisposition": {
+      "description": "open: no decision. fixed: a producer commit corrected the content. accepted: documented acceptance, editorial impact only. consumer-resolved: a consumer commit verified by a consumer check. recorded-as-limitation: the finding is tracked as a limitation entry, whose own acceptance or disclosure decides it.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["disposition"],
+          "properties": { "disposition": { "type": "string", "enum": ["open", "recorded-as-limitation"] } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["disposition", "resolution", "decision"],
+          "properties": {
+            "disposition": { "const": "fixed" },
+            "resolution": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["repository", "commit"],
+              "properties": {
+                "repository": { "const": "devops-engineer-roadmap" },
+                "commit": { "$ref": "#/$defs/gitCommit" }
+              }
+            },
+            "decision": { "$ref": "#/$defs/humanDecision" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["disposition", "decision"],
+          "properties": {
+            "disposition": { "const": "accepted" },
+            "decision": { "$ref": "#/$defs/humanDecision" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["disposition", "resolution", "decision"],
+          "properties": {
+            "disposition": { "const": "consumer-resolved" },
+            "resolution": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["repository", "commit", "verification"],
+              "properties": {
+                "repository": { "$ref": "#/$defs/identifier" },
+                "commit": { "$ref": "#/$defs/gitCommit" },
+                "verification": { "$ref": "#/$defs/consumerCheckReference" }
+              }
+            },
+            "decision": { "$ref": "#/$defs/humanDecision" }
+          }
+        }
+      ]
+    },
+    "evidenceFindingV2": {
+      "type": "object",
+      "description": "One finding of the audit trail. Findings are never removed: a finding tracked as a limitation stays here with disposition recorded-as-limitation. A safety impact is never downgraded to editorial, and translation or source-content findings with a safety impact can only be fixed.",
+      "additionalProperties": false,
+      "required": ["id", "aliases", "class", "impact", "summary", "identifiedBy", "directiveIds", "origin", "classHistory", "disposition"],
+      "properties": {
+        "id": { "$ref": "#/$defs/evidenceItemId" },
+        "aliases": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/evidenceItemId" } },
+        "class": { "$ref": "#/$defs/findingClass" },
+        "impact": { "$ref": "#/$defs/evidenceImpact" },
+        "summary": { "$ref": "#/$defs/text" },
+        "identifiedBy": { "type": "string", "enum": ["automated-validation", "ai-review", "human-safety-review", "maintainer"] },
+        "directiveIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/evidenceItemId" } },
+        "origin": { "$ref": "#/$defs/findingOrigin" },
+        "classHistory": { "type": "array", "items": { "$ref": "#/$defs/classChange" } },
+        "disposition": { "$ref": "#/$defs/findingDisposition" }
+      },
+      "allOf": [
+        {
+          "if": { "type": "object", "required": ["class"], "properties": { "class": { "enum": ["translation", "source-content"] } } },
+          "then": { "type": "object", "properties": { "disposition": { "type": "object", "required": ["disposition"], "properties": { "disposition": { "enum": ["open", "fixed", "accepted"] } } } } }
+        },
+        {
+          "if": { "type": "object", "required": ["class", "impact"], "properties": { "class": { "enum": ["translation", "source-content"] }, "impact": { "$ref": "#/$defs/safetyImpact" } } },
+          "then": { "type": "object", "properties": { "disposition": { "type": "object", "required": ["disposition"], "properties": { "disposition": { "enum": ["open", "fixed"] } } } } }
+        },
+        {
+          "if": { "type": "object", "required": ["class"], "properties": { "class": { "const": "consumer-implementation" } } },
+          "then": { "type": "object", "properties": { "disposition": { "type": "object", "required": ["disposition"], "properties": { "disposition": { "enum": ["open", "consumer-resolved"] } } } } }
+        },
+        {
+          "if": { "type": "object", "required": ["class"], "properties": { "class": { "enum": ["contract-imposed-limitation", "test-coverage-limitation"] } } },
+          "then": { "type": "object", "properties": { "disposition": { "type": "object", "required": ["disposition"], "properties": { "disposition": { "enum": ["open", "recorded-as-limitation"] } } } } }
+        },
+        { "$ref": "#/$defs/impactPreserved" }
+      ]
+    },
+    "impactPreserved": {
+      "description": "A finding carried over from a prior assessment keeps exactly its original impact; a safety impact can never become editorial.",
+      "allOf": [
+        {
+          "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["originalImpact"], "properties": { "originalImpact": { "const": "command-meaning" } } } } },
+          "then": { "type": "object", "properties": { "impact": { "const": "command-meaning" } } }
+        },
+        {
+          "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["originalImpact"], "properties": { "originalImpact": { "const": "stop-condition" } } } } },
+          "then": { "type": "object", "properties": { "impact": { "const": "stop-condition" } } }
+        },
+        {
+          "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["originalImpact"], "properties": { "originalImpact": { "const": "privilege-boundary" } } } } },
+          "then": { "type": "object", "properties": { "impact": { "const": "privilege-boundary" } } }
+        },
+        {
+          "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["originalImpact"], "properties": { "originalImpact": { "const": "secret-handling" } } } } },
+          "then": { "type": "object", "properties": { "impact": { "const": "secret-handling" } } }
+        },
+        {
+          "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["originalImpact"], "properties": { "originalImpact": { "const": "cleanup-scope" } } } } },
+          "then": { "type": "object", "properties": { "impact": { "const": "cleanup-scope" } } }
+        },
+        {
+          "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["originalImpact"], "properties": { "originalImpact": { "const": "isolation" } } } } },
+          "then": { "type": "object", "properties": { "impact": { "const": "isolation" } } }
+        },
+        {
+          "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["originalImpact"], "properties": { "originalImpact": { "const": "other-safety" } } } } },
+          "then": { "type": "object", "properties": { "impact": { "const": "other-safety" } } }
+        },
+        {
+          "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["originalImpact"], "properties": { "originalImpact": { "const": "editorial" } } } } },
+          "then": { "type": "object", "properties": { "impact": { "const": "editorial" } } }
+        }
+      ]
+    },
+    "mitigatingControls": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description", "compensatingDirectiveIds"],
+      "properties": {
+        "description": { "$ref": "#/$defs/text" },
+        "compensatingDirectiveIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "description": "Directives whose translated prose carries the safety meaning instead. For a safety-impact contract-imposed limitation each one must be in the human-review set with a human PASS (validator check).",
+          "items": { "$ref": "#/$defs/evidenceItemId" }
+        }
+      }
+    },
+    "limitationAcceptance": {
+      "description": "Explicit acceptance of a contract-imposed limitation. Only a person accepts it; pending means no acceptance exists.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status"],
+          "properties": { "status": { "const": "pending" } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "acceptedBy", "acceptedAt", "rationale"],
+          "properties": {
+            "status": { "const": "accepted" },
+            "acceptedBy": { "$ref": "#/$defs/humanActor" },
+            "acceptedAt": { "$ref": "#/$defs/reviewDate" },
+            "rationale": { "$ref": "#/$defs/text" }
+          }
+        }
+      ]
+    },
+    "limitationEntry": {
+      "description": "A limitation tracked from a finding of class contract-imposed-limitation or test-coverage-limitation. findingId names that finding, which stays in the findings list; impact must equal the finding's impact (validator check).",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["category", "findingId", "impact", "contractRule", "rationale", "mitigatingControls", "verification", "acceptance"],
+          "properties": {
+            "category": { "const": "contract-imposed" },
+            "findingId": { "$ref": "#/$defs/evidenceItemId" },
+            "impact": { "$ref": "#/$defs/evidenceImpact" },
+            "contractRule": { "$ref": "#/$defs/text" },
+            "rationale": { "$ref": "#/$defs/text" },
+            "mitigatingControls": { "$ref": "#/$defs/mitigatingControls" },
+            "verification": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/verificationReference" } },
+            "acceptance": { "$ref": "#/$defs/limitationAcceptance" }
+          },
+          "if": { "type": "object", "required": ["impact"], "properties": { "impact": { "$ref": "#/$defs/safetyImpact" } } },
+          "then": {
+            "type": "object",
+            "properties": {
+              "mitigatingControls": {
+                "type": "object",
+                "required": ["compensatingDirectiveIds"],
+                "properties": { "compensatingDirectiveIds": { "type": "array", "minItems": 1 } }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["category", "findingId", "impact", "rationale", "mitigatingControls", "verification", "disclosure"],
+          "properties": {
+            "category": { "const": "test-coverage" },
+            "findingId": { "$ref": "#/$defs/evidenceItemId" },
+            "impact": { "$ref": "#/$defs/evidenceImpact" },
+            "rationale": { "$ref": "#/$defs/text" },
+            "mitigatingControls": { "$ref": "#/$defs/mitigatingControls" },
+            "verification": { "type": "array", "items": { "$ref": "#/$defs/verificationReference" } },
+            "disclosure": { "$ref": "#/$defs/text" }
+          }
+        }
+      ]
+    },
+    "evidenceLimitationsV2": {
+      "type": "object",
+      "description": "The limitation statements already required at gate revision 1, plus structured limitation entries. Gate revision 2 applies to technical-gates only, so humanTranslationReview is always false.",
+      "additionalProperties": false,
+      "required": ["semanticCorrectnessProven", "humanTranslationReview", "translatedTextExecuted", "statement", "entries"],
+      "properties": {
+        "semanticCorrectnessProven": { "const": false },
+        "humanTranslationReview": { "const": false },
+        "translatedTextExecuted": { "type": "boolean" },
+        "statement": { "$ref": "#/$defs/text" },
+        "entries": { "type": "array", "items": { "$ref": "#/$defs/limitationEntry" } }
+      }
+    },
+    "publicationEvidenceV2": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Evidence version 2 for gate revision 2 (ADR 0001, Amendment 3): technical-gates basis only, bound to the whole English and translated files. It records layers A (automated validation), B (AI review) and C (human safety review) separately. It contains no publication authorization: layer D is the publication record's approvedBy and approvedAt, and no field here can grant or imply it. Shape only; cross-references, recomputation and gate rules are validator checks.",
+      "required": [
+        "evidenceVersion", "kind", "locale", "id", "basis", "gateRevision", "sourceHash", "translationHash",
+        "safetyDirectives", "automatedValidation", "aiReview", "humanSafetyReview", "findings", "limitations"
+      ],
+      "properties": {
+        "evidenceVersion": { "type": "integer", "const": 2 },
+        "kind": { "const": "module-publication-evidence" },
+        "locale": { "$ref": "#/$defs/locale" },
+        "id": { "$ref": "#/$defs/identifier" },
+        "basis": { "const": "technical-gates" },
+        "gateRevision": { "type": "integer", "const": 2 },
+        "sourceHash": { "$ref": "#/$defs/sourceHash" },
+        "translationHash": { "$ref": "#/$defs/sourceHash" },
+        "safetyDirectives": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/safetyDirectiveV2" } },
+        "automatedValidation": { "$ref": "#/$defs/automatedValidation" },
+        "aiReview": { "$ref": "#/$defs/aiReview" },
+        "humanSafetyReview": { "$ref": "#/$defs/humanSafetyReview" },
+        "findings": { "type": "array", "items": { "$ref": "#/$defs/evidenceFindingV2" } },
+        "limitations": { "$ref": "#/$defs/evidenceLimitationsV2" }
       }
     }
   }
