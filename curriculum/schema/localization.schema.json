@@ -696,6 +696,23 @@
       "type": "string",
       "enum": ["command-meaning", "stop-condition", "privilege-boundary", "secret-handling", "cleanup-scope", "isolation", "other-safety"]
     },
+    "findingImpactV2": {
+      "type": "string",
+      "description": "Normalized operational impact of a gate revision 2 finding: the gate revision 1 vocabulary plus not-a-defect. not-a-defect is allowed only for class test-coverage-limitation and states that no defect is asserted; it never states that the unverified behavior is safe.",
+      "enum": ["command-meaning", "stop-condition", "privilege-boundary", "secret-handling", "cleanup-scope", "isolation", "other-safety", "editorial", "not-a-defect"]
+    },
+    "safetyConcern": {
+      "type": "string",
+      "description": "The six safety concerns of ADR 0001, Amendment 3, section 4 (baseline selection policy). No other concern exists.",
+      "enum": [
+        "irreversible-deletion-or-replacement",
+        "privilege-permission-or-ownership",
+        "destructive-step-guard",
+        "destructive-target-identification",
+        "secret-handling",
+        "isolation"
+      ]
+    },
     "findingClass": {
       "type": "string",
       "description": "Where the problem is (ADR 0001, Amendment 3, section 5). The class never changes the impact.",
@@ -875,20 +892,63 @@
     },
     "safetyDirectiveV2": {
       "type": "object",
-      "description": "One entry of the module's safety-directive inventory. Directive IDs are module-specific; no ID is fixed by this schema.",
+      "description": "One entry of the module's safety-directive inventory. Directive IDs are module-specific; no ID is fixed by this schema. riskTier is derived from riskAssessment by the fixed table of ADR 0001, Amendment 3, section 4 (risk classification); it is never chosen independently of the two recorded determinations. A concern alone never makes a directive critical. Locations are line ranges in the whole bound files; no per-directive or paragraph-level hash exists.",
       "additionalProperties": false,
-      "required": ["id", "category", "riskTier", "sourceLocation", "translationLocation"],
+      "required": ["id", "category", "concerns", "riskAssessment", "riskTier", "sourceLocation", "translationLocation"],
       "properties": {
         "id": { "$ref": "#/$defs/evidenceItemId" },
         "category": { "$ref": "#/$defs/safetyDirective/properties/category" },
+        "concerns": {
+          "type": "array",
+          "description": "The safety concerns the directive carries. May be empty for a directive that carries none of the six concerns.",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/safetyConcern" }
+        },
+        "riskAssessment": {
+          "type": "object",
+          "description": "The two recorded determinations from which riskTier is derived. worstCredibleOutcome: what follows if a learner acts on a mistranslated reading of the directive. unrecoverable-harm: loss or replacement of data outside the lab or that the lesson cannot recreate, a permission, ownership or privilege change outside the lab, exposure of a real secret, or a write outside the isolated lab. recoverable-lab-state: a wrong state confined to the lab that the lesson's own recovery or re-creation path restores. no-state-change: no state-modifying step depends on the directive. control: direct when the directive itself permits, forbids, gates or identifies the target of a state-modifying, destructive or privilege-changing action; indirect when it explains behavior or gives general procedure without doing so.",
+          "additionalProperties": false,
+          "required": ["worstCredibleOutcome", "control", "rationale"],
+          "properties": {
+            "worstCredibleOutcome": { "type": "string", "enum": ["unrecoverable-harm", "recoverable-lab-state", "no-state-change"] },
+            "control": { "type": "string", "enum": ["direct", "indirect"] },
+            "rationale": { "$ref": "#/$defs/text" }
+          }
+        },
         "riskTier": {
           "type": "string",
-          "description": "critical is the highest severity tier of the inventory (ADR 0001, Amendment 3, sections 3 and 4, trigger 6).",
+          "description": "critical is the highest severity tier of the inventory (ADR 0001, Amendment 3, sections 3 and 4, trigger 6). critical: unrecoverable-harm and direct. high: unrecoverable-harm and indirect, or recoverable-lab-state and direct. standard: recoverable-lab-state and indirect, or no-state-change.",
           "enum": ["critical", "high", "standard"]
         },
         "sourceLocation": { "$ref": "#/$defs/lineRange" },
         "translationLocation": { "$ref": "#/$defs/lineRange" }
-      }
+      },
+      "allOf": [
+        {
+          "if": { "type": "object", "required": ["riskAssessment"], "properties": { "riskAssessment": { "type": "object", "required": ["worstCredibleOutcome", "control"], "properties": { "worstCredibleOutcome": { "const": "unrecoverable-harm" }, "control": { "const": "direct" } } } } },
+          "then": { "type": "object", "properties": { "riskTier": { "const": "critical" } } }
+        },
+        {
+          "if": { "type": "object", "required": ["riskAssessment"], "properties": { "riskAssessment": { "type": "object", "required": ["worstCredibleOutcome", "control"], "properties": { "worstCredibleOutcome": { "const": "unrecoverable-harm" }, "control": { "const": "indirect" } } } } },
+          "then": { "type": "object", "properties": { "riskTier": { "const": "high" } } }
+        },
+        {
+          "if": { "type": "object", "required": ["riskAssessment"], "properties": { "riskAssessment": { "type": "object", "required": ["worstCredibleOutcome", "control"], "properties": { "worstCredibleOutcome": { "const": "recoverable-lab-state" }, "control": { "const": "direct" } } } } },
+          "then": { "type": "object", "properties": { "riskTier": { "const": "high" } } }
+        },
+        {
+          "if": { "type": "object", "required": ["riskAssessment"], "properties": { "riskAssessment": { "type": "object", "required": ["worstCredibleOutcome", "control"], "properties": { "worstCredibleOutcome": { "const": "recoverable-lab-state" }, "control": { "const": "indirect" } } } } },
+          "then": { "type": "object", "properties": { "riskTier": { "const": "standard" } } }
+        },
+        {
+          "if": { "type": "object", "required": ["riskAssessment"], "properties": { "riskAssessment": { "type": "object", "required": ["worstCredibleOutcome"], "properties": { "worstCredibleOutcome": { "const": "no-state-change" } } } } },
+          "then": { "type": "object", "properties": { "riskTier": { "const": "standard" }, "riskAssessment": { "type": "object", "properties": { "control": { "const": "indirect" } } } } }
+        },
+        {
+          "if": { "type": "object", "required": ["riskAssessment"], "properties": { "riskAssessment": { "type": "object", "required": ["worstCredibleOutcome"], "properties": { "worstCredibleOutcome": { "const": "unrecoverable-harm" } } } } },
+          "then": { "type": "object", "properties": { "concerns": { "type": "array", "minItems": 1 } } }
+        }
+      ]
     },
     "aiDirectiveResult": {
       "type": "object",
@@ -910,11 +970,12 @@
     },
     "aiPass": {
       "type": "object",
-      "description": "One AI evaluation pass by one evaluator session.",
+      "description": "One AI evaluation pass by one evaluator session. An assessment pass assesses every inventory directive and counts toward effective independence. A false-positive-reassessment pass is a new independent assessment made only for a recorded FAIL investigation (aiFailResolution); it never counts toward the two assessment passes.",
       "additionalProperties": false,
-      "required": ["passId", "evaluator", "results"],
+      "required": ["passId", "purpose", "evaluator", "results"],
       "properties": {
         "passId": { "$ref": "#/$defs/identifier" },
+        "purpose": { "type": "string", "enum": ["assessment", "false-positive-reassessment"] },
         "evaluator": { "$ref": "#/$defs/aiActor" },
         "results": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/aiDirectiveResult" } }
       }
@@ -945,12 +1006,42 @@
     },
     "aiReview": {
       "type": "object",
-      "description": "Layer B: at least two evaluation passes and the claimed independence between them. Advisory only.",
+      "description": "Layer B: at least two assessment passes, the claimed independence between them and any FAIL resolutions. Advisory only: an AI FAIL blocks eligibility until resolved, and an ordinary human PASS never resolves it.",
       "additionalProperties": false,
-      "required": ["passes", "independence"],
+      "required": ["passes", "independence", "failResolutions"],
       "properties": {
-        "passes": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/aiPass" } },
-        "independence": { "$ref": "#/$defs/aiIndependence" }
+        "passes": {
+          "type": "array",
+          "minItems": 2,
+          "items": { "$ref": "#/$defs/aiPass" },
+          "contains": { "type": "object", "required": ["purpose"], "properties": { "purpose": { "const": "assessment" } } },
+          "minContains": 2
+        },
+        "independence": { "$ref": "#/$defs/aiIndependence" },
+        "failResolutions": { "type": "array", "items": { "$ref": "#/$defs/aiFailResolution" } }
+      }
+    },
+    "aiFailResolution": {
+      "type": "object",
+      "description": "The only resolution of an AI FAIL on unchanged files: a documented investigation showing a false positive, followed by a new independent assessment (false-positive-reassessment passes) of the directive that returns no FAIL, and a human decision. It is not an override: without reassessment passes it is invalid, and a FAIL in any reassessment pass keeps publication blocked (validator checks). The other resolution is a content correction, which changes a hash and requires entirely new evidence.",
+      "additionalProperties": false,
+      "required": ["id", "directiveId", "failedPassIds", "investigation", "reassessmentPassIds", "findingIds", "decision"],
+      "properties": {
+        "id": { "$ref": "#/$defs/evidenceItemId" },
+        "directiveId": { "$ref": "#/$defs/evidenceItemId" },
+        "failedPassIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/identifier" } },
+        "investigation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["summary", "artifact"],
+          "properties": {
+            "summary": { "$ref": "#/$defs/text" },
+            "artifact": { "$ref": "#/$defs/artifactReference" }
+          }
+        },
+        "reassessmentPassIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/identifier" } },
+        "findingIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/evidenceItemId" } },
+        "decision": { "$ref": "#/$defs/humanDecision" }
       }
     },
     "baselineEntry": {
@@ -961,18 +1052,10 @@
         "directiveId": { "$ref": "#/$defs/evidenceItemId" },
         "concerns": {
           "type": "array",
+          "description": "The concerns this entry covers; each must be one of the directive's own concerns (validator check). Together the entries must cover every concern present in the inventory.",
+          "minItems": 1,
           "uniqueItems": true,
-          "items": {
-            "type": "string",
-            "enum": [
-              "irreversible-deletion-or-replacement",
-              "privilege-permission-or-ownership",
-              "destructive-step-guard",
-              "destructive-target-identification",
-              "secret-handling",
-              "isolation"
-            ]
-          }
+          "items": { "$ref": "#/$defs/safetyConcern" }
         },
         "rationale": { "$ref": "#/$defs/text" }
       }
@@ -1009,7 +1092,7 @@
       }
     },
     "humanReviewTrigger": {
-      "description": "Why a directive is in the human-review set (ADR 0001, Amendment 3, section 4). contract-limitation-coverage records the section 5 requirement that compensating directives of an accepted contract-imposed limitation are human-checked.",
+      "description": "Why a directive is in the human-review set (ADR 0001, Amendment 3, section 4). contract-limitation-coverage records the section 5 requirement that compensating directives of an accepted contract-imposed limitation are human-checked. content-changed is an optional, maintainer-added reason only: whole-file binding invalidates every earlier result on any change, directive-level changes are not computed, and previousAssessment never makes an earlier result reusable.",
       "oneOf": [
         {
           "type": "object",
@@ -1082,7 +1165,7 @@
       }
     },
     "findingOrigin": {
-      "description": "Where the finding was first recorded. A finding carried over from an earlier assessment keeps its ID and records its original impact, which must equal its current impact.",
+      "description": "Where the finding was first recorded. A finding carried over from an earlier assessment keeps its ID, its historical classification exactly as recorded in that assessment, and a separate human normalization to the gate revision 2 impact vocabulary. The historical value is never replaced by the normalized value.",
       "oneOf": [
         {
           "type": "object",
@@ -1093,14 +1176,38 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["type", "reference", "originalImpact"],
+          "required": ["type", "reference", "historicalClassification", "normalization"],
           "properties": {
             "type": { "const": "prior-assessment" },
             "reference": { "$ref": "#/$defs/artifactReference" },
-            "originalImpact": { "$ref": "#/$defs/evidenceImpact" }
+            "historicalClassification": { "$ref": "#/$defs/historicalClassification" },
+            "normalization": { "$ref": "#/$defs/impactNormalization" }
           }
         }
       ]
+    },
+    "historicalClassification": {
+      "type": "object",
+      "description": "The classification exactly as the referenced assessment recorded it (for example Blocking, Non-blocking or Editorial, with any qualifier). It is not an impact value and is never compared to one, except: on the scale gate-revision-1-impact the label is a gate revision 1 impact and the normalized impact must equal it; and a label starting with Blocking can only normalize to a safety impact.",
+      "additionalProperties": false,
+      "required": ["scale", "label"],
+      "properties": {
+        "scale": {
+          "description": "Identifier of the classification scale the label belongs to, for example tfo-severity-l04-d2 or gate-revision-1-impact.",
+          "$ref": "#/$defs/identifier"
+        },
+        "label": { "$ref": "#/$defs/text" }
+      }
+    },
+    "impactNormalization": {
+      "type": "object",
+      "description": "A person's mapping of the historical classification to the gate revision 2 impact vocabulary. impact must equal the finding's impact; the rationale is the decision's rationale.",
+      "additionalProperties": false,
+      "required": ["impact", "decision"],
+      "properties": {
+        "impact": { "$ref": "#/$defs/findingImpactV2" },
+        "decision": { "$ref": "#/$defs/humanDecision" }
+      }
     },
     "classChange": {
       "type": "object",
@@ -1116,7 +1223,7 @@
       }
     },
     "findingDisposition": {
-      "description": "open: no decision. fixed: a producer commit corrected the content. accepted: documented acceptance, editorial impact only. consumer-resolved: a consumer commit verified by a consumer check. recorded-as-limitation: the finding is tracked as a limitation entry, whose own acceptance or disclosure decides it.",
+      "description": "open: no decision. fixed: a producer commit corrected the content. accepted: documented acceptance, editorial impact only. consumer-resolved: a consumer commit verified by a consumer check. recorded-as-limitation: the finding is tracked as a limitation entry, whose own acceptance or disclosure decides it. false-positive: an AI-identified finding withdrawn only through the named aiFailResolution (investigation, new independent assessment without FAIL, human decision); it is not an acceptance and never applies to a finding identified by a person or by automated validation.",
       "oneOf": [
         {
           "type": "object",
@@ -1154,6 +1261,16 @@
         {
           "type": "object",
           "additionalProperties": false,
+          "required": ["disposition", "failResolutionId", "decision"],
+          "properties": {
+            "disposition": { "const": "false-positive" },
+            "failResolutionId": { "$ref": "#/$defs/evidenceItemId" },
+            "decision": { "$ref": "#/$defs/humanDecision" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
           "required": ["disposition", "resolution", "decision"],
           "properties": {
             "disposition": { "const": "consumer-resolved" },
@@ -1174,14 +1291,14 @@
     },
     "evidenceFindingV2": {
       "type": "object",
-      "description": "One finding of the audit trail. Findings are never removed: a finding tracked as a limitation stays here with disposition recorded-as-limitation. A safety impact is never downgraded to editorial, and translation or source-content findings with a safety impact can only be fixed.",
+      "description": "One finding of the audit trail. Findings are never removed: a finding tracked as a limitation stays here with disposition recorded-as-limitation. impact is the normalized operational impact; a carried-over finding also keeps its historical classification separately. A safety impact is never downgraded to editorial or not-a-defect, translation or source-content findings with a safety impact can only be fixed (or, when identified by an AI review, withdrawn as false-positive through an aiFailResolution), and not-a-defect is reserved for test-coverage limitations.",
       "additionalProperties": false,
       "required": ["id", "aliases", "class", "impact", "summary", "identifiedBy", "directiveIds", "origin", "classHistory", "disposition"],
       "properties": {
         "id": { "$ref": "#/$defs/evidenceItemId" },
         "aliases": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/evidenceItemId" } },
         "class": { "$ref": "#/$defs/findingClass" },
-        "impact": { "$ref": "#/$defs/evidenceImpact" },
+        "impact": { "$ref": "#/$defs/findingImpactV2" },
         "summary": { "$ref": "#/$defs/text" },
         "identifiedBy": { "type": "string", "enum": ["automated-validation", "ai-review", "human-safety-review", "maintainer"] },
         "directiveIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/evidenceItemId" } },
@@ -1192,11 +1309,15 @@
       "allOf": [
         {
           "if": { "type": "object", "required": ["class"], "properties": { "class": { "enum": ["translation", "source-content"] } } },
-          "then": { "type": "object", "properties": { "disposition": { "type": "object", "required": ["disposition"], "properties": { "disposition": { "enum": ["open", "fixed", "accepted"] } } } } }
+          "then": { "type": "object", "properties": { "disposition": { "type": "object", "required": ["disposition"], "properties": { "disposition": { "enum": ["open", "fixed", "accepted", "false-positive"] } } } } }
         },
         {
           "if": { "type": "object", "required": ["class", "impact"], "properties": { "class": { "enum": ["translation", "source-content"] }, "impact": { "$ref": "#/$defs/safetyImpact" } } },
-          "then": { "type": "object", "properties": { "disposition": { "type": "object", "required": ["disposition"], "properties": { "disposition": { "enum": ["open", "fixed"] } } } } }
+          "then": { "type": "object", "properties": { "disposition": { "type": "object", "required": ["disposition"], "properties": { "disposition": { "enum": ["open", "fixed", "false-positive"] } } } } }
+        },
+        {
+          "if": { "type": "object", "required": ["disposition"], "properties": { "disposition": { "type": "object", "required": ["disposition"], "properties": { "disposition": { "const": "false-positive" } } } } },
+          "then": { "type": "object", "properties": { "identifiedBy": { "const": "ai-review" } } }
         },
         {
           "if": { "type": "object", "required": ["class"], "properties": { "class": { "const": "consumer-implementation" } } },
@@ -1206,44 +1327,93 @@
           "if": { "type": "object", "required": ["class"], "properties": { "class": { "enum": ["contract-imposed-limitation", "test-coverage-limitation"] } } },
           "then": { "type": "object", "properties": { "disposition": { "type": "object", "required": ["disposition"], "properties": { "disposition": { "enum": ["open", "recorded-as-limitation"] } } } } }
         },
+        {
+          "if": { "type": "object", "required": ["class"], "properties": { "class": { "const": "test-coverage-limitation" } } },
+          "then": { "type": "object", "properties": { "impact": { "const": "not-a-defect" } } },
+          "else": { "type": "object", "properties": { "impact": { "$ref": "#/$defs/evidenceImpact" } } }
+        },
         { "$ref": "#/$defs/impactPreserved" }
       ]
     },
     "impactPreserved": {
-      "description": "A finding carried over from a prior assessment keeps exactly its original impact; a safety impact can never become editorial.",
+      "description": "No silent impact change: the normalized impact recorded by the human normalization equals the finding's impact; on the gate-revision-1-impact scale the historical label is a gate revision 1 impact and the impact must equal it exactly; and a historical label starting with Blocking can only normalize to a safety impact (never editorial or not-a-defect).",
       "allOf": [
-        {
-          "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["originalImpact"], "properties": { "originalImpact": { "const": "command-meaning" } } } } },
-          "then": { "type": "object", "properties": { "impact": { "const": "command-meaning" } } }
-        },
-        {
-          "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["originalImpact"], "properties": { "originalImpact": { "const": "stop-condition" } } } } },
-          "then": { "type": "object", "properties": { "impact": { "const": "stop-condition" } } }
-        },
-        {
-          "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["originalImpact"], "properties": { "originalImpact": { "const": "privilege-boundary" } } } } },
-          "then": { "type": "object", "properties": { "impact": { "const": "privilege-boundary" } } }
-        },
-        {
-          "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["originalImpact"], "properties": { "originalImpact": { "const": "secret-handling" } } } } },
-          "then": { "type": "object", "properties": { "impact": { "const": "secret-handling" } } }
-        },
-        {
-          "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["originalImpact"], "properties": { "originalImpact": { "const": "cleanup-scope" } } } } },
-          "then": { "type": "object", "properties": { "impact": { "const": "cleanup-scope" } } }
-        },
-        {
-          "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["originalImpact"], "properties": { "originalImpact": { "const": "isolation" } } } } },
-          "then": { "type": "object", "properties": { "impact": { "const": "isolation" } } }
-        },
-        {
-          "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["originalImpact"], "properties": { "originalImpact": { "const": "other-safety" } } } } },
-          "then": { "type": "object", "properties": { "impact": { "const": "other-safety" } } }
-        },
-        {
-          "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["originalImpact"], "properties": { "originalImpact": { "const": "editorial" } } } } },
-          "then": { "type": "object", "properties": { "impact": { "const": "editorial" } } }
-        }
+          {
+            "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["normalization"], "properties": { "normalization": { "type": "object", "required": ["impact"], "properties": { "impact": { "const": "command-meaning" } } } } } } },
+            "then": { "type": "object", "properties": { "impact": { "const": "command-meaning" } } }
+          },
+          {
+            "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["normalization"], "properties": { "normalization": { "type": "object", "required": ["impact"], "properties": { "impact": { "const": "stop-condition" } } } } } } },
+            "then": { "type": "object", "properties": { "impact": { "const": "stop-condition" } } }
+          },
+          {
+            "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["normalization"], "properties": { "normalization": { "type": "object", "required": ["impact"], "properties": { "impact": { "const": "privilege-boundary" } } } } } } },
+            "then": { "type": "object", "properties": { "impact": { "const": "privilege-boundary" } } }
+          },
+          {
+            "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["normalization"], "properties": { "normalization": { "type": "object", "required": ["impact"], "properties": { "impact": { "const": "secret-handling" } } } } } } },
+            "then": { "type": "object", "properties": { "impact": { "const": "secret-handling" } } }
+          },
+          {
+            "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["normalization"], "properties": { "normalization": { "type": "object", "required": ["impact"], "properties": { "impact": { "const": "cleanup-scope" } } } } } } },
+            "then": { "type": "object", "properties": { "impact": { "const": "cleanup-scope" } } }
+          },
+          {
+            "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["normalization"], "properties": { "normalization": { "type": "object", "required": ["impact"], "properties": { "impact": { "const": "isolation" } } } } } } },
+            "then": { "type": "object", "properties": { "impact": { "const": "isolation" } } }
+          },
+          {
+            "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["normalization"], "properties": { "normalization": { "type": "object", "required": ["impact"], "properties": { "impact": { "const": "other-safety" } } } } } } },
+            "then": { "type": "object", "properties": { "impact": { "const": "other-safety" } } }
+          },
+          {
+            "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["normalization"], "properties": { "normalization": { "type": "object", "required": ["impact"], "properties": { "impact": { "const": "editorial" } } } } } } },
+            "then": { "type": "object", "properties": { "impact": { "const": "editorial" } } }
+          },
+          {
+            "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["normalization"], "properties": { "normalization": { "type": "object", "required": ["impact"], "properties": { "impact": { "const": "not-a-defect" } } } } } } },
+            "then": { "type": "object", "properties": { "impact": { "const": "not-a-defect" } } }
+          },
+          {
+            "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["historicalClassification"], "properties": { "historicalClassification": { "type": "object", "required": ["scale"], "properties": { "scale": { "const": "gate-revision-1-impact" } } } } } } },
+            "then": { "type": "object", "properties": { "origin": { "type": "object", "properties": { "historicalClassification": { "type": "object", "properties": { "label": { "$ref": "#/$defs/evidenceImpact" } } } } } } }
+          },
+          {
+            "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["historicalClassification"], "properties": { "historicalClassification": { "type": "object", "required": ["scale", "label"], "properties": { "scale": { "const": "gate-revision-1-impact" }, "label": { "const": "command-meaning" } } } } } } },
+            "then": { "type": "object", "properties": { "impact": { "const": "command-meaning" } } }
+          },
+          {
+            "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["historicalClassification"], "properties": { "historicalClassification": { "type": "object", "required": ["scale", "label"], "properties": { "scale": { "const": "gate-revision-1-impact" }, "label": { "const": "stop-condition" } } } } } } },
+            "then": { "type": "object", "properties": { "impact": { "const": "stop-condition" } } }
+          },
+          {
+            "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["historicalClassification"], "properties": { "historicalClassification": { "type": "object", "required": ["scale", "label"], "properties": { "scale": { "const": "gate-revision-1-impact" }, "label": { "const": "privilege-boundary" } } } } } } },
+            "then": { "type": "object", "properties": { "impact": { "const": "privilege-boundary" } } }
+          },
+          {
+            "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["historicalClassification"], "properties": { "historicalClassification": { "type": "object", "required": ["scale", "label"], "properties": { "scale": { "const": "gate-revision-1-impact" }, "label": { "const": "secret-handling" } } } } } } },
+            "then": { "type": "object", "properties": { "impact": { "const": "secret-handling" } } }
+          },
+          {
+            "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["historicalClassification"], "properties": { "historicalClassification": { "type": "object", "required": ["scale", "label"], "properties": { "scale": { "const": "gate-revision-1-impact" }, "label": { "const": "cleanup-scope" } } } } } } },
+            "then": { "type": "object", "properties": { "impact": { "const": "cleanup-scope" } } }
+          },
+          {
+            "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["historicalClassification"], "properties": { "historicalClassification": { "type": "object", "required": ["scale", "label"], "properties": { "scale": { "const": "gate-revision-1-impact" }, "label": { "const": "isolation" } } } } } } },
+            "then": { "type": "object", "properties": { "impact": { "const": "isolation" } } }
+          },
+          {
+            "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["historicalClassification"], "properties": { "historicalClassification": { "type": "object", "required": ["scale", "label"], "properties": { "scale": { "const": "gate-revision-1-impact" }, "label": { "const": "other-safety" } } } } } } },
+            "then": { "type": "object", "properties": { "impact": { "const": "other-safety" } } }
+          },
+          {
+            "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["historicalClassification"], "properties": { "historicalClassification": { "type": "object", "required": ["scale", "label"], "properties": { "scale": { "const": "gate-revision-1-impact" }, "label": { "const": "editorial" } } } } } } },
+            "then": { "type": "object", "properties": { "impact": { "const": "editorial" } } }
+          },
+          {
+            "if": { "type": "object", "required": ["origin"], "properties": { "origin": { "type": "object", "required": ["historicalClassification"], "properties": { "historicalClassification": { "type": "object", "required": ["label"], "properties": { "label": { "type": "string", "pattern": "^[Bb]locking(?![a-z])" } } } } } } },
+            "then": { "type": "object", "properties": { "impact": { "$ref": "#/$defs/safetyImpact" } } }
+          }
       ]
     },
     "mitigatingControls": {
@@ -1283,7 +1453,7 @@
       ]
     },
     "limitationEntry": {
-      "description": "A limitation tracked from a finding of class contract-imposed-limitation or test-coverage-limitation. findingId names that finding, which stays in the findings list; impact must equal the finding's impact (validator check).",
+      "description": "A limitation tracked from a finding of class contract-imposed-limitation or test-coverage-limitation. findingId names that finding, which stays in the findings list; impact must equal the finding's impact (validator check). A contract-imposed entry never uses not-a-defect. A limitation is never a fixed defect.",
       "oneOf": [
         {
           "type": "object",
@@ -1314,12 +1484,14 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["category", "findingId", "impact", "rationale", "mitigatingControls", "verification", "disclosure"],
+          "description": "A test-coverage limitation: what the assessment could not establish. impact is always not-a-defect: no defect is asserted, and missing coverage is never evidence that the unverified behavior is safe. notVerified lists each thing that was not verified, and disclosure states it for the evidence reader.",
+          "required": ["category", "findingId", "impact", "rationale", "notVerified", "mitigatingControls", "verification", "disclosure"],
           "properties": {
             "category": { "const": "test-coverage" },
             "findingId": { "$ref": "#/$defs/evidenceItemId" },
-            "impact": { "$ref": "#/$defs/evidenceImpact" },
+            "impact": { "const": "not-a-defect" },
             "rationale": { "$ref": "#/$defs/text" },
+            "notVerified": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/text" } },
             "mitigatingControls": { "$ref": "#/$defs/mitigatingControls" },
             "verification": { "type": "array", "items": { "$ref": "#/$defs/verificationReference" } },
             "disclosure": { "$ref": "#/$defs/text" }
@@ -1338,12 +1510,18 @@
         "translatedTextExecuted": { "type": "boolean" },
         "statement": { "$ref": "#/$defs/text" },
         "entries": { "type": "array", "items": { "$ref": "#/$defs/limitationEntry" } }
+      },
+      "if": { "type": "object", "required": ["translatedTextExecuted"], "properties": { "translatedTextExecuted": { "const": false } } },
+      "then": {
+        "type": "object",
+        "description": "Translated text that was not executed is disclosed as a test-coverage limitation entry; it is never left implicit.",
+        "properties": { "entries": { "type": "array", "contains": { "type": "object", "required": ["category"], "properties": { "category": { "const": "test-coverage" } } } } }
       }
     },
     "publicationEvidenceV2": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Evidence version 2 for gate revision 2 (ADR 0001, Amendment 3): technical-gates basis only, bound to the whole English and translated files. It records layers A (automated validation), B (AI review) and C (human safety review) separately. It contains no publication authorization: layer D is the publication record's approvedBy and approvedAt, and no field here can grant or imply it. Shape only; cross-references, recomputation and gate rules are validator checks.",
+      "description": "Evidence version 2 for gate revision 2 (ADR 0001, Amendment 3): technical-gates basis only, bound to the whole English and translated files. It records layers A (automated validation), B (AI review) and C (human safety review) separately. It contains no publication authorization: layer D is the publication record's approvedBy and approvedAt, and no field here can grant or imply it. Every result is bound to the whole-file sourceHash and translationHash: any change to either file invalidates the whole evidence, and a new assessment is required for the new hashes; nothing in it is reusable for other content. Shape only; cross-references, recomputation and gate rules are validator checks.",
       "required": [
         "evidenceVersion", "kind", "locale", "id", "basis", "gateRevision", "sourceHash", "translationHash",
         "safetyDirectives", "automatedValidation", "aiReview", "humanSafetyReview", "findings", "limitations"

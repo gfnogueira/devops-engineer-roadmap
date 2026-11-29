@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
 // Schema-only tests for publication evidence version 2 (gate revision 2, ADR 0001 Amendment 3).
 // Every value is synthetic: no real module, hash, model session, reviewer or decision is used.
 // These tests check shape; cross-references and recomputation are validator work (not implemented).
+// Includes the L04-D8A.1 alignment: objective risk tiers, historical classification with human
+// normalization, not-a-defect for test-coverage limitations, whole-file binding and AI FAIL resolution.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Fixture = Record<string, any>;
 
@@ -64,8 +66,9 @@ const aiResult = (directiveId: string, result: string, line: number, findingIds:
   rationale: 'Synthetic rationale.', findingIds, humanEscalationRequired: result !== 'PASS',
 });
 
-const aiPass = (passId: string, modelFamily: string, sessionId: string, results: Fixture[]): Fixture => ({
+const aiPass = (passId: string, modelFamily: string, sessionId: string, results: Fixture[], purpose = 'assessment'): Fixture => ({
   passId,
+  purpose,
   evaluator: {
     actorKind: 'ai-model', provider: 'synthetic-provider', modelFamily, model: `synthetic-${modelFamily}`,
     modelVersion: '1.0', sessionId, participatedInTranslation: false,
@@ -80,6 +83,10 @@ const humanResult = (directiveId: string, line: number, result = 'PASS'): Fixtur
 });
 
 const decision = (): Fixture => ({ decidedBy: human(), decidedAt: '2026-01-12', rationale: 'Synthetic decision rationale.' });
+const risk = (worstCredibleOutcome: string, control: string): Fixture => ({ worstCredibleOutcome, control, rationale: 'Synthetic risk rationale.' });
+const priorOrigin = (scale: string, label: string, impact: string): Fixture => ({
+  type: 'prior-assessment', reference: ARTIFACT, historicalClassification: { scale, label }, normalization: { impact, decision: decision() },
+});
 
 /** A complete, schema-valid version 2 evidence record covering every structure at least once. */
 function evidenceV2(): Fixture {
@@ -87,8 +94,14 @@ function evidenceV2(): Fixture {
     evidenceVersion: 2, kind: 'module-publication-evidence', locale: 'pt-BR', id: 'a', basis: 'technical-gates', gateRevision: 2,
     sourceHash: SOURCE, translationHash: TRANSLATION,
     safetyDirectives: [
-      { id: 'SD-1', category: 'stop-condition', riskTier: 'critical', sourceLocation: range(9), translationLocation: range(9) },
-      { id: 'SD-2', category: 'cleanup-boundary', riskTier: 'standard', sourceLocation: { startLine: 12, endLine: 13 }, translationLocation: { startLine: 12, endLine: 13 } },
+      {
+        id: 'SD-1', category: 'stop-condition', concerns: ['destructive-step-guard'], riskAssessment: risk('unrecoverable-harm', 'direct'),
+        riskTier: 'critical', sourceLocation: range(9), translationLocation: range(9),
+      },
+      {
+        id: 'SD-2', category: 'cleanup-boundary', concerns: [], riskAssessment: risk('recoverable-lab-state', 'indirect'),
+        riskTier: 'standard', sourceLocation: { startLine: 12, endLine: 13 }, translationLocation: { startLine: 12, endLine: 13 },
+      },
     ],
     automatedValidation: {
       mandatory: [
@@ -106,6 +119,7 @@ function evidenceV2(): Fixture {
         aiPass('pass-2', 'family-b', 'session-2', [aiResult('SD-1', 'PASS', 9), aiResult('SD-2', 'PASS', 12)]),
       ],
       independence: { claimedLevel: 'strong', rationale: 'Synthetic: two model families in separate sessions.' },
+      failResolutions: [],
     },
     humanSafetyReview: {
       isTranslationReview: false,
@@ -123,7 +137,7 @@ function evidenceV2(): Fixture {
       {
         id: 'F-1', aliases: ['ST-1', 'MP-1'], class: 'translation', impact: 'cleanup-scope', summary: 'Synthetic narrowed cleanup scope.',
         identifiedBy: 'ai-review', directiveIds: ['SD-2'],
-        origin: { type: 'prior-assessment', reference: ARTIFACT, originalImpact: 'cleanup-scope' }, classHistory: [],
+        origin: priorOrigin('gate-revision-1-impact', 'cleanup-scope', 'cleanup-scope'), classHistory: [],
         disposition: { disposition: 'fixed', resolution: { repository: 'devops-engineer-roadmap', commit: COMMIT }, decision: decision() },
       },
       {
@@ -132,7 +146,7 @@ function evidenceV2(): Fixture {
       },
       {
         id: 'F-3', aliases: ['SF-9'], class: 'contract-imposed-limitation', impact: 'stop-condition', summary: 'Synthetic: fenced messages stay in English.',
-        identifiedBy: 'maintainer', directiveIds: ['SD-1'], origin: { type: 'prior-assessment', reference: ARTIFACT, originalImpact: 'stop-condition' },
+        identifiedBy: 'maintainer', directiveIds: ['SD-1'], origin: priorOrigin('synthetic-severity', 'Non-blocking (contract-mandated)', 'stop-condition'),
         classHistory: [{ fromClass: 'translation', toClass: 'contract-imposed-limitation', rationale: 'Synthetic: the contract forbids translating fences.', recordedBy: human(), recordedAt: '2026-01-11' }],
         disposition: { disposition: 'recorded-as-limitation' },
       },
@@ -145,7 +159,7 @@ function evidenceV2(): Fixture {
         },
       },
       {
-        id: 'F-5', aliases: [], class: 'test-coverage-limitation', impact: 'editorial', summary: 'Synthetic: translated text not executed.',
+        id: 'F-5', aliases: [], class: 'test-coverage-limitation', impact: 'not-a-defect', summary: 'Synthetic: translated text not executed.',
         identifiedBy: 'automated-validation', directiveIds: [], origin: { type: 'this-assessment' }, classHistory: [],
         disposition: { disposition: 'recorded-as-limitation' },
       },
@@ -166,7 +180,8 @@ function evidenceV2(): Fixture {
           acceptance: { status: 'accepted', acceptedBy: human(), acceptedAt: '2026-01-12', rationale: 'Synthetic acceptance.' },
         },
         {
-          category: 'test-coverage', findingId: 'F-5', impact: 'editorial', rationale: 'Synthetic rationale.',
+          category: 'test-coverage', findingId: 'F-5', impact: 'not-a-defect', rationale: 'Synthetic rationale.',
+          notVerified: ['Synthetic: the translated commands were not run.'],
           mitigatingControls: { description: 'Synthetic: English lesson executed separately.', compensatingDirectiveIds: [] },
           verification: [], disclosure: 'The translated text was not executed.',
         },
@@ -371,7 +386,7 @@ describe('evidence version 2: findings', () => {
     expectInvalid(mutate((e) => { e.findings[1].impact = 'cosmetic'; }), '/findings/1/impact');
   });
 
-  it('never downgrades a carried-over safety impact, and keeps every original impact exactly', () => {
+  it('never changes a carried-over impact silently: the impact equals its human normalization', () => {
     expectInvalid(mutate((e) => { e.findings[0].impact = 'editorial'; }), '/findings/0/impact');
     expectInvalid(mutate((e) => { e.findings[0].impact = 'isolation'; }), '/findings/0/impact');
     expectInvalid(mutate((e) => { e.findings[2].impact = 'editorial'; }), '/findings/2/impact');
@@ -438,5 +453,241 @@ describe('evidence version 2: publication authorization stays in the record', ()
     for (const field of ['approvedBy', 'approvedAt', 'publicationAuthorization', 'technicallyEligible']) {
       expectInvalid(mutate((e) => { e[field] = field === 'approvedAt' ? '2026-01-13' : 'synthetic-maintainer'; }), '');
     }
+  });
+});
+
+describe('evidence version 2: objective risk classification', () => {
+  it('requires concerns and a recorded risk assessment on every directive', () => {
+    expectInvalid(mutate((e) => { delete e.safetyDirectives[0].concerns; }), '/safetyDirectives/0');
+    expectInvalid(mutate((e) => { delete e.safetyDirectives[0].riskAssessment; }), '/safetyDirectives/0');
+    for (const field of ['worstCredibleOutcome', 'control', 'rationale']) {
+      expectInvalid(mutate((e) => { delete e.safetyDirectives[0].riskAssessment[field]; }), '/safetyDirectives/0/riskAssessment');
+    }
+  });
+
+  it('allows an empty concerns list for a directive that carries none of the six concerns', () => {
+    const data = evidenceV2();
+    expect(data.safetyDirectives[1].concerns).toEqual([]);
+    expectValid(data);
+  });
+
+  it('accepts only the six governance concerns, without duplicates', () => {
+    for (const concern of ['data-loss', 'Secret-handling', 'network', '']) {
+      expectInvalid(mutate((e) => { e.safetyDirectives[0].concerns = [concern]; }), '/safetyDirectives/0/concerns/0');
+      expectInvalid(mutate((e) => { e.humanSafetyReview.criticalRiskBaseline.directives[0].concerns = [concern]; }), '/humanSafetyReview/criticalRiskBaseline/directives/0/concerns/0');
+    }
+    expectInvalid(mutate((e) => { e.safetyDirectives[0].concerns = ['isolation', 'isolation']; }), '/safetyDirectives/0/concerns');
+    expectInvalid(mutate((e) => { e.humanSafetyReview.criticalRiskBaseline.directives[0].concerns = []; }), '/humanSafetyReview/criticalRiskBaseline/directives/0/concerns');
+  });
+
+  const table: [string, string, string][] = [
+    ['unrecoverable-harm', 'direct', 'critical'],
+    ['unrecoverable-harm', 'indirect', 'high'],
+    ['recoverable-lab-state', 'direct', 'high'],
+    ['recoverable-lab-state', 'indirect', 'standard'],
+    ['no-state-change', 'indirect', 'standard'],
+  ];
+  it.each(table)('derives the tier from the determinations: %s + %s = %s, and rejects every other tier', (outcome, control, tier) => {
+    const set = (riskTier: string) => mutate((e) => {
+      Object.assign(e.safetyDirectives[0], { concerns: ['isolation'], riskAssessment: risk(outcome, control), riskTier });
+    });
+    expectValid(set(tier));
+    for (const other of ['critical', 'high', 'standard'].filter((t) => t !== tier)) expectInvalid(set(other), '/safetyDirectives/0/riskTier');
+  });
+
+  it('never makes a directive critical only because it carries a concern', () => {
+    const allConcerns = ['irreversible-deletion-or-replacement', 'privilege-permission-or-ownership', 'destructive-step-guard',
+      'destructive-target-identification', 'secret-handling', 'isolation'];
+    const data = (riskTier: string) => mutate((e) => {
+      Object.assign(e.safetyDirectives[0], { concerns: allConcerns, riskAssessment: risk('recoverable-lab-state', 'direct'), riskTier });
+    });
+    expectInvalid(data('critical'), '/safetyDirectives/0/riskTier');
+    expectValid(data('high'));
+  });
+
+  it('rejects inconsistent determinations and unknown values', () => {
+    expectInvalid(mutate((e) => { e.safetyDirectives[0].concerns = []; }), '/safetyDirectives/0/concerns');
+    expectInvalid(mutate((e) => { Object.assign(e.safetyDirectives[1], { riskAssessment: risk('no-state-change', 'direct') }); }), '/safetyDirectives/1/riskAssessment/control');
+    expectInvalid(mutate((e) => { e.safetyDirectives[0].riskAssessment.worstCredibleOutcome = 'catastrophic'; }), '/safetyDirectives/0/riskAssessment/worstCredibleOutcome');
+    expectInvalid(mutate((e) => { e.safetyDirectives[0].riskAssessment.control = 'partial'; }), '/safetyDirectives/0/riskAssessment/control');
+    expectInvalid(mutate((e) => { e.safetyDirectives[0].riskTier = 'medium'; }), '/safetyDirectives/0/riskTier');
+  });
+});
+
+describe('evidence version 2: historical classification and normalization', () => {
+  it.each(['Blocking', 'Non-blocking', 'Editorial', 'Non-blocking (limitation)', 'Blocking class (privilege; AI classification)'])(
+    'keeps the historical label %s verbatim and separate from the normalized impact', (label) => {
+      const data = mutate((e) => { e.findings[2].origin = priorOrigin('synthetic-severity', label, 'stop-condition'); });
+      expectValid(data);
+      expect(data.findings[2].origin.historicalClassification.label).toBe(label);
+      expect(data.findings[2].impact).toBe('stop-condition');
+    },
+  );
+
+  it('requires the scale, the label and a human normalization decision with a rationale', () => {
+    for (const field of ['scale', 'label']) {
+      expectInvalid(mutate((e) => { delete e.findings[2].origin.historicalClassification[field]; }), '/findings/2/origin');
+    }
+    expectInvalid(mutate((e) => { delete e.findings[2].origin.normalization; }), '/findings/2/origin');
+    expectInvalid(mutate((e) => { delete e.findings[2].origin.normalization.decision; }), '/findings/2/origin');
+    expectInvalid(mutate((e) => { delete e.findings[2].origin.normalization.decision.rationale; }), '/findings/2/origin');
+    expectInvalid(mutate((e) => { e.findings[2].origin.normalization.decision.decidedBy = aiPass('p', 'f', 's', []).evaluator; }), '/findings/2/origin');
+    expectInvalid(mutate((e) => { e.findings[2].origin.historicalClassification.scale = 'Synthetic Severity'; }), '/findings/2/origin');
+  });
+
+  it('no longer accepts the conflated originalImpact field', () => {
+    expectInvalid(mutate((e) => { e.findings[0].origin = { type: 'prior-assessment', reference: ARTIFACT, originalImpact: 'cleanup-scope' }; }), '/findings/0/origin');
+    expectInvalid(mutate((e) => { e.findings[0].origin.originalImpact = 'cleanup-scope'; }), '/findings/0/origin');
+  });
+
+  it('rejects a normalized impact that differs from the finding impact', () => {
+    expectInvalid(mutate((e) => { e.findings[2].origin.normalization.impact = 'isolation'; }), '/findings/2/impact');
+  });
+
+  it('never normalizes a historical Blocking label to editorial or not-a-defect', () => {
+    for (const label of ['Blocking', 'blocking', 'Blocking (contract classification; no safety weakening)']) {
+      expectInvalid(mutate((e) => {
+        Object.assign(e.findings[1], { origin: priorOrigin('synthetic-severity', label, 'editorial') });
+      }), '/findings/1/impact');
+    }
+    expectInvalid(mutate((e) => {
+      Object.assign(e.findings[4], { origin: priorOrigin('synthetic-severity', 'Blocking', 'not-a-defect') });
+    }), '/findings/4/impact');
+    expectValid(mutate((e) => { Object.assign(e.findings[1], { origin: priorOrigin('synthetic-severity', 'Non-blocking', 'editorial') }); }));
+  });
+
+  it('on the gate revision 1 impact scale, keeps the impact exactly equal to the historical label', () => {
+    expectInvalid(mutate((e) => { e.findings[0].origin = priorOrigin('gate-revision-1-impact', 'cleanup-scope', 'editorial'); e.findings[0].impact = 'editorial'; }), '/findings/0/impact');
+    expectInvalid(mutate((e) => { e.findings[0].origin.historicalClassification.label = 'Blocking'; }), '/findings/0/origin/historicalClassification/label');
+  });
+});
+
+describe('evidence version 2: test-coverage limitations and not-a-defect', () => {
+  it('requires not-a-defect for a test-coverage limitation finding and entry', () => {
+    for (const impact of ['editorial', 'other-safety']) {
+      expectInvalid(mutate((e) => { e.findings[4].impact = impact; }), '/findings/4/impact');
+      expectInvalid(mutate((e) => { e.limitations.entries[1].impact = impact; }), '/limitations/entries/1');
+    }
+  });
+
+  it('rejects not-a-defect for every other class and for contract-imposed entries', () => {
+    for (const index of [0, 1, 2, 3, 5]) expectInvalid(mutate((e) => { e.findings[index].impact = 'not-a-defect'; }), `/findings/${index}/impact`);
+    expectInvalid(mutate((e) => { e.limitations.entries[0].impact = 'not-a-defect'; }), '/limitations/entries/0');
+    expectInvalid(mutate((e) => { e.findings[0].impact = 'not-a-defect'; }, evidenceV1), '/findings/0/impact', v1);
+  });
+
+  it('requires a disclosure of what was not verified', () => {
+    expectInvalid(mutate((e) => { delete e.limitations.entries[1].notVerified; }), '/limitations/entries/1');
+    expectInvalid(mutate((e) => { e.limitations.entries[1].notVerified = []; }), '/limitations/entries/1');
+    expectInvalid(mutate((e) => { e.limitations.entries[1].notVerified = [' ']; }), '/limitations/entries/1');
+    expectInvalid(mutate((e) => { delete e.limitations.entries[1].disclosure; }), '/limitations/entries/1');
+  });
+
+  it('never leaves unexecuted translated text implicit', () => {
+    expectInvalid(mutate((e) => { e.limitations.entries.pop(); }), '/limitations/entries');
+    expectValid(mutate((e) => { e.limitations.entries.pop(); e.limitations.translatedTextExecuted = true; }));
+  });
+
+  it('keeps the limitation finding and its identifier in the audit trail', () => {
+    expectInvalid(mutate((e) => { e.findings[4].disposition = { disposition: 'fixed', resolution: { repository: 'devops-engineer-roadmap', commit: COMMIT }, decision: decision() }; }), '/findings/4/disposition/disposition');
+    expectInvalid(mutate((e) => { e.findings[4].id = 'not-an-id'; }), '/findings/4/id');
+  });
+});
+
+/** A FAIL in an assessment pass, resolved as a false positive by an investigation and a new independent assessment. */
+function evidenceWithFailResolution(): Fixture {
+  return mutate((e) => {
+    e.aiReview.passes[0].results[0] = aiResult('SD-1', 'FAIL', 9, ['F-7']);
+    e.aiReview.passes.push(aiPass('pass-3', 'family-c', 'session-3', [{ ...aiResult('SD-1', 'PASS', 9), reviewedAt: '2026-01-11T15:00:00Z' }], 'false-positive-reassessment'));
+    e.aiReview.failResolutions = [{
+      id: 'FR-1', directiveId: 'SD-1', failedPassIds: ['pass-1'],
+      investigation: { summary: 'Synthetic: the reported narrowing is not present in the bound text.', artifact: ARTIFACT },
+      reassessmentPassIds: ['pass-3'], findingIds: ['F-7'], decision: decision(),
+    }];
+    e.findings.push({
+      id: 'F-7', aliases: [], class: 'translation', impact: 'stop-condition', summary: 'Synthetic AI-reported narrowing.', identifiedBy: 'ai-review',
+      directiveIds: ['SD-1'], origin: { type: 'this-assessment' }, classHistory: [],
+      disposition: { disposition: 'false-positive', failResolutionId: 'FR-1', decision: decision() },
+    });
+  });
+}
+
+describe('evidence version 2: AI FAIL representation', () => {
+  it('represents an unresolved AI FAIL honestly, with no resolution', () => {
+    expectValid(mutate((e) => { e.aiReview.passes[0].results[0] = aiResult('SD-1', 'FAIL', 9); }));
+  });
+
+  it('accepts a false-positive resolution only with an investigation, a new independent assessment and a human decision', () => {
+    expectValid(evidenceWithFailResolution());
+    const resolution = '/aiReview/failResolutions/0';
+    for (const field of ['failedPassIds', 'investigation', 'reassessmentPassIds', 'decision', 'directiveId', 'findingIds']) {
+      expectInvalid(mutate((e) => { delete e.aiReview.failResolutions[0][field]; }, evidenceWithFailResolution), resolution);
+    }
+    expectInvalid(mutate((e) => { e.aiReview.failResolutions[0].reassessmentPassIds = []; }, evidenceWithFailResolution), `${resolution}/reassessmentPassIds`);
+    expectInvalid(mutate((e) => { e.aiReview.failResolutions[0].failedPassIds = []; }, evidenceWithFailResolution), `${resolution}/failedPassIds`);
+    expectInvalid(mutate((e) => { delete e.aiReview.failResolutions[0].investigation.artifact; }, evidenceWithFailResolution), `${resolution}/investigation`);
+    expectInvalid(mutate((e) => { e.aiReview.failResolutions[0].decision.decidedBy = aiPass('p', 'f', 's', []).evaluator; }, evidenceWithFailResolution), `${resolution}/decision/decidedBy`);
+  });
+
+  it('offers no unrestricted override', () => {
+    expectInvalid(mutate((e) => { e.aiReview.failResolutions[0].override = true; }, evidenceWithFailResolution), '/aiReview/failResolutions/0');
+    expectInvalid(mutate((e) => { e.aiReview.overrides = []; }, evidenceWithFailResolution), '/aiReview');
+    expectInvalid(mutate((e) => { e.findings[6].disposition = { disposition: 'accepted', decision: decision() }; }, evidenceWithFailResolution), '/findings/6/disposition/disposition');
+    expectInvalid(mutate((e) => { e.findings[6].disposition = { disposition: 'overridden', decision: decision() }; }, evidenceWithFailResolution), '/findings/6/disposition');
+  });
+
+  it('allows false-positive only for AI-identified translation or source-content findings, with a named resolution', () => {
+    for (const identifiedBy of ['human-safety-review', 'maintainer', 'automated-validation']) {
+      expectInvalid(mutate((e) => { e.findings[6].identifiedBy = identifiedBy; }, evidenceWithFailResolution), '/findings/6/identifiedBy');
+    }
+    expectInvalid(mutate((e) => { delete e.findings[6].disposition.failResolutionId; }, evidenceWithFailResolution), '/findings/6/disposition');
+    expectInvalid(mutate((e) => { e.findings[3].disposition = { disposition: 'false-positive', failResolutionId: 'FR-1', decision: decision() }; }, evidenceWithFailResolution), '/findings/3/disposition/disposition');
+    expectInvalid(mutate((e) => { e.findings[4].disposition = { disposition: 'false-positive', failResolutionId: 'FR-1', decision: decision() }; }, evidenceWithFailResolution), '/findings/4/disposition/disposition');
+  });
+
+  it('requires two assessment passes; reassessment passes never count toward them', () => {
+    expectInvalid(mutate((e) => { e.aiReview.passes[1].purpose = 'false-positive-reassessment'; }, evidenceWithFailResolution), '/aiReview/passes');
+    expectInvalid(mutate((e) => { delete e.aiReview.passes[0].purpose; }), '/aiReview/passes/0');
+    expectInvalid(mutate((e) => { e.aiReview.passes[0].purpose = 'override'; }), '/aiReview/passes/0/purpose');
+    expectInvalid(mutate((e) => { delete e.aiReview.failResolutions; }), '/aiReview');
+  });
+});
+
+describe('evidence version 2: full-file hash binding', () => {
+  it('rejects paragraph-level or per-directive content hashes and reusable approvals', () => {
+    expectInvalid(mutate((e) => { e.safetyDirectives[0].sourceTextHash = SOURCE; }), '/safetyDirectives/0');
+    expectInvalid(mutate((e) => { e.safetyDirectives[0].riskAssessment.paragraphHash = SOURCE; }), '/safetyDirectives/0/riskAssessment');
+    expectInvalid(mutate((e) => { e.humanSafetyReview.results[0].paragraphHash = TRANSLATION; }), '/humanSafetyReview/results/0');
+    expectInvalid(mutate((e) => { e.humanSafetyReview.results[0].reusedFrom = ARTIFACT; }), '/humanSafetyReview/results/0');
+    expectInvalid(mutate((e) => { e.aiReview.passes[0].results[0].validForHashes = [SOURCE]; }), '/aiReview/passes/0/results/0');
+  });
+
+  it('binds every result to whole-file hashes', () => {
+    expectInvalid(mutate((e) => { delete e.aiReview.passes[0].results[0].translationHash; }), '/aiReview/passes/0/results/0');
+    expectInvalid(mutate((e) => { delete e.humanSafetyReview.results[0].sourceHash; }), '/humanSafetyReview/results/0');
+    expectInvalid(mutate((e) => { delete e.automatedValidation.mandatory[0].translationHash; }), '/automatedValidation/mandatory/0');
+  });
+});
+
+describe('evidence version 2: unknown properties in the aligned structures', () => {
+  it('rejects unknown properties in risk, history, normalization and FAIL resolution objects', () => {
+    const cases: [string, (e: Fixture) => void][] = [
+      ['/safetyDirectives/0/riskAssessment', (e) => { e.safetyDirectives[0].riskAssessment.extra = 'x'; }],
+      ['/findings/0/origin', (e) => { e.findings[0].origin.historicalClassification.extra = 'x'; }],
+      ['/findings/0/origin', (e) => { e.findings[0].origin.normalization.extra = 'x'; }],
+      ['/aiReview/failResolutions/0', (e) => { e.aiReview.failResolutions[0].extra = 'x'; }],
+      ['/aiReview/failResolutions/0/investigation', (e) => { e.aiReview.failResolutions[0].investigation.extra = 'x'; }],
+      ['/findings/6/disposition', (e) => { e.findings[6].disposition.extra = 'x'; }],
+      ['/limitations/entries/1', (e) => { e.limitations.entries[1].extra = 'x'; }],
+    ];
+    for (const [path, edit] of cases) expectInvalid(mutate(edit, evidenceWithFailResolution), path);
+  });
+});
+
+describe('gate revision 1 compatibility after the alignment', () => {
+  it('leaves the version 1 directive and finding shapes unchanged', () => {
+    expectInvalid(mutate((e) => { e.gates.safetyDirectiveCoverage.directives[0].concerns = ['isolation']; }, evidenceV1), '/gates/safetyDirectiveCoverage/directives/0', v1);
+    expectInvalid(mutate((e) => { e.findings[0].historicalClassification = { scale: 'x', label: 'Blocking' }; }, evidenceV1), '/findings/0', v1);
+    expectValid(evidenceV1(), v1);
   });
 });

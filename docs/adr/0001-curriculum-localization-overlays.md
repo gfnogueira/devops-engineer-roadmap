@@ -1,6 +1,6 @@
 # ADR 0001: Curriculum localization overlays
 
-Status: **Architectural direction approved; MVP 0.4-B infrastructure implemented; module overlay contract added by [Amendment 1](#amendment-1-module-overlays).** The schema, loader, validator, hash and synthetic tests exist (see [Implementation status](#implementation-status)). Reviewed `pt-BR` overlays exist for the three Foundations competencies and the Foundations track (see the curriculum contract). *This record originally stated that no real translation existed; that was true at MVP 0.4-B and has since changed.* **No translated module exists**, and consumer integration, creating real translated modules and Markdown rendering remain **not authorized**. *A bounded publication policy for AI-assisted module translations was approved later and is recorded in [Amendment 2](#amendment-2-bounded-publication-of-ai-assisted-module-translations); its implementation contract is proposed, not implemented.* *A risk-based gate revision 2 was later formalized as governance policy in [Amendment 3](#amendment-3-risk-based-publication-gate-revision-2); it is not implemented, and gate revision 1 remains the only supported revision.*
+Status: **Architectural direction approved; MVP 0.4-B infrastructure implemented; module overlay contract added by [Amendment 1](#amendment-1-module-overlays).** The schema, loader, validator, hash and synthetic tests exist (see [Implementation status](#implementation-status)). Reviewed `pt-BR` overlays exist for the three Foundations competencies and the Foundations track (see the curriculum contract). *This record originally stated that no real translation existed; that was true at MVP 0.4-B and has since changed.* **No translated module exists**, and consumer integration, creating real translated modules and Markdown rendering remain **not authorized**. *A bounded publication policy for AI-assisted module translations was approved later and is recorded in [Amendment 2](#amendment-2-bounded-publication-of-ai-assisted-module-translations); its implementation contract is proposed, not implemented.* *A risk-based gate revision 2 was later formalized as governance policy in [Amendment 3](#amendment-3-risk-based-publication-gate-revision-2) and aligned with its evidence schema in its section 10; it is not implemented, and gate revision 1 remains the only supported revision.*
 
 Numbering is local to this repository. Workspace-level records (for example the curriculum-contract ADR-0002 in the architecture register) are numbered independently.
 
@@ -156,6 +156,8 @@ Added after Amendment 2 (task L04-D7, 2026-11-29). Amendments 1 and 2, their imp
 
 *Implementation note (added later, task L04-D8A): the evidence version 2 **schema** is now defined (`#/$defs/publicationEvidenceV2` and the strict dispatch `#/$defs/publicationEvidenceVersioned` in the localization schema) with synthetic schema tests; the [curriculum contract](../curriculum-contract.md#evidence-version-2-schema) is authoritative for its fields. The validator rules of gate revision 2 are not implemented: the producer validator still accepts evidence version 1 only and rejects `gateRevision: 2`, and the consumer is unchanged. No real version 2 evidence, human result, disposition or publication record exists.*
 
+*Alignment note (added later, task L04-D8A.1, 2026-11-29): section 10 aligns this policy and the evidence version 2 schema after the incompatibilities found when implementing the validator (task L04-D8B, phase 0). It defines objective risk tiers, separates historical finding classifications from normalized impact, adds `not-a-defect` for test-coverage limitations, replaces the computed content-change trigger with whole-file invalidation, and specifies how an AI `FAIL` is resolved. Where section 10 differs from sections 3 to 6, section 10 governs. The validator is still not implemented.*
+
 **Scope.** `technical-gates` publication of `pt-BR` module translations (Amendment 2). The `human-review` basis, the version 1 `reviewed` path, and competency and track overlays are unchanged.
 
 **Problem addressed.** Gate revision 1 requires a `safetySpotCheck` gate that references at least one listed safety directive and records one overall result. It does not say **which** directives a human must inspect, does not record a result per directive, does not distinguish AI recommendations from human results per directive, and allows only `fixed` for a blocking finding, even when the finding is a limitation imposed by the contract itself (for example the rule that fenced code stays untranslated). A full human check of every directive of every module is costly, while an unconstrained "at least one directive" is too weak. Gate revision 2 replaces this with an explicit, risk-based selection rule and structured, layered evidence.
@@ -236,7 +238,7 @@ The **human-review set** of a module is the union of these mandatory triggers:
 
 1. Any directive that any AI pass marked `CLARIFICATION` or `FAIL`.
 2. Any directive on which independent AI passes disagree.
-3. Any directive whose relevant English or Portuguese text changed after the previous accepted assessment of that module.
+3. Any directive whose relevant English or Portuguese text changed after the previous accepted assessment of that module. *(Superseded as a computed, mandatory trigger by section 10.4: any change invalidates the whole evidence instead.)*
 4. Any directive connected to a blocking finding that was corrected.
 5. The module's **critical-risk baseline** (below).
 6. With limited AI independence, every directive of the highest severity tier (section 3).
@@ -253,7 +255,7 @@ Requirements for a human result:
 - The performer reads the applicable English and Portuguese text of each directive in the set, in the exact files bound by the evidence, and records `PASS`, `FAIL` or `NEEDS_CLARIFICATION` per directive with their own notes, their handle and the date.
 - The performer computes the two hashes and confirms they match the binding before recording results.
 - The human safety review records `isTranslationReview: false`. It is not a translation review and is never described as one.
-- The gate passes only when **every** directive in the human-review set has a human `PASS`. A `FAIL` or `NEEDS_CLARIFICATION` blocks publication until it is resolved by a content change (which produces a new hash and a new assessment) or by a documented clarification that leads to a new human `PASS` on unchanged text.
+- The gate passes only when **every** directive in the human-review set has a human `PASS`. *(For a directive with an AI `FAIL`, a human `PASS` is necessary but not sufficient: section 10.5.)* A `FAIL` or `NEEDS_CLARIFICATION` blocks publication until it is resolved by a content change (which produces a new hash and a new assessment) or by a documented clarification that leads to a new human `PASS` on unchanged text.
 - Directives outside the human-review set are covered by layers A and B only. The evidence lists them as such; they are never reported as human-inspected.
 
 Because evidence is bound to whole files (section 7), any content change invalidates every earlier human result for the module, including results for passages that did not change, as already applied in task L04-D3. Trigger 3 makes the changed directives mandatory in the next human-review set; unchanged directives need new AI passes and enter the set only through another trigger.
@@ -273,7 +275,7 @@ Every finding has exactly one **class**, which states where the problem is and h
 Rules:
 
 - A finding keeps its **impact** (the existing impact vocabulary of gate revision 1). Changing the class never changes the impact, and a finding is never downgraded to `editorial` to satisfy a validator.
-- A blocking safety finding stays a publication blocker until it is legitimately resolved under this policy. For translation and source-content findings with a safety impact, the only resolution remains a correction (`fixed`), as in gate revision 1.
+- A blocking safety finding stays a publication blocker until it is legitimately resolved under this policy. For translation and source-content findings with a safety impact, the only resolution remains a correction (`fixed`), as in gate revision 1. *(Section 10.5 adds one bounded exception: an AI-identified finding shown to be a false positive by an investigation and a new independent assessment without `FAIL`; it is not an acceptance.)*
 - A **contract-imposed limitation with a safety impact** may be accepted only when: the maintainer explicitly accepts it with a rationale; the evidence names the Portuguese prose directives that carry the safety meaning instead; each of those directives is in the human-review set and has a human `PASS`; and the limitation is disclosed in the evidence. Its impact remains a safety impact, so it is never presented as editorial.
 - Historical findings are never erased. When a finding is migrated to this taxonomy it keeps its identifier, its aliases (for example ST-01 and MP-01 as parts of FA-04) and a **resolution reference**: the commit and repository of a correction, or the decision and evidence that accepted it. Identifiers are never reused.
 - A consumer finding is tracked without a producer `source`/`translation` target. It records the consumer repository, the commit that addresses it and the verification performed; it does not change the translation hash.
@@ -292,6 +294,8 @@ The intended treatment of the current TFO cases is recorded here. Nothing below 
 | SF-03 | The Portuguese disclosure did not literally identify English as canonical. A correction exists in consumer commit `29b4912`. | **Consumer implementation finding**, resolved by reference to that commit once verified in the consumer revision that would be deployed; it is not forced into the producer `target` field. |
 | SF-04 | Neither the translated lesson nor its commands was executed. | **Test-coverage limitation**, not a translation defect. It stays disclosed (`translatedTextExecuted: false`). |
 | ST-02 | Accented in-page anchors are verified only by the producer's line-based reader. | Verified preferably by a **deterministic anchor check** against the consumer's rendered heading IDs, recorded in layer A, with traceability to ST-02. |
+
+*(Section 10.4 note: under whole-file invalidation SD-16 stays in the set through trigger 4; trigger 3 is no longer computed.)*
 
 **TFO pilot baseline.** For TFO, the maintainer set the critical-risk baseline to SD-13, SD-20, SD-21, SD-35, SD-42, SD-44, SD-45 and SD-51. The current assessment additionally escalates SD-16 (triggers 3 and 4), SD-43 and SD-54 (trigger 1). The resulting initial human-review candidate set is these **11 directives**. It is **provisional** until the final content and the final AI assessments exist; any further trigger adds to it. These IDs apply to TFO only and are not a requirement for any other module.
 
@@ -334,6 +338,83 @@ The disclosure keeps four facts distinct and never merges them:
 The current Skill Tree `technical-gates` notice (Skill Tree ADR 0005, Amendment 5, as revised by consumer commit `29b4912`) states AI assistance, technical and security checks and the absence of a full human translation review, and the Portuguese text identifies English as canonical. It remains truthful under gate revision 2, because it does not claim a human review. **Proposed, not authorized:** if the notice is to mention the targeted human safety review, the addition must say that selected safety-critical instructions were checked by a person against the English, and nothing more. A gate revision 2 notice needs its own maintainer decision and a separately authorized consumer change. The English `technical-gates` message does not itself call English canonical; its link label does ("Read the canonical English version"). Whether that satisfies Amendment 2, section 4 for the English text is left to the same decision.
 
 **Not changed by this amendment:** the localization schema, the producer validator and tests, the Skill Tree, translated or English Markdown, translation metadata, the human spot-check checklist, existing findings and evidence, publication records and snapshot pins. Producer/consumer impact: none until gate revision 2 is implemented; the update order above then applies.
+
+### 10. Alignment of the policy and the evidence schema (task L04-D8A.1)
+
+Added 2026-11-29 on the maintainer's instruction, to resolve the incompatibilities that stopped the validator implementation (task L04-D8B, phase 0). It clarifies and, where stated, supersedes sections 3 to 6. Gate revision 1 is unchanged. Gate revision 2 is still **not implemented** in the validator or the consumer. This section authorizes no evidence, human result, disposition, publication record, content change or consumer change.
+
+#### 10.1 Objective risk classification
+
+Each inventory directive records two determinations, each with a rationale, and the risk tier is **derived** from them by a fixed table. A tier is never chosen on its own.
+
+- **Worst credible outcome**: what follows if a learner acts on a mistranslated reading of the directive.
+  - `unrecoverable-harm`: loss or replacement of data outside the lab or that the lesson cannot recreate; a permission, ownership or privilege change outside the lab; exposure of a real secret; or a write outside the isolated lab.
+  - `recoverable-lab-state`: a wrong state confined to the lab, which the lesson's own recovery or re-creation path restores.
+  - `no-state-change`: no state-modifying step depends on the directive.
+- **Control**: `direct` when the directive itself permits, forbids, gates or identifies the target of a state-modifying, destructive or privilege-changing action. `indirect` when it explains behavior or gives general procedure without doing so.
+
+| Worst credible outcome | Direct | Indirect |
+| --- | --- | --- |
+| `unrecoverable-harm` | `critical` | `high` |
+| `recoverable-lab-state` | `high` | `standard` |
+| `no-state-change` | not possible | `standard` |
+
+- `critical` is the "highest severity tier" of sections 3 and 4 (trigger 6). `critical` and `high` differ in a reproducible way: only a directive that both guards an action **and** protects against unrecoverable harm is `critical`.
+- Each directive also records its **concerns**, a subset of the six concerns of section 4. No other concern exists. A concern never makes a directive `critical` by itself. A directive with `unrecoverable-harm` must carry at least one concern, because every such outcome falls under one of them.
+- **Baseline coverage.** For every concern present in the inventory, at least one baseline entry covers it, and that entry's directive has the highest tier among the directives that carry the concern. Each entry covers only concerns of its own directive. The maintainer may add further entries. The baseline is recorded before every AI result of the assessment and is never reduced because of an AI `PASS` (section 4).
+- **Limits.** The determinations are human judgments against explicit definitions, recorded with rationales and open to review. The schema enforces the table, and the validator will enforce coverage and ordering. Neither can verify that a determination is correct. Directive IDs, including the TFO baseline, are module data, not part of the schema.
+
+#### 10.2 Historical classification and normalized impact
+
+A finding carried over from an earlier assessment keeps, **separately**:
+
+| Element | Meaning |
+| --- | --- |
+| Historical classification | The label **exactly** as that assessment recorded it (for example `Blocking`, `Non-blocking`, `Editorial`, with any qualifier). It is never replaced or rewritten. |
+| Historical scale | The identifier of the scale the label belongs to. On the scale `gate-revision-1-impact` the label is a gate revision 1 impact. |
+| Normalized operational impact | The finding's impact in the gate revision 2 vocabulary. |
+| Human normalization decision | Who mapped the historical label to that impact, and when. Only a person records it. |
+| Normalization rationale | Why that impact was chosen. |
+
+Rules: the normalized impact equals the finding's impact. On the `gate-revision-1-impact` scale it equals the historical label exactly. A historical label starting with `Blocking` can only normalize to a safety impact, never to `editorial` or `not-a-defect`. Historical labels are not treated as equivalent to impact values. A finding that was historically non-blocking may still normalize to a safety impact (for example FA-09 in section 6), which is the reverse of a silent downgrade.
+
+#### 10.3 Test-coverage limitations
+
+- The impact `not-a-defect` exists only for findings of class `test-coverage-limitation`, and every such finding uses it. It is rejected for translation, source-content, consumer implementation and contract-imposed findings and entries.
+- A test-coverage limitation entry lists each thing that was **not verified** and discloses it. When the translated text was not executed, such an entry is mandatory.
+- `not-a-defect` states that no defect is asserted. It never states that the unverified behavior is safe, and missing execution coverage is never evidence of safety.
+- The finding keeps its identifier and stays in the findings list. A limitation is never recorded as a fixed defect.
+
+#### 10.4 Content changes and evidence invalidation
+
+- Gate revision 2 binds every result to the **whole** English file and the **whole** translated file by `sourceHash` and `translationHash`. No paragraph-level or per-directive hash exists, and no approval is reusable.
+- If either file changes, the existing evidence is **invalid for the new content in its entirety**: every automated check, AI pass, baseline application, human result and disposition that depends on the content. A new assessment must be generated for the new hashes. An earlier assessment is never valid for changed content.
+- This conservative invalidation **replaces** the computation of directive-level content changes in the initial implementation. Trigger 3 of section 4 is no longer a computed, mandatory trigger. The `content-changed` trigger remains available only as a reason the maintainer may add. It never makes an earlier result reusable.
+- Trade-off, accepted with this section: a change that does not correct a blocking finding no longer forces human review of the changed directive by itself. The changed directive still receives fresh AI passes and joins the human-review set through any other trigger. A change that corrects a blocking finding is captured by trigger 4.
+
+#### 10.5 AI `FAIL` handling
+
+- AI results remain **advisory**. They are never human results and never resolve a finding by themselves.
+- An AI `CLARIFICATION` and any disagreement between passes require human escalation (triggers 1 and 2).
+- An AI `FAIL` **blocks publication eligibility** until it is resolved. An ordinary human `PASS` does not override it. The directive still joins the human-review set (trigger 1) and still needs a human `PASS`, but that `PASS` is not sufficient.
+- A `FAIL` is resolved only by one of:
+  1. **Correction.** The relevant content is corrected, which changes a hash, so entirely fresh evidence is generated (section 10.4).
+  2. **Demonstrated false positive.** For unchanged files: a documented investigation bound by hash; a **new independent assessment** of the directive in one or more passes whose sessions differ from every other pass and whose evaluators did not participate in the translation; and a human decision recording the result. If any pass of the new assessment returns `FAIL`, publication remains blocked. A finding connected to the `FAIL` may be withdrawn as `false-positive` only through that resolution and only when an AI review identified it. A finding identified by a person or by automated validation can never be withdrawn this way.
+- No other override exists. A maintainer decision alone never resolves an AI `FAIL`.
+
+#### 10.6 Independence
+
+- Effective independence is computed from the evaluator metadata of the **assessment** passes. Each assessment pass must cover every directive.
+  - `strong`: at least two qualifying passes from at least two model families.
+  - `limited`: qualifying passes from a single model family.
+  - `insufficient`: fewer than two qualifying passes.
+- A pass that repeats another pass's session, or whose evaluator participated in the translation, does not qualify and is never counted as an independent reviewer.
+- Passes made for a false-positive investigation never count toward the two assessment passes.
+- A claim stronger than the computed level is an error.
+- **Insufficient independence blocks publication eligibility.**
+- **Limited independence** adds every `critical` directive to the human-review set (trigger 6).
+
+**Not changed by this section:** gate revision 1 and its evidence version 1, the producer validator, the Skill Tree, English or translated Markdown, translation metadata, the TFO findings and checklist, publication records and snapshot pins. Producer/consumer impact: the evidence version 2 shape changes before any consumer supports it and before any real version 2 evidence exists, so nothing deployed is affected. The update order of section 8 is unchanged.
 
 ## Context
 
