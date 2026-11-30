@@ -3,6 +3,7 @@ import {
   CONSUMER_REPORT_CHECKS, checkConsumerReport, type ConsumerReportCheckId, type ProducerFileReader,
 } from './consumer-verification-report.js';
 import { parseMarkdown } from './markdown-references.js';
+import { checkPublicationHistory } from './publication-history.js';
 import type { LocalizationIssueCode } from './validate-localization.js';
 
 /**
@@ -33,10 +34,10 @@ type Concern =
   | 'irreversible-deletion-or-replacement' | 'privilege-permission-or-ownership' | 'destructive-step-guard'
   | 'destructive-target-identification' | 'secret-handling' | 'isolation';
 type RiskTier = 'critical' | 'high' | 'standard';
-type Impact =
+export type Impact =
   | 'command-meaning' | 'stop-condition' | 'privilege-boundary' | 'secret-handling' | 'cleanup-scope'
   | 'isolation' | 'other-safety' | 'editorial' | 'not-a-defect';
-type FindingClass =
+export type FindingClass =
   | 'translation' | 'source-content' | 'consumer-implementation' | 'contract-imposed-limitation' | 'test-coverage-limitation';
 
 interface LineRange { startLine: number; endLine: number }
@@ -135,7 +136,7 @@ type FindingDisposition =
   | { disposition: 'false-positive'; failResolutionId: string; decision: HumanDecision }
   | { disposition: 'consumer-resolved'; resolution: { repository: string; commit: string; verification: { repository: string; commit: string } }; decision: HumanDecision };
 
-interface FindingV2 {
+export interface FindingV2 {
   id: string;
   aliases: string[];
   class: FindingClass;
@@ -202,6 +203,8 @@ export interface PublicationEvidenceV2 {
     semanticCorrectnessProven: false; humanTranslationReview: false; translatedTextExecuted: boolean; statement: string;
     entries: LimitationEntry[];
   };
+  /** Historical traceability (ADR 0001, Amendment 3, section 13): checked by publication-history.ts. */
+  history?: { register?: ArtifactReference; supersedes?: ArtifactReference };
 }
 
 // ---- Policy tables --------------------------------------------------------------------------
@@ -259,7 +262,7 @@ export function deriveRiskTier(outcome: SafetyDirectiveV2['riskAssessment']['wor
 }
 const TIER_RANK: Record<RiskTier, number> = { standard: 0, high: 1, critical: 2 };
 
-const isSafetyImpact = (impact: Impact): boolean => impact !== 'editorial' && impact !== 'not-a-defect';
+export const isSafetyImpact = (impact: Impact): boolean => impact !== 'editorial' && impact !== 'not-a-defect';
 
 // ---- Entry point ----------------------------------------------------------------------------
 
@@ -295,6 +298,10 @@ export interface GateRevision2Input {
   readProducerFile: ProducerFileReader | undefined;
   /** Schema problems of a consumer verification report, as messages. */
   reportSchemaProblems: (data: unknown) => string[];
+  /** Schema problems of superseded evidence (`#/$defs/publicationEvidenceV2`), as messages. */
+  evidenceSchemaProblems: (data: unknown) => string[];
+  /** Schema problems of a historical finding register, as messages. */
+  registerSchemaProblems: (data: unknown) => string[];
 }
 
 export interface GateRevision2Issue { code: LocalizationIssueCode; file: string; message: string }
@@ -854,6 +861,14 @@ export function checkGateRevision2(input: GateRevision2Input): GateRevision2Resu
     needFindings(where, check.findingIds);
     timestamp(`${where} performedAt`, check.performedAt);
   }
+
+  // 15. Historical findings and superseded evidence (ADR 0001, Amendment 3, section 13).
+  const history = checkPublicationHistory({
+    evidencePath: at, evidence: e, artifacts: input.artifacts,
+    evidenceSchemaProblems: input.evidenceSchemaProblems, registerSchemaProblems: input.registerSchemaProblems,
+  });
+  for (const issue of history.issues) issues.push(issue);
+  dates.push(...history.dates);
 
   // Dates are checked before the record-consistency recomputation, which depends on them.
   let lateEvidence = false;

@@ -798,6 +798,126 @@
         "hash": { "$ref": "#/$defs/sourceHash" }
       }
     },
+    "historicalArtifactReference": {
+      "type": "object",
+      "description": "Gate revision 2 historical artifact reference (ADR 0001, Amendment 3, section 13): a historical finding register, a superseded evidence file or a historical source assessment stored in the producer at curriculum/locales/<locale>/publication/artifacts/<module-id>/ (the locale and module of the evidence), bound by the SHA-256 of the file's raw bytes. The path rules of publicationArtifactReference apply, and the file is .json or, for a Markdown historical source only, .md. The pattern is a first filter only: the validator re-checks the locale, the module directory, the accepted format, the file type on disk and the hash, and never follows a symbolic link. A missing or modified artifact fails closed.",
+      "additionalProperties": false,
+      "required": ["path", "hash"],
+      "properties": {
+        "path": { "type": "string", "pattern": "^curriculum/locales/[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*/publication/artifacts/[a-z][a-z0-9]*(?:-[a-z0-9]+)*/(?:[a-z0-9][a-z0-9_-]*(?:\\.[a-z0-9_-]+)*/)*[a-z0-9][a-z0-9_-]*(?:\\.[a-z0-9_-]+)*\\.(?:json|md)(?![\\s\\S])" },
+        "hash": { "$ref": "#/$defs/sourceHash" }
+      }
+    },
+    "evidenceHistory": {
+      "type": "object",
+      "description": "Gate revision 2 historical traceability (ADR 0001, Amendment 3, section 13). register names the module's historical finding register; supersedes names the evidence this evidence replaces, archived unchanged as an artifact. Both are hash-bound and resolved on disk. The validator requires every register finding and every finding of the superseded evidence to stay represented with its ID, aliases, verbatim historical classification, class history and impact; it never reuses a result of the superseded evidence, which was bound to other content.",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "register": { "$ref": "#/$defs/historicalArtifactReference" },
+        "supersedes": { "$ref": "#/$defs/historicalArtifactReference" }
+      }
+    },
+    "historicalSource": {
+      "description": "An earlier assessment that a historical finding register transcribes. repository: a hash-bound artifact in the module's artifacts directory, resolved and hashed by the validator; its format must match its extension (json: .json, markdown: .md). private: the source stays outside the repository (for example private project evidence); only its hash and a description are recorded, the validator cannot read it, and the claim that the register transcribes it rests on the human fidelity confirmation alone.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sourceId", "availability", "format", "artifact"],
+          "properties": {
+            "sourceId": { "$ref": "#/$defs/identifier" },
+            "availability": { "const": "repository" },
+            "format": { "enum": ["json", "markdown"] },
+            "artifact": { "$ref": "#/$defs/historicalArtifactReference" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sourceId", "availability", "format", "description", "hash"],
+          "properties": {
+            "sourceId": { "$ref": "#/$defs/identifier" },
+            "availability": { "const": "private" },
+            "format": { "enum": ["json", "markdown"] },
+            "description": { "$ref": "#/$defs/text" },
+            "hash": { "$ref": "#/$defs/sourceHash" }
+          }
+        }
+      ]
+    },
+    "historicalFindingRegister": {
+      "type": "object",
+      "description": "Historical finding register version 1 (ADR 0001, Amendment 3, section 13): a transcription of the findings that earlier assessments of one module recorded, with their original IDs, aliases and classification labels verbatim on their own scales, each bound to its source assessment by hash. It is immutable once referenced (raw-byte hash) and append-only across superseding evidence. It never states an impact, a disposition or a result. The register does not prove that the transcription is faithful: fidelityConfirmation records a person's separate confirmation, and a pending confirmation blocks publication. Shape only; uniqueness, alias ambiguity, references, source resolution and continuity are validator checks.",
+      "additionalProperties": false,
+      "required": ["registerVersion", "kind", "module", "scales", "sources", "findings", "transcription"],
+      "properties": {
+        "registerVersion": { "type": "integer", "const": 1 },
+        "kind": { "const": "historical-finding-register" },
+        "module": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["locale", "id"],
+          "properties": { "locale": { "$ref": "#/$defs/locale" }, "id": { "$ref": "#/$defs/identifier" } }
+        },
+        "scales": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "description"],
+            "properties": { "id": { "$ref": "#/$defs/identifier" }, "description": { "$ref": "#/$defs/text" } }
+          }
+        },
+        "sources": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/historicalSource" } },
+        "findings": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "aliases", "sourceId", "historicalClassification"],
+            "properties": {
+              "id": { "$ref": "#/$defs/evidenceItemId" },
+              "aliases": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/evidenceItemId" } },
+              "sourceId": { "$ref": "#/$defs/identifier" },
+              "historicalClassification": { "$ref": "#/$defs/historicalClassification" }
+            }
+          }
+        },
+        "transcription": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["preparedBy", "fidelityConfirmation"],
+          "properties": {
+            "preparedBy": { "oneOf": [{ "$ref": "#/$defs/humanActor" }, { "$ref": "#/$defs/aiActor" }] },
+            "fidelityConfirmation": {
+              "description": "A person's confirmation that the register transcribes its sources faithfully. pending: no confirmation exists, and publication is blocked. It is never an AI result and never a translation review.",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["status"],
+                  "properties": { "status": { "const": "pending" } }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["status", "confirmedBy", "confirmedAt", "rationale"],
+                  "properties": {
+                    "status": { "const": "confirmed" },
+                    "confirmedBy": { "$ref": "#/$defs/humanActor" },
+                    "confirmedAt": { "$ref": "#/$defs/reviewDate" },
+                    "rationale": { "$ref": "#/$defs/text" }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
     "consumerReportCheckReference": {
       "type": "object",
       "description": "The verification of a consumer-produced mandatory check of gate revision 2 (consumer-rendered-anchors, producer-consumer-compatibility): a consumer check at a full commit plus the hash-bound consumer verification report it produced. The producer validator reads the report and recomputes what it can; the reference alone proves nothing.",
@@ -1696,7 +1816,8 @@
         "aiReview": { "$ref": "#/$defs/aiReview" },
         "humanSafetyReview": { "$ref": "#/$defs/humanSafetyReview" },
         "findings": { "type": "array", "items": { "$ref": "#/$defs/evidenceFindingV2" } },
-        "limitations": { "$ref": "#/$defs/evidenceLimitationsV2" }
+        "limitations": { "$ref": "#/$defs/evidenceLimitationsV2" },
+        "history": { "$ref": "#/$defs/evidenceHistory" }
       }
     }
   }

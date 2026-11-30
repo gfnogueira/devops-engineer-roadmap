@@ -652,11 +652,14 @@ Evidence must not contain credentials, tokens, private infrastructure details or
 | `UNRESOLVED_PUBLICATION_FINDING` | error | An open finding, or an accepted blocking finding. |
 | `PUBLICATION_RECORD_ABSENT` | warning, strict only | A version 2 `reviewed` module without a publication record. |
 | `ORPHANED_PUBLICATION_EVIDENCE` | warning | Evidence that no publication record references. |
-| `PUBLICATION_ARTIFACT_INVALID` | error | Gate revision 2: a referenced artifact path is not allowed, or the artifact is missing or not a regular file. |
+| `PUBLICATION_ARTIFACT_INVALID` | error | Gate revision 2: a referenced artifact path is not allowed (including the wrong module directory or file format), or the artifact is missing or not a regular file. |
 | `PUBLICATION_ARTIFACT_HASH_MISMATCH` | error | Gate revision 2: an artifact's raw bytes do not match the referenced hash. |
 | `CONSUMER_REPORT_INVALID` | error | Gate revision 2: a consumer verification report is not JSON or schema-valid, or its rendered anchors or hash vectors fail recomputation. |
 | `CONSUMER_REPORT_BINDING_MISMATCH` | error | Gate revision 2: a report or its reference names another check, repository, commit, module, hash, command or time, or the producer commit does not contain the bound files. |
 | `CONSUMER_REPORT_UNSUPPORTED` | error | Gate revision 2: an unknown report version, or declared consumer support that lacks a required gate revision, evidence version or localization version. |
+| `HISTORICAL_REGISTER_INVALID` | error | Gate revision 2: a historical finding register is not NFC UTF-8 JSON, has an unsupported version, is not schema-valid, covers another module, repeats an ID, scale or source, has an ambiguous alias, names an undeclared scale or source, or has an unreadable repository source. |
+| `HISTORICAL_FINDING_DISCONTINUITY` | error | Gate revision 2: a historical or superseded finding is missing, relabeled, loses an alias, has a rewritten label, origin, class history or resolution reference, changes class without a recorded reclassification, changes impact silently or loses a safety impact; or a register is missing, dropped or not append-only. |
+| `PRIOR_EVIDENCE_INVALID` | error | Gate revision 2: superseded evidence is not NFC UTF-8 JSON, not evidence version 2, not schema-valid or for another module, its register cannot be read, or the supersession chain is cyclic or longer than the bound. |
 
 #### Responsibilities and limits of the checks
 
@@ -713,7 +716,7 @@ The shape of gate revision 2 evidence is defined in [the localization schema](..
 | `publicationEvidenceV2` | Evidence version 2: `evidenceVersion: 2`, `gateRevision: 2`, `basis: technical-gates` only. |
 | `publicationEvidenceVersioned` | Strict dispatch on `evidenceVersion`: `1` is read only as version 1 and only with `gateRevision: 1`; `2` only as version 2; any other value, or none, is rejected. Nothing is inferred or migrated between versions. |
 
-Version 2 top-level fields, all required, unknown fields rejected at every object boundary:
+Version 2 top-level fields, all required except `history`, unknown fields rejected at every object boundary:
 
 | Field | Content |
 | --- | --- |
@@ -723,6 +726,7 @@ Version 2 top-level fields, all required, unknown fields rejected at every objec
 | `aiReview` | Layer B. At least two `passes` with `purpose: assessment` (passes with `purpose: false-positive-reassessment` never count toward them); each names an `evaluator` (`actorKind: ai-model`, `provider`, `modelFamily`, `model`, `modelVersion`, `sessionId`, `participatedInTranslation`) and one result per directive: `directiveId`, `reviewedAt` (UTC timestamp), hashes, locations, `result` (`PASS`, `CLARIFICATION` or `FAIL`), `rationale`, `findingIds`, `humanEscalationRequired`. `independence.claimedLevel` is `strong`, `limited` or `insufficient`; `limited` and `insufficient` require a `limitationStatement`. `failResolutions` (possibly empty) records each false-positive resolution of an AI `FAIL`: `id`, `directiveId`, `failedPassIds`, a hash-bound `investigation`, at least one `reassessmentPassIds` entry, the connected `findingIds` and a human `decision`. No override field exists. |
 | `humanSafetyReview` | Layer C. `isTranslationReview: false`; the `criticalRiskBaseline` (recorded by a person, with a timestamp, a rationale per directive, the concerns the entry covers (at least one), and `initial` or `revised` with the previous baseline and a rationale); the `reviewSet` with at least one typed trigger per member; and `results`, one per directive, by a `humanActor` (`actorKind: human`, account handle), with `reviewedOn`, `inspected: source-and-translation`, hashes, locations, `result` (`PASS`, `FAIL` or `NEEDS_CLARIFICATION`; a rationale is required unless `PASS`) and `findingIds`. An empty `results` list states honestly that no human result exists. |
 | `findings` | The complete audit trail. Each finding has its original `id`, `aliases`, optional `locations` (`source` and `translation` line ranges in the whole bound files, without hashes, used to show its relevance to an inline code difference), a `class` (`translation`, `source-content`, `consumer-implementation`, `contract-imposed-limitation`, `test-coverage-limitation`), the normalized `impact` (the version 1 vocabulary plus `not-a-defect`, which is allowed only for, and required by, `test-coverage-limitation`), `origin` (`this-assessment`, or `prior-assessment` with a hash-bound reference, the `historicalClassification` (`scale` and verbatim `label`) and a human `normalization` (`impact` and a `decision` with rationale)), an attributed `classHistory` that changes the class only, and a `disposition`. The normalized impact equals `impact`. On the scale `gate-revision-1-impact` it also equals the label. A label starting with `Blocking` normalizes only to a safety impact. |
+| `history` | Optional. `register` (the module's historical finding register) and `supersedes` (the evidence this evidence replaces), each a hash-bound artifact resolved on disk. See [Historical findings and superseded evidence](#historical-findings-and-superseded-evidence). |
 | `limitations` | The version 1 statements (`semanticCorrectnessProven: false`, `humanTranslationReview: false`, `translatedTextExecuted`, `statement`) plus `entries`: one per limitation finding, naming its `findingId`, `impact`, `rationale`, `mitigatingControls` (description and compensating directive IDs) and `verification`. A `contract-imposed` entry also has the `contractRule`, at least one verification reference and an `acceptance` that is `pending` or `accepted` by a `humanActor` with date and rationale; with a safety impact it needs at least one compensating directive. A `test-coverage` entry has impact `not-a-defect`, a non-empty `notVerified` list, a `disclosure` and no acceptance; `translatedTextExecuted: false` requires such an entry. `not-a-defect` never states that the unverified behavior is safe. |
 
 Dispositions are tied to the class by the schema:
@@ -740,7 +744,7 @@ Dispositions are tied to the class by the schema:
 
 **Whole-file invalidation and AI `FAIL` (policy of ADR 0001, Amendment 3, sections 10.4 and 10.5).** Any change to either bound file invalidates the whole evidence, and a new assessment is required for the new hashes. Directive-level content changes are not computed: `content-changed` is an optional reason the maintainer may add, never a computed requirement, and never a way to reuse an earlier result. An AI `FAIL` in an assessment pass blocks eligibility unless one of two things happens. Either the content is corrected (new hashes, new evidence), or an `aiFailResolution` shows a false positive: reassessment passes in sessions distinct from every other pass, by evaluators that did not participate in the translation, none of which returns `FAIL`, followed by the human decision. A human `PASS` on that directive is still required, but it is never sufficient on its own.
 
-**Other validator rules the schema cannot express (implemented in the producer, task L04-D8B, except where noted):** unique directive, finding, pass, check and FAIL-resolution IDs; baseline coverage of every concern present in the inventory by an entry whose directive has the highest tier carrying that concern, with each entry's concerns a subset of its directive's concerns; every `FAIL` of an assessment pass covered by a resolution, or blocking; each resolution's failed passes returning `FAIL` and its reassessment passes covering the directive without `FAIL`, recorded after the failed passes, in new sessions and not before the decision date; every `false-positive` finding named by its resolution; every referenced directive and finding exists; every assessment pass covers every directive; locations equal the inventory, lie within the bound files and are non-blank with `startLine <= endLine`; all hashes equal the binding and the files; the required mandatory check set for gate revision 2 is present and passing; the computed human-review set (triggers 1, 2, 4, 5 and 6 and compensating directives; trigger 3 is replaced by whole-file invalidation) is contained in `reviewSet`, each recorded trigger is true, and every member has exactly one human `PASS`; `humanEscalationRequired` is consistent; the baseline was recorded before every AI result; dates are real and not later than `approvedAt`; each limitation entry matches exactly one finding of a limitation class with the same impact and the right category; the `classHistory` chain ends at the current class; and an `open` finding, a `pending` acceptance or a non-`PASS` human result blocks publication. **Not implemented:** comparing impacts with earlier evidence for the same finding IDs (the validator reads one evidence file only).
+**Other validator rules the schema cannot express (implemented in the producer, task L04-D8B, except where noted):** unique directive, finding, pass, check and FAIL-resolution IDs; baseline coverage of every concern present in the inventory by an entry whose directive has the highest tier carrying that concern, with each entry's concerns a subset of its directive's concerns; every `FAIL` of an assessment pass covered by a resolution, or blocking; each resolution's failed passes returning `FAIL` and its reassessment passes covering the directive without `FAIL`, recorded after the failed passes, in new sessions and not before the decision date; every `false-positive` finding named by its resolution; every referenced directive and finding exists; every assessment pass covers every directive; locations equal the inventory, lie within the bound files and are non-blank with `startLine <= endLine`; all hashes equal the binding and the files; the required mandatory check set for gate revision 2 is present and passing; the computed human-review set (triggers 1, 2, 4, 5 and 6 and compensating directives; trigger 3 is replaced by whole-file invalidation) is contained in `reviewSet`, each recorded trigger is true, and every member has exactly one human `PASS`; `humanEscalationRequired` is consistent; the baseline was recorded before every AI result; dates are real and not later than `approvedAt`; each limitation entry matches exactly one finding of a limitation class with the same impact and the right category; the `classHistory` chain ends at the current class; and an `open` finding, a `pending` acceptance or a non-`PASS` human result blocks publication. Comparing findings, impacts and class histories with earlier evidence is implemented through `history.supersedes` (task L04-D8E-B; see [Historical findings and superseded evidence](#historical-findings-and-superseded-evidence)). *Earlier versions of this paragraph stated that it was not implemented because the validator read one evidence file only; that was true before task L04-D8E-B, and remains true for evidence without `history`.*
 
 #### Inline code differences and dangerous-command signals
 
@@ -806,7 +810,7 @@ Every other mandatory check, and every advisory check, uses the general `verific
 - **Hash.** `hash` is `sha256:` followed by the SHA-256 of the raw bytes. For an NFC UTF-8 file it equals the text hash above.
 - **Failure.** A missing, linked, modified or misplaced report fails the check closed.
 
-Other artifact references of evidence version 2 are recorded claims, as before, and are not resolved on disk.
+Other artifact references of evidence version 2 are recorded claims, as before, and are not resolved on disk, except the historical artifacts of `history` (see [Historical findings and superseded evidence](#historical-findings-and-superseded-evidence)).
 
 **Report** (`#/$defs/consumerVerificationReport`, report version 1). Unknown fields are rejected at every level, and there is **no result field**.
 
@@ -824,6 +828,67 @@ Other artifact references of evidence version 2 are recorded claims, as before, 
 | `renderedHeadingIds` | `consumer-rendered-anchors` only, forbidden otherwise. These are the rendered heading IDs of the translation, in document order. There must be one per heading of the bound translation, with no empty or repeated ID. Every required anchor target, recomputed from the bound translation, must be present: every in-page link target and the translated objectives and completion-criteria anchors. |
 
 **Trust limits.** A report that passes is consistent with the bound files, the named producer commit and everything the producer can recompute. It does **not** prove that the consumer ran: every value the producer checks can also be computed without the consumer. Proof needs a re-execution of the command at the consumer commit, compared with the stored report, and that re-execution is not implemented. A recorded `pass`, a report that looks successful and a valid report are never publication authorization.
+
+#### Historical findings and superseded evidence
+
+Added by task L04-D8E-B ([ADR 0001, Amendment 3, section 13](adr/0001-curriculum-localization-overlays.md#13-historical-findings-and-superseded-evidence-task-l04-d8e-b)). Gate revision 2 only; gate revision 1 and evidence version 1 never read these artifacts. **No real register or superseded evidence exists, and the TFO historical findings have not been transcribed or verified.**
+
+Evidence version 2 may carry an optional `history`:
+
+```json
+"history": {
+  "register": { "path": "curriculum/locales/pt-BR/publication/artifacts/<id>/historical-findings.json", "hash": "sha256:…" },
+  "supersedes": { "path": "curriculum/locales/pt-BR/publication/artifacts/<id>/superseded/<file>.json", "hash": "sha256:…" }
+}
+```
+
+At least one of the two is present. Both use `#/$defs/historicalArtifactReference`.
+
+**Artifact location and integrity.** Historical artifacts are resolved by the same resolver as consumer verification reports (`resolvePublicationArtifact`), with a module scope:
+
+- The path is below `curriculum/locales/<locale>/publication/artifacts/<id>/`, for the locale and module of the evidence, with the segment rules of [Consumer verification reports](#consumer-verification-reports). Another locale, another module, traversal, hidden segments and absolute paths are rejected, by the schema pattern first and by the validator independently.
+- Registers and superseded evidence are `.json`. A repository historical source is `.json` with `format: json` (it must parse) or `.md` with `format: markdown` (it must be strict UTF-8). Any other extension or a mismatch is `PUBLICATION_ARTIFACT_INVALID`.
+- Files are read as raw bytes and never through a symbolic link or a linked directory. The hash is SHA-256 over the raw bytes. Missing or linked is `PUBLICATION_ARTIFACT_INVALID`, and modified is `PUBLICATION_ARTIFACT_HASH_MISMATCH`.
+- Registers and superseded evidence must also be NFC UTF-8 JSON.
+
+**Historical finding register** (`#/$defs/historicalFindingRegister`, register version 1). Unknown fields are rejected at every level.
+
+| Field | Content and validator check |
+| --- | --- |
+| `registerVersion`, `kind` | `1` and `historical-finding-register`. Any other version is `HISTORICAL_REGISTER_INVALID` and is not read further. |
+| `module` | `locale` and `id`; must equal the evidence. |
+| `scales` | `{ id, description }` per classification scale; IDs are unique. |
+| `sources` | `{ sourceId, availability: repository, format, artifact }` or `{ sourceId, availability: private, format, description, hash }`. IDs are unique. A repository source must resolve to its hash. A private source is never read. |
+| `findings` | `{ id, aliases, sourceId, historicalClassification }`. IDs are unique; an alias is never its own ID, another finding's ID or another finding's alias; `scale` and `sourceId` are declared. No impact, disposition or result is stored. |
+| `transcription` | `preparedBy` (a `humanActor` or an `aiActor`) and `fidelityConfirmation`: `pending`, which blocks publication (`PUBLICATION_GATE_FAILED`), or `confirmed` by a `humanActor` with `confirmedAt` (a real date, not after `approvedAt`) and a `rationale`. |
+
+The register is a transcription. **Passing validation does not show that it is faithful to its sources**; only the recorded human fidelity confirmation states that, and the validator cannot verify that the person compared anything.
+
+**Continuity with the register** (`HISTORICAL_FINDING_DISCONTINUITY`):
+
+- every register finding is in `findings` under its original `id`, whatever its disposition, including findings recorded as limitations;
+- it keeps every historical alias;
+- its `origin.type` is `prior-assessment`; `this-assessment` would relabel it as a new finding;
+- its `origin.historicalClassification` equals the register entry exactly, so the label and scale are verbatim;
+- its `origin.reference.hash` equals the hash of the register source the entry names. `origin.reference` keeps its meaning as a recorded claim; this is an added consistency check;
+- no other finding uses a historical ID or alias as its ID or alias;
+- every finding with a `prior-assessment` origin is in the register, and evidence with such a finding must name a register.
+
+**Supersession** (`PRIOR_EVIDENCE_INVALID` for the chain, `HISTORICAL_FINDING_DISCONTINUITY` for its content). The superseded file must be evidence version 2 (nothing is migrated from version 1), schema-valid and for the same locale and module. Its own `supersedes` is followed iteratively, for at most `MAX_SUPERSESSION_DEPTH` (8) files, and a path or hash visited twice is a cycle. A longer or cyclic chain fails closed and is never truncated. For each pair, later against earlier:
+
+| Element | Rule |
+| --- | --- |
+| Finding IDs | Every earlier finding is present, whatever its disposition. No later finding uses an earlier finding's ID or alias as its own. |
+| Aliases | Every earlier alias is kept. |
+| Origin | A `prior-assessment` reference and historical classification are kept unchanged. |
+| Impact | A safety impact never becomes `editorial` or `not-a-defect`. Any other change needs a new human normalization decision (`origin.normalization.decision` differs from the earlier one). A finding without a normalization cannot change its impact. |
+| Class history | The earlier `classHistory` is a prefix of the later one. New entries start from the earlier class, and a class change needs at least one new entry. Each entry is recorded by a `humanActor` (schema). |
+| Disposition | A `fixed` or `consumer-resolved` finding that keeps that disposition keeps its `resolution`. A disposition may change; the finding never disappears because of it. |
+| Register | A register is never dropped. A later register keeps every finding, source and scale of the earlier register unchanged, and may add entries. |
+
+No result of superseded evidence is reused, and nothing is recomputed against its content, which no longer exists in the current files. There is no paragraph-level evidence reuse.
+
+**Limits.** The producer verifies paths, hashes, versions, schemas, identities and the continuity rules above. It cannot verify that a transcription is faithful, that a private source exists or contains what the register claims (only that the attributed findings carry its recorded hash), that superseded evidence was valid for its own content, that a register lists every finding an earlier assessment recorded, or that any recorded person acted. Those rest on the human fidelity confirmation, review of the commit that adds the artifacts, and repository access control. Private assessment files such as `.project-evidence` are never read, copied or referenced by path.
 
 ### Commands
 

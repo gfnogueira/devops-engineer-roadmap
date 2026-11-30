@@ -890,3 +890,32 @@ describe('gate revision 1 is unaffected by gate revision 2 consumer verification
     expect(loaded.files.map(({ file }) => file)).toEqual([EVIDENCE_PATH]);
   });
 });
+
+describe('gate revision 1 is unaffected by gate revision 2 historical traceability', () => {
+  const HISTORY = 'curriculum/locales/pt-BR/publication/artifacts/a';
+
+  it('publishes gate revision 1 records next to historical registers and superseded evidence, which it never reads', () => {
+    for (const basis of ['technical-gates', 'human-review'] as const) {
+      const s = scenario(basis);
+      const text = json(s.evidence);
+      s.overlay.publication.evidence.hash = publicationEvidenceHash(text);
+      // Synthetic, malformed historical artifacts: revision 1 neither resolves nor validates them.
+      const result = validateLocalizationOverlays(
+        [overlayFile(s.overlay)], { ...CATALOG, modules: [{ ...CANONICAL, markdown: s.english }] },
+        { strictTranslations: true }, [translatedFile(s.translation)],
+        [{ file: EVIDENCE_PATH, locale: 'pt-BR', id: 'a', text }],
+        [`${HISTORY}/historical-findings.json`, `${HISTORY}/superseded/assessment-1.json`].map((file) => ({ file, bytes: new TextEncoder().encode('{"registerVersion": 9}\n') })),
+      );
+      expect(result.errors).toEqual([]);
+      expect(result.eligibility[0]).toMatchObject({ publishable: true, basis });
+    }
+  });
+
+  it('rejects a history field in version 1 evidence instead of reading it as gate revision 2 traceability', () => {
+    const s = scenario();
+    s.evidence.history = { register: { path: `${HISTORY}/historical-findings.json`, hash: OTHER } };
+    const result = expectRejected(s, 'PUBLICATION_EVIDENCE_INVALID');
+    expect(JSON.stringify(result.errors)).toContain('/history must NOT have additional properties');
+    expect(codes(result.errors)).not.toContain('HISTORICAL_FINDING_DISCONTINUITY');
+  });
+});

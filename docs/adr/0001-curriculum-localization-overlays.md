@@ -160,6 +160,8 @@ Added after Amendment 2 (task L04-D7, 2026-11-29). Amendments 1 and 2, their imp
 
 *Implementation note (added later, task L04-D8E-A, 2026-11-29): [section 12](#12-consumer-verification-reports-task-l04-d8e-a) defines the consumer verification report that the two consumer-produced mandatory checks must reference, the restricted artifact location for it, and the producer validation of that report. The consumer side is not implemented, and no publication is authorized.*
 
+*Implementation note (added later, task L04-D8E-B, 2026-11-30): [section 13](#13-historical-findings-and-superseded-evidence-task-l04-d8e-b) adds a hash-bound historical finding register, an explicit `supersedes` reference to earlier evidence, and the producer validation of finding continuity across both. The real TFO historical findings are not transcribed or verified, the consumer side is not implemented, and no publication is authorized.*
+
 *Alignment note (added later, task L04-D8A.1, 2026-11-29): section 10 aligns this policy and the evidence version 2 schema after the incompatibilities found when implementing the validator (task L04-D8B, phase 0). It defines objective risk tiers, separates historical finding classifications from normalized impact, adds `not-a-defect` for test-coverage limitations, replaces the computed content-change trigger with whole-file invalidation, and specifies how an AI `FAIL` is resolved. Where section 10 differs from sections 3 to 6, section 10 governs. The validator is still not implemented.*
 
 **Scope.** `technical-gates` publication of `pt-BR` module translations (Amendment 2). The `human-review` basis, the version 1 `reviewed` path, and competency and track overlays are unchanged.
@@ -533,6 +535,92 @@ A report is layer A evidence only. A report whose fields look successful, a reco
 - Update order: (1) this producer contract (task L04-D8E-A); (2) the consumer command `verify:publication`, its report output and consumer support for gate revision 2, documented in a Skill Tree ADR amendment and verified against this producer revision (task L04-D8E-B); (3) a consumer re-execution procedure or tool that compares a stored report with a fresh run, if the maintainer requires it; (4) onward as in section 8.
 
 **Not changed by this section:** the Skill Tree, English or translated Markdown, translation metadata, the TFO evidence, findings, inventory and checklist, publication records, snapshot pins and CI workflows.
+
+### 13. Historical findings and superseded evidence (task L04-D8E-B)
+
+Added 2026-11-30. Sections 1 to 12 are kept as written. This section closes the gap recorded in the curriculum contract as "comparing impacts with earlier evidence for the same finding IDs" being unimplemented, because the validator read one evidence file only. It authorizes no evidence, register, transcription, fidelity confirmation, human result, disposition, publication record, content change, consumer change, snapshot re-pin or deployment. The [curriculum contract](../curriculum-contract.md#historical-findings-and-superseded-evidence) is authoritative for the exact fields and diagnostics.
+
+*Task identifier.* This producer task was assigned the identifier L04-D8E-B. Section 12.7, step (2), had earlier used the same label for the consumer work (`verify:publication` and consumer support for gate revision 2). That consumer work is unchanged by this section and remains outstanding.
+
+#### 13.1 Feasibility and decision
+
+Before this section, each evidence version 2 finding could already record its original `id`, its `aliases`, its `historicalClassification` (`scale` and verbatim `label`), a human `normalization` to the gate revision 2 impact, its `classHistory`, and an `origin.reference` to the earlier assessment. The contract could not represent, and the validator could not check:
+
+- a register of **all** historical findings of a module, against which a missing finding is detectable;
+- a binding of each historical finding to the source assessment it was transcribed from;
+- the earlier evidence that a new evidence file replaces, and therefore any comparison with it.
+
+`origin.reference` is a recorded claim that is not resolved on disk (section 12.3), and it keeps that meaning: it is **not** redefined. Decision:
+
+1. Evidence version 2 gains an optional `history` object with `register` (the module's historical finding register) and `supersedes` (the evidence this evidence replaces). Both are hash-bound artifacts that the validator resolves on disk. Evidence without `history` keeps its meaning.
+2. The register is a new versioned JSON artifact, `#/$defs/historicalFindingRegister` (register version 1).
+3. A new cross-check, not a redefinition: when a register is present, the hash of each historical finding's `origin.reference` must equal the hash of the register source that the finding is attributed to.
+
+The producer can validate every relationship below with repository-local artifacts, except the content of private sources (section 13.6).
+
+#### 13.2 Historical finding register
+
+The register transcribes the findings that earlier assessments of one module recorded. It records the module (`locale`, `id`), the classification `scales` with a description, the `sources` (each bound by hash), and one entry per finding: the original `id`, its `aliases`, the `sourceId` and the `historicalClassification` exactly as the source recorded it. It records no impact, disposition or result. It also records who prepared the transcription (a person or an AI) and a `fidelityConfirmation`.
+
+- IDs are unique, an alias is never its own ID, and an alias never names two findings or another finding's ID. Scales and sources are declared once, and every entry names a declared scale and source.
+- A source is either a repository artifact, resolved and hashed by the validator, or a private source, recorded by description and hash only.
+- **The register does not prove that the transcription is faithful.** Fidelity needs a person to compare the register with its sources and record `fidelityConfirmation: confirmed` with their handle, a date and a rationale. A `pending` confirmation blocks publication. A confirmation is never an AI result and never a translation review.
+- The register is immutable once referenced (its raw-byte hash is bound by the evidence) and append-only across superseding evidence.
+
+#### 13.3 Finding continuity
+
+For a current register, the validator requires:
+
+- every register finding is present in the evidence under its original ID, whatever its disposition, including findings recorded as limitations;
+- every historical alias is kept;
+- the finding keeps `origin.type: prior-assessment`, so it is never relabeled as a new finding;
+- its `historicalClassification` equals the register entry exactly, so a label or scale is never rewritten;
+- no other finding uses a historical ID or alias, so a finding cannot escape its history under another identifier;
+- every finding that claims a prior-assessment origin is in the register, and evidence with such findings names a register.
+
+The schema rules of section 10.2 then apply to the verbatim label: a label starting with `Blocking` normalizes only to a safety impact.
+
+#### 13.4 Supersession
+
+`supersedes` names the earlier evidence, archived unchanged in the module's artifacts directory. The earlier evidence must resolve to its hash, be NFC UTF-8 JSON, be evidence version 2 (nothing is migrated from version 1) and validate against `#/$defs/publicationEvidenceV2`, for the same locale and module. Its own `supersedes` is followed iteratively, up to an explicit bound of eight files, with cycle detection by path and by hash; a longer or cyclic chain fails closed and is never truncated. Each consecutive pair is compared:
+
+- every finding of the earlier evidence is present, whatever its disposition, and keeps its aliases;
+- a recorded prior-assessment reference and historical classification are kept unchanged;
+- a safety impact is never changed to `editorial` or `not-a-defect`; any other impact change needs a new human normalization decision, so an impact never changes silently;
+- the earlier `classHistory` is a prefix of the later one (never truncated or rewritten), and a class change needs at least one new reclassification, recorded by a person, that starts from the earlier class;
+- a `fixed` or `consumer-resolved` finding that keeps that disposition keeps its resolution reference;
+- no finding reuses an earlier finding's ID or alias;
+- a register is never dropped, and a later register keeps every finding, source and scale of the earlier register unchanged.
+
+Supersession is traceability only. No result of the earlier evidence is reused: it was bound to other content (section 10.4). Whole-file binding is unchanged, and no paragraph-level evidence reuse is introduced.
+
+#### 13.5 Artifact integrity
+
+Historical artifacts use the resolver of section 12.3, extended rather than duplicated. The path must be repository-relative and normalized, below `curriculum/locales/<locale>/publication/artifacts/<module-id>/` for the evidence's locale and module, with the segment rules of section 12.3. Registers and superseded evidence are `.json`. A historical source is `.json` (format `json`, parseable) or `.md` (format `markdown`, strict UTF-8). Files are read as raw bytes, symbolic links and linked ancestors are never followed, and the hash is SHA-256 over the raw bytes. A missing, linked, modified, misplaced or unsupported artifact fails closed. A repository source that cannot be read never falls back to a private source.
+
+Private assessment files (for example `.project-evidence`) are not moved, referenced by path or exposed by this mechanism. Their paths are rejected by the path rules.
+
+#### 13.6 Limits of automated historical verification
+
+The validator establishes consistency, not truth:
+
+- It cannot verify that a register transcribes its sources faithfully. That rests on the human fidelity confirmation, the review of the commit that adds the register, and repository access control.
+- For a **private** source, it cannot read the source. It verifies only that the findings attributed to it carry the recorded hash. Whether that source exists, has that hash and contains those findings rests on the fidelity confirmation alone. A private source therefore supports a weaker claim than a repository source. Evidence that relies on one should disclose this in `limitations.statement`; the validator does not check that text.
+- It cannot verify that earlier evidence was ever valid for its own content, that a recorded person really decided anything, or that a register lists every finding that an earlier assessment recorded.
+
+**The real TFO historical findings have not been transcribed into a register, confirmed or verified.** The TFO assessments are private project evidence. Any TFO register needs its own transcription, its own human fidelity confirmation, and a decision on whether its sources become repository artifacts or remain private.
+
+#### 13.7 Fail-closed behavior
+
+A missing, unsupported, malformed, foreign, linked or modified register, source or superseded evidence file, a cycle, a chain longer than the bound, a pending fidelity confirmation, and every continuity violation make the translation ineligible. None of them is a warning, and none falls back to reading the evidence without its history.
+
+#### 13.8 Compatibility
+
+- Gate revision 1 and evidence version 1 are unchanged. They never read registers or superseded evidence, and the version 1 schema rejects a `history` field rather than reinterpreting it.
+- Evidence version 2 gains one optional field. No real version 2 evidence exists and no consumer supports gate revision 2, so nothing deployed is affected.
+- The consumer must reproduce these rules, including the register schema, the module-scoped artifact paths, the supersession bound and cycle detection, with shared synthetic fixtures, before any gate revision 2 record with history is pinned (section 8). Update order: (1) this producer contract; (2) the consumer work of section 12.7, step (2), extended with these rules and documented in a Skill Tree ADR amendment; (3) a TFO register, if the maintainer requires one, with its human fidelity confirmation; (4) onward as in section 8.
+
+**Not changed by this section:** the Skill Tree, English or translated Markdown, translation metadata, the TFO evidence, findings, inventory and checklist, the human spot-check checklist, publication records, snapshot pins and CI workflows.
 
 ## Context
 

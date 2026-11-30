@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -8,8 +8,9 @@ import { moduleSourceHash, moduleTranslationHash, publicationEvidenceHash } from
 import { parseMarkdown } from '../scripts/markdown-references.js';
 import {
   CONSUMER_REPORT_CHECKS, CONSUMER_REPOSITORY, LOCALIZATION_HASH_VECTORS, PRODUCER_REPOSITORY, artifactHash, artifactPathProblem, consumerVerificationCommand,
-  type ConsumerReportCheckId,
+  resolvePublicationArtifact, type ConsumerReportCheckId,
 } from '../scripts/consumer-verification-report.js';
+import { MAX_SUPERSESSION_DEPTH } from '../scripts/publication-history.js';
 import {
   DANGEROUS_COMMAND_RULES, GATE_REVISION_2_MANDATORY_CHECKS, computeInlineCodeDifferences, deriveRiskTier, detectDangerousCommands,
 } from '../scripts/publication-gate-revision-2.js';
@@ -221,6 +222,44 @@ interface Scenario {
   producerHistory: boolean;
   /** Files at PRODUCER_COMMIT when they differ from the scenario's current files. */
   producerFiles?: Record<string, string>;
+  /**
+   * Further publication artifacts (historical registers, superseded evidence, historical sources) by
+   * path; an object is serialized as JSON. Every `{ path, hash }` reference to one of them, in the
+   * evidence or in another artifact, is bound to its serialized bytes before evaluation.
+   */
+  artifacts?: Record<string, Fixture | string>;
+  /** Bytes that replace an artifact after binding: a modification after it was referenced. */
+  tamper?: Record<string, string>;
+}
+
+/** Bind every `{ path, hash }` reference in `root` to the serialized artifacts; a cyclic reference is left unbound. */
+function bindArtifacts(root: Fixture, artifacts: Record<string, Fixture | string>): Map<string, string> {
+  const texts = new Map<string, string>();
+  const inProgress = new Set<string>();
+  const textOf = (path: string): string => {
+    if (!texts.has(path)) {
+      const value = artifacts[path]!;
+      if (typeof value !== 'string') {
+        inProgress.add(path);
+        bind(value);
+        inProgress.delete(path);
+      }
+      texts.set(path, typeof value === 'string' ? value : json(value));
+    }
+    return texts.get(path)!;
+  };
+  const bind = (node: unknown): void => {
+    if (Array.isArray(node)) { for (const item of node) bind(item); return; }
+    if (node === null || typeof node !== 'object') return;
+    const record = node as Fixture;
+    if (typeof record.path === 'string' && typeof record.hash === 'string' && artifacts[record.path] !== undefined && !inProgress.has(record.path)) {
+      record.hash = artifactHash(new TextEncoder().encode(textOf(record.path)));
+    }
+    for (const value of Object.values(record)) bind(value);
+  };
+  bind(root);
+  for (const path of Object.keys(artifacts)) textOf(path);
+  return texts;
 }
 const reportsFor = (translation = TRANSLATED, translationHash = TRANSLATION): Record<string, Fixture> =>
   Object.fromEntries(CONSUMER_REPORT_CHECKS.map((checkId) => [checkId, consumerReport(checkId, translation, translationHash)]));
@@ -252,6 +291,11 @@ function evaluate(s: Scenario, strict = true) {
     const bytes = new TextEncoder().encode(typeof report === 'string' ? report : json(report));
     if (s.bindReports) check.verification.report.hash = artifactHash(bytes);
     if (s.includeReports) artifacts.push({ file: check.verification.report.path, bytes });
+  }
+  if (s.artifacts !== undefined) {
+    for (const [file, text] of bindArtifacts(s.evidence, s.artifacts)) {
+      artifacts.push({ file, bytes: new TextEncoder().encode(s.tamper?.[file] ?? text) });
+    }
   }
   const text = json(s.evidence);
   if (s.bindEvidence) s.overlay.publication.evidence.hash = publicationEvidenceHash(text);
@@ -1115,7 +1159,7 @@ describe('gate revision 2: repository integration', () => {
     if (result.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
     return result.stdout.trim();
   };
-  function repository(evidence: Fixture, { commitContent = true } = {}) {
+  function repository(evidence: Fixture, { commitContent = true, artifacts = {} as Record<string, Fixture | string> } = {}) {
     const root = workspace({
       'curriculum/manifest.json': json({ schemaVersion: 1, curriculumVersion: '9.8.7' }),
       'curriculum/competencies/a.json': json(competency('a')),
@@ -1138,6 +1182,10 @@ describe('gate revision 2: repository integration', () => {
       const text = json(report);
       writeFileSync(join(root, check.verification.report.path), text);
       check.verification.report.hash = artifactHash(new TextEncoder().encode(text));
+    }
+    for (const [path, text] of bindArtifacts(evidence, artifacts)) {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), text);
     }
     const overlay = overlayV2();
     const text = json(evidence);
@@ -1183,6 +1231,46 @@ describe('gate revision 2: repository integration', () => {
     expect(rejected.status).toBe(1);
     expect(rejected.stderr).toContain(`[UNEXPECTED_ENTRY] ${reportPath('consumer-rendered-anchors')}`);
     expect(rejected.stderr).toContain('[PUBLICATION_ARTIFACT_INVALID]');
+  });
+
+  it('resolves historical artifacts on disk and never follows a symbolic link that escapes the repository', () => {
+    const historical = (): [Fixture, Record<string, Fixture | string>] => {
+      const evidence = evidenceV2();
+      withHistory(evidence);
+      evidence.history.supersedes = { path: priorPath(1), hash: UNBOUND };
+      return [evidence, { [REGISTER_PATH]: historicalRegister(), [HISTORICAL_SOURCE_PATH]: HISTORICAL_SOURCE, [priorPath(1)]: priorEvidence() }];
+    };
+    const [evidence, artifacts] = historical();
+    const accepted = run(repository(evidence, { artifacts }), '--strict-translations');
+    expect(accepted.stderr).not.toMatch(/^- \[/m);
+    expect(accepted.status).toBe(0);
+
+    for (const linked of [REGISTER_PATH, HISTORICAL_SOURCE_PATH, priorPath(1)]) {
+      const [linkedEvidence, linkedArtifacts] = historical();
+      const root = repository(linkedEvidence, { artifacts: linkedArtifacts });
+      const outside = join(workspace({}), 'escape');
+      writeFileSync(outside, readFileSync(join(root, linked)));
+      rmSync(join(root, linked));
+      symlinkSync(outside, join(root, linked));
+      const rejected = run(root, '--strict-translations');
+      expect(rejected.status).toBe(1);
+      expect(rejected.stderr).toContain(`[UNEXPECTED_ENTRY] ${linked}`);
+      expect(rejected.stderr).toContain(`[PUBLICATION_ARTIFACT_INVALID] ${linked === HISTORICAL_SOURCE_PATH ? REGISTER_PATH : EVIDENCE_PATH}`);
+    }
+
+    // A linked module directory is never read either.
+    const [linkedEvidence, linkedArtifacts] = historical();
+    const root = repository(linkedEvidence, { artifacts: linkedArtifacts });
+    const outside = workspace({});
+    for (const name of ['historical-findings.json', 'sources', 'superseded']) {
+      cpSync(join(root, HISTORY_DIRECTORY, name), join(outside, name), { recursive: true });
+    }
+    rmSync(join(root, HISTORY_DIRECTORY), { recursive: true });
+    symlinkSync(outside, join(root, HISTORY_DIRECTORY));
+    const rejected = run(root, '--strict-translations');
+    expect(rejected.status).toBe(1);
+    expect(rejected.stderr).toContain(`[UNEXPECTED_ENTRY] ${HISTORY_DIRECTORY}`);
+    expect(rejected.stderr).toContain(`${REGISTER_PATH} does not exist as a regular file`);
   });
 });
 
@@ -1386,5 +1474,403 @@ describe('gate revision 2: publication artifacts on disk', () => {
     const directoryResult = await loadArtifacts(linkedDirectory);
     expect(directoryResult.artifacts).toEqual([]);
     expect(directoryResult.errors).toMatchObject([{ code: 'UNEXPECTED_ENTRY', file: ARTIFACTS }]);
+  });
+});
+
+// ---- Historical findings and superseded evidence (ADR 0001, Amendment 3, section 13) --------
+// Every register, source assessment and superseded evidence file below is synthetic. None of it is,
+// or transcribes, TFO evidence, and no confirmation, decision or disposition here is real.
+
+const HISTORY_DIRECTORY = `${ARTIFACTS}/a`;
+const REGISTER_PATH = `${HISTORY_DIRECTORY}/historical-findings.json`;
+const EARLIER_REGISTER_PATH = `${HISTORY_DIRECTORY}/historical-findings-1.json`;
+const HISTORICAL_SOURCE_PATH = `${HISTORY_DIRECTORY}/sources/synthetic-assessment.md`;
+const HISTORICAL_SOURCE = [
+  '# Synthetic prior assessment', '', '| ID | Severity |', '| --- | --- |',
+  '| H-1 (alias HA-1) | Blocking (synthetic privilege) |', '| H-2 | Non-blocking (limitation) |', '',
+].join('\n');
+const priorPath = (index: number): string => `${HISTORY_DIRECTORY}/superseded/assessment-${index}.json`;
+/** Replaced by the hash of the referenced artifact when the scenario is evaluated. */
+const UNBOUND = `sha256:${'0'.repeat(64)}`;
+const sha = (text: string): string => artifactHash(new TextEncoder().encode(text));
+
+function historicalRegister(): Fixture {
+  return {
+    registerVersion: 1, kind: 'historical-finding-register', module: { locale: 'pt-BR', id: 'a' },
+    scales: [{ id: 'synthetic-severity', description: 'Synthetic severity labels of the prior assessment.' }],
+    sources: [{ sourceId: 'synthetic-assessment', availability: 'repository', format: 'markdown', artifact: { path: HISTORICAL_SOURCE_PATH, hash: UNBOUND } }],
+    findings: [
+      { id: 'H-1', aliases: ['HA-1'], sourceId: 'synthetic-assessment', historicalClassification: { scale: 'synthetic-severity', label: 'Blocking (synthetic privilege)' } },
+      { id: 'H-2', aliases: [], sourceId: 'synthetic-assessment', historicalClassification: { scale: 'synthetic-severity', label: 'Non-blocking (limitation)' } },
+    ],
+    transcription: {
+      preparedBy: {
+        actorKind: 'ai-model', provider: 'synthetic-provider', modelFamily: 'family-t', model: 'synthetic-t',
+        modelVersion: '1.0', sessionId: 'session-t', participatedInTranslation: false,
+      },
+      fidelityConfirmation: { status: 'confirmed', confirmedBy: human(), confirmedAt: '2026-01-12', rationale: 'Synthetic: every entry compared with the source.' },
+    },
+  };
+}
+
+const priorOrigin = (label: string, impact: string, decidedAt = '2026-01-11'): Fixture => ({
+  type: 'prior-assessment', reference: { path: HISTORICAL_SOURCE_PATH, hash: UNBOUND },
+  historicalClassification: { scale: 'synthetic-severity', label }, normalization: { impact, decision: decision(decidedAt) },
+});
+const historicalFinding = (e: Fixture, id: string): Fixture => e.findings.find((candidate: Fixture) => candidate.id === id);
+
+/** Two historical findings carried into the evidence: H-1 (blocking, corrected) and H-2 (a test-coverage limitation). */
+function withHistory(e: Fixture): void {
+  e.findings.push(
+    {
+      ...finding('H-1', 'translation', 'privilege-boundary', 'ai-review', ['SD-3'], {
+        disposition: 'fixed', resolution: { repository: 'devops-engineer-roadmap', commit: COMMIT }, decision: decision(),
+      }),
+      aliases: ['HA-1'], origin: priorOrigin('Blocking (synthetic privilege)', 'privilege-boundary'),
+    },
+    { ...finding('H-2', 'test-coverage-limitation', 'not-a-defect', 'automated-validation', [], { disposition: 'recorded-as-limitation' }), origin: priorOrigin('Non-blocking (limitation)', 'not-a-defect') },
+  );
+  member(e, 'SD-3').triggers.push({ type: 'corrected-blocking-finding', findingId: 'H-1' });
+  e.limitations.entries.push({
+    category: 'test-coverage', findingId: 'H-2', impact: 'not-a-defect', rationale: 'Synthetic rationale.',
+    notVerified: ['Synthetic: the prior assessment did not execute the lab.'],
+    mitigatingControls: { description: 'Synthetic: none.', compensatingDirectiveIds: [] },
+    verification: [], disclosure: 'The prior assessment did not execute the lab.',
+  });
+  e.history = { register: { path: REGISTER_PATH, hash: UNBOUND } };
+}
+
+/** Valid evidence with a historical register and its repository source. */
+function historyScenario(edit: (e: Fixture) => void = () => {}): Scenario {
+  const s = scenario((e) => { withHistory(e); edit(e); });
+  s.artifacts = { [REGISTER_PATH]: historicalRegister(), [HISTORICAL_SOURCE_PATH]: HISTORICAL_SOURCE };
+  return s;
+}
+
+/** Evidence for earlier content (another translation hash) with the same findings and register. */
+function priorEvidence(edit: (p: Fixture) => void = () => {}): Fixture {
+  const prior = evidenceV2();
+  withHistory(prior);
+  const earlier = JSON.parse(JSON.stringify(prior).replaceAll(TRANSLATION, OTHER)) as Fixture;
+  edit(earlier);
+  return earlier;
+}
+
+/** The current evidence supersedes priorPath(1); `chain` further superseded files follow it. */
+function supersedingScenario(editPrior: (p: Fixture) => void = () => {}, editCurrent: (e: Fixture) => void = () => {}, chain = 1): Scenario {
+  const s = historyScenario(editCurrent);
+  for (let index = 1; index <= chain; index += 1) {
+    const prior = priorEvidence(index === 1 ? editPrior : () => {});
+    if (index < chain) prior.history.supersedes = { path: priorPath(index + 1), hash: UNBOUND };
+    s.artifacts![priorPath(index)] = prior;
+  }
+  s.evidence.history.supersedes = { path: priorPath(1), hash: UNBOUND };
+  return s;
+}
+
+describe('historical findings: artifact resolution', () => {
+  const scope = { moduleId: 'a' };
+
+  it('restricts historical artifacts to the module directory, the locale and the accepted formats', () => {
+    expect(artifactPathProblem(REGISTER_PATH, 'pt-BR', scope)).toBeUndefined();
+    expect(artifactPathProblem(HISTORICAL_SOURCE_PATH, 'pt-BR', { ...scope, extensions: ['.md'] })).toBeUndefined();
+    const rejected: [string, Fixture, string][] = [
+      [`${ARTIFACTS}/b/historical-findings.json`, scope, `outside the allowlisted directory ${HISTORY_DIRECTORY}/`],
+      [`${ARTIFACTS}/historical-findings.json`, scope, 'outside the allowlisted directory'],
+      ['curriculum/locales/en/publication/artifacts/a/historical-findings.json', scope, 'outside the allowlisted directory'],
+      [`${HISTORY_DIRECTORY}/../b/historical-findings.json`, scope, '".." segment'],
+      [`${HISTORY_DIRECTORY}/./historical-findings.json`, scope, '"." or ".." segment'],
+      [`${HISTORY_DIRECTORY}/.hidden/historical-findings.json`, scope, 'hidden'],
+      ['.project-evidence/L04-publication/TFO/fidelity-assessment.md', { ...scope, extensions: ['.md'] }, 'outside the allowlisted directory'],
+      [`/${REGISTER_PATH}`, scope, 'absolute'],
+      [HISTORICAL_SOURCE_PATH, scope, 'is not a .json file'],
+      [REGISTER_PATH, { ...scope, extensions: ['.md'] }, 'is not a .md file'],
+    ];
+    for (const [path, options, fragment] of rejected) expect(artifactPathProblem(path, 'pt-BR', options), path).toContain(fragment);
+  });
+
+  it('resolves only loaded regular files whose raw bytes hash to the reference', () => {
+    const bytes = new TextEncoder().encode(HISTORICAL_SOURCE);
+    const artifacts = new Map([[HISTORICAL_SOURCE_PATH, bytes]]);
+    const md = { ...scope, extensions: ['.md'] };
+    expect(resolvePublicationArtifact({ path: HISTORICAL_SOURCE_PATH, hash: sha(HISTORICAL_SOURCE) }, 'pt-BR', md, artifacts)).toEqual({ status: 'resolved', bytes });
+    expect(resolvePublicationArtifact({ path: HISTORICAL_SOURCE_PATH, hash: OTHER }, 'pt-BR', md, artifacts)).toEqual({ status: 'hash-mismatch', actualHash: sha(HISTORICAL_SOURCE) });
+    expect(resolvePublicationArtifact({ path: `${HISTORY_DIRECTORY}/missing.md`, hash: OTHER }, 'pt-BR', md, artifacts)).toEqual({ status: 'missing' });
+    expect(resolvePublicationArtifact({ path: HISTORICAL_SOURCE_PATH, hash: sha(HISTORICAL_SOURCE) }, 'pt-BR', scope, artifacts).status).toBe('path-not-allowed');
+  });
+});
+
+describe('historical findings: register', () => {
+  it('accepts a confirmed register whose findings keep their IDs, aliases and verbatim labels', () => {
+    expectPublishable(historyScenario());
+  });
+
+  it('accepts a private source, recording that only its hash and a person\'s confirmation stand behind it', () => {
+    const s = historyScenario((e) => {
+      for (const id of ['H-1', 'H-2']) historicalFinding(e, id).origin.reference = { path: 'private/synthetic-assessment.md', hash: sha(HISTORICAL_SOURCE) };
+    });
+    s.artifacts = { [REGISTER_PATH]: historicalRegister() };
+    (s.artifacts[REGISTER_PATH] as Fixture).sources = [{
+      sourceId: 'synthetic-assessment', availability: 'private', format: 'markdown',
+      description: 'Synthetic: an assessment kept outside the repository.', hash: sha(HISTORICAL_SOURCE),
+    }];
+    expectPublishable(s);
+    // A private source still binds the transcribed findings to its hash.
+    const mismatch = structuredClone(s);
+    historicalFinding(mismatch.evidence, 'H-1').origin.reference.hash = OTHER;
+    expectRejected(mismatch, 'HISTORICAL_FINDING_DISCONTINUITY', 'attributes it to source "synthetic-assessment"');
+  });
+
+  it('blocks publication until a person confirms the transcription', () => {
+    const s = historyScenario();
+    (s.artifacts![REGISTER_PATH] as Fixture).transcription.fidelityConfirmation = { status: 'pending' };
+    expectRejected(s, 'PUBLICATION_GATE_FAILED', 'has no human fidelity confirmation');
+    const late = historyScenario();
+    (late.artifacts![REGISTER_PATH] as Fixture).transcription.fidelityConfirmation.confirmedAt = '2026-01-14';
+    expectRejected(late, 'INVALID_PUBLICATION_RECORD', 'history.register fidelityConfirmation confirmedAt 2026-01-14');
+    const ai = historyScenario();
+    (ai.artifacts![REGISTER_PATH] as Fixture).transcription.fidelityConfirmation.confirmedBy = { actorKind: 'ai-model', handle: 'synthetic-model' };
+    expectRejected(ai, 'HISTORICAL_REGISTER_INVALID', 'Satisfy #/$defs/historicalFindingRegister');
+  });
+
+  it('rejects duplicate IDs and ambiguous aliases', () => {
+    const duplicate = historyScenario();
+    const register = duplicate.artifacts![REGISTER_PATH] as Fixture;
+    register.findings.push({ ...register.findings[1] });
+    expectRejected(duplicate, 'HISTORICAL_REGISTER_INVALID', 'lists finding ID H-2 more than once');
+    for (const [aliases, fragment] of [[['HA-1'], 'HA-1 already names H-1'], [['H-1'], 'H-1 already names H-1'], [['H-2'], 'alias of itself']] as const) {
+      const ambiguous = historyScenario();
+      (ambiguous.artifacts![REGISTER_PATH] as Fixture).findings[1].aliases = [...aliases];
+      expectRejected(ambiguous, 'HISTORICAL_REGISTER_INVALID', fragment);
+    }
+    const sharedSource = historyScenario();
+    const sources = (sharedSource.artifacts![REGISTER_PATH] as Fixture).sources;
+    sources.push({ ...sources[0] });
+    expectRejected(sharedSource, 'HISTORICAL_REGISTER_INVALID', 'declares the source "synthetic-assessment" more than once');
+    const undeclared = historyScenario();
+    (undeclared.artifacts![REGISTER_PATH] as Fixture).findings[0].historicalClassification.scale = 'other-scale';
+    expectRejected(undeclared, 'HISTORICAL_REGISTER_INVALID', 'undeclared scale "other-scale"');
+  });
+
+  it('rejects an unsupported, malformed or foreign register without interpreting it', () => {
+    const version = historyScenario();
+    (version.artifacts![REGISTER_PATH] as Fixture).registerVersion = 2;
+    const rejected = expectRejected(version, 'HISTORICAL_REGISTER_INVALID', 'registerVersion 2, which is not supported');
+    expect(messages(rejected.errors)).not.toContain('Satisfy #/$defs/historicalFindingRegister');
+    const malformed = historyScenario();
+    malformed.artifacts![REGISTER_PATH] = '{"registerVersion": 1,';
+    expectRejected(malformed, 'HISTORICAL_REGISTER_INVALID', 'is not valid JSON');
+    const foreign = historyScenario();
+    (foreign.artifacts![REGISTER_PATH] as Fixture).module.id = 'b';
+    expectRejected(foreign, 'HISTORICAL_REGISTER_INVALID', 'covers module pt-BR/b, not pt-BR/a');
+  });
+
+  it('rejects an incorrect source hash, a missing source and a source in an unsupported format', () => {
+    const modified = historyScenario();
+    modified.tamper = { [HISTORICAL_SOURCE_PATH]: `${HISTORICAL_SOURCE}| H-3 | Editorial |\n` };
+    expectRejected(modified, 'PUBLICATION_ARTIFACT_HASH_MISMATCH', 'A historical source cannot change after it is transcribed');
+    const missing = historyScenario();
+    delete missing.artifacts![HISTORICAL_SOURCE_PATH];
+    expectRejected(missing, 'PUBLICATION_ARTIFACT_INVALID', 'it never becomes a private source');
+    const format = historyScenario();
+    (format.artifacts![REGISTER_PATH] as Fixture).sources[0].format = 'json';
+    expectRejected(format, 'PUBLICATION_ARTIFACT_INVALID', 'is not a .json file');
+    const unreadable = historyScenario((e) => {
+      for (const id of ['H-1', 'H-2']) historicalFinding(e, id).origin.reference.path = `${HISTORY_DIRECTORY}/sources/synthetic-assessment.json`;
+    });
+    delete unreadable.artifacts![HISTORICAL_SOURCE_PATH];
+    unreadable.artifacts![`${HISTORY_DIRECTORY}/sources/synthetic-assessment.json`] = '{"truncated": ';
+    const source = (unreadable.artifacts![REGISTER_PATH] as Fixture).sources[0];
+    source.format = 'json';
+    source.artifact.path = `${HISTORY_DIRECTORY}/sources/synthetic-assessment.json`;
+    expectRejected(unreadable, 'HISTORICAL_REGISTER_INVALID', 'is not readable as UTF-8 JSON');
+  });
+
+  it('rejects a register or source outside the module directory, including traversal', () => {
+    for (const path of [`${ARTIFACTS}/b/historical-findings.json`, 'curriculum/locales/en/publication/artifacts/a/historical-findings.json', `${HISTORY_DIRECTORY}/register.md`]) {
+      const s = historyScenario((e) => { e.history.register.path = path; });
+      expectRejected(s, 'PUBLICATION_ARTIFACT_INVALID', `history.register "${path}"`);
+    }
+    // Traversal and private paths are already refused by the schema pattern.
+    for (const path of [`${HISTORY_DIRECTORY}/../b/historical-findings.json`, '.project-evidence/L04-publication/TFO/register.json']) {
+      expectRejected(historyScenario((e) => { e.history.register.path = path; }), 'PUBLICATION_EVIDENCE_INVALID', '/history/register/path');
+    }
+    const source = historyScenario();
+    (source.artifacts![REGISTER_PATH] as Fixture).sources[0].artifact.path = `${HISTORY_DIRECTORY}/../b/source.md`;
+    expectRejected(source, 'HISTORICAL_REGISTER_INVALID', 'Satisfy #/$defs/historicalFindingRegister');
+  });
+});
+
+describe('historical findings: continuity', () => {
+  it('rejects a missing historical finding, whatever its disposition', () => {
+    expectRejected(historyScenario((e) => {
+      e.findings = e.findings.filter(({ id }: Fixture) => id !== 'H-1');
+      member(e, 'SD-3').triggers.pop();
+    }), 'HISTORICAL_FINDING_DISCONTINUITY', 'historical finding H-1 ("Blocking (synthetic privilege)" on synthetic-severity) is missing');
+  });
+
+  it('preserves a historical finding recorded as a limitation: it cannot disappear with its limitation entry', () => {
+    expectRejected(historyScenario((e) => {
+      e.findings = e.findings.filter(({ id }: Fixture) => id !== 'H-2');
+      e.limitations.entries = e.limitations.entries.filter(({ findingId }: Fixture) => findingId !== 'H-2');
+    }), 'HISTORICAL_FINDING_DISCONTINUITY', 'historical finding H-2 ("Non-blocking (limitation)" on synthetic-severity) is missing');
+  });
+
+  it('rejects a rewritten historical label or scale', () => {
+    expectRejected(historyScenario((e) => { historicalFinding(e, 'H-1').origin.historicalClassification.label = 'Blocking'; }),
+      'HISTORICAL_FINDING_DISCONTINUITY', 'records the historical classification "Blocking" on synthetic-severity');
+    expectRejected(historyScenario((e) => { historicalFinding(e, 'H-2').origin.historicalClassification.label = 'non-blocking (limitation)'; }),
+      'HISTORICAL_FINDING_DISCONTINUITY', 'never rewritten');
+  });
+
+  it('rejects relabeling a historical finding as a new finding or under another ID', () => {
+    expectRejected(historyScenario((e) => { historicalFinding(e, 'H-2').origin = { type: 'this-assessment' }; }),
+      'HISTORICAL_FINDING_DISCONTINUITY', 'historical finding H-2 is recorded with origin "this-assessment"');
+    const renamed = expectRejected(historyScenario((e) => {
+      const h2 = historicalFinding(e, 'H-2');
+      h2.id = 'F-8';
+      h2.aliases = ['H-2'];
+      h2.origin = { type: 'this-assessment' };
+      e.limitations.entries.find(({ findingId }: Fixture) => findingId === 'H-2').findingId = 'F-8';
+    }), 'HISTORICAL_FINDING_DISCONTINUITY', 'it appears only as an alias of F-8');
+    expect(messages(renamed.errors)).toContain('finding F-8 uses H-2, which identifies historical finding H-2');
+    expectRejected(historyScenario((e) => { historicalFinding(e, 'H-1').aliases = []; }), 'HISTORICAL_FINDING_DISCONTINUITY', 'drops its historical alias HA-1');
+    expectRejected(historyScenario((e) => { e.findings[0].aliases = ['HA-1']; historicalFinding(e, 'H-1').aliases = []; }),
+      'HISTORICAL_FINDING_DISCONTINUITY', 'finding F-1 uses HA-1, which identifies historical finding H-1');
+  });
+
+  it('rejects a historical claim outside the register, and historical findings without a register', () => {
+    expectRejected(historyScenario((e) => { e.findings[0].origin = priorOrigin('Editorial', 'editorial'); }),
+      'HISTORICAL_FINDING_DISCONTINUITY', 'finding F-1 claims a historical classification from a prior assessment but is not in the historical finding register');
+    expectRejected(historyScenario((e) => { delete e.history; }), 'HISTORICAL_FINDING_DISCONTINUITY', 'findings H-1, H-2 claim historical classifications');
+  });
+
+  it('never downgrades a blocking historical label to a nonblocking impact', () => {
+    const s = historyScenario((e) => {
+      const h1 = historicalFinding(e, 'H-1');
+      h1.impact = 'editorial';
+      h1.origin.normalization.impact = 'editorial';
+      h1.disposition = { disposition: 'accepted', decision: decision() };
+      member(e, 'SD-3').triggers.pop();
+    });
+    expectRejected(s, 'PUBLICATION_EVIDENCE_INVALID', '/findings/2/impact must be equal to one of the allowed values');
+  });
+});
+
+describe('historical findings: superseded evidence', () => {
+  it('accepts evidence that supersedes hash-bound earlier evidence along a bounded chain', () => {
+    expectPublishable(supersedingScenario());
+    expectPublishable(supersedingScenario(() => {}, () => {}, 2));
+  });
+
+  it('accepts a recorded human reclassification and a new human impact normalization', () => {
+    expectPublishable(supersedingScenario((p) => { p.findings[0].class = 'source-content'; }, (e) => {
+      e.findings[0].classHistory = [{ fromClass: 'source-content', toClass: 'translation', rationale: 'Synthetic: the defect is in the translation.', recordedBy: human(), recordedAt: '2026-01-12' }];
+    }));
+    expectPublishable(supersedingScenario(() => {}, (e) => {
+      const h1 = historicalFinding(e, 'H-1');
+      h1.impact = 'isolation';
+      h1.origin.normalization = { impact: 'isolation', decision: { ...decision('2026-01-12'), rationale: 'Synthetic: renormalized after review.' } };
+    }));
+  });
+
+  it('rejects missing, modified, invalid or foreign superseded evidence', () => {
+    const missing = supersedingScenario();
+    delete missing.artifacts![priorPath(1)];
+    expectRejected(missing, 'PUBLICATION_ARTIFACT_INVALID', `the evidence superseded by ${EVIDENCE_PATH} ${priorPath(1)} does not exist as a regular file`);
+    const modified = supersedingScenario();
+    modified.tamper = { [priorPath(1)]: json(priorEvidence((p) => { p.findings.pop(); })) };
+    expectRejected(modified, 'PUBLICATION_ARTIFACT_HASH_MISMATCH', 'Historical evidence cannot change after it is referenced');
+    expectRejected(supersedingScenario((p) => { delete p.aiReview; }), 'PRIOR_EVIDENCE_INVALID', 'Satisfy #/$defs/publicationEvidenceV2');
+    expectRejected(supersedingScenario((p) => { p.evidenceVersion = 1; }), 'PRIOR_EVIDENCE_INVALID', 'Only evidence version 2 can be superseded');
+    expectRejected(supersedingScenario((p) => { p.id = 'b'; }), 'PRIOR_EVIDENCE_INVALID', 'covers pt-BR/b, not pt-BR/a');
+    const text = supersedingScenario();
+    text.artifacts![priorPath(1)] = '{"evidenceVersion": 2,';
+    expectRejected(text, 'PRIOR_EVIDENCE_INVALID', 'is not valid JSON');
+    const foreign = supersedingScenario();
+    foreign.evidence.history.supersedes = { path: `${ARTIFACTS}/b/assessment-1.json`, hash: OTHER };
+    expectRejected(foreign, 'PUBLICATION_ARTIFACT_INVALID', 'is outside the allowlisted directory');
+  });
+
+  it('rejects cyclic supersession and a chain longer than the explicit bound', () => {
+    const cyclic = supersedingScenario(() => {}, () => {}, 2);
+    (cyclic.artifacts![priorPath(2)] as Fixture).history.supersedes = { path: priorPath(1), hash: UNBOUND };
+    expectRejected(cyclic, 'PRIOR_EVIDENCE_INVALID', `the supersession chain returns to ${priorPath(1)} from ${priorPath(2)}`);
+    expectPublishable(supersedingScenario(() => {}, () => {}, MAX_SUPERSESSION_DEPTH));
+    expectRejected(supersedingScenario(() => {}, () => {}, MAX_SUPERSESSION_DEPTH + 1), 'PRIOR_EVIDENCE_INVALID', `longer than ${MAX_SUPERSESSION_DEPTH} evidence files`);
+  });
+
+  it('rejects a finding of superseded evidence that disappears, even after its disposition changed', () => {
+    expectRejected(supersedingScenario(withFixedBlocking), 'HISTORICAL_FINDING_DISCONTINUITY',
+      `finding F-4 of the superseded evidence ${priorPath(1)} (translation, privilege-boundary, fixed) is missing`);
+    // A limitation recorded in the superseded evidence is preserved too.
+    expectRejected(supersedingScenario(() => {}, (e) => {
+      e.findings = e.findings.filter(({ id }: Fixture) => id !== 'F-2');
+      e.limitations.entries = e.limitations.entries.filter(({ findingId }: Fixture) => findingId !== 'F-2');
+    }), 'HISTORICAL_FINDING_DISCONTINUITY', 'finding F-2 of the superseded evidence');
+    const relabeled = expectRejected(supersedingScenario(() => {}, (e) => { e.findings[0].id = 'F-6'; e.findings[0].aliases = ['F-1']; }),
+      'HISTORICAL_FINDING_DISCONTINUITY', 'finding F-6 uses F-1, which identifies finding F-1');
+    expect(messages(relabeled.errors)).toContain('finding F-1 of the superseded evidence');
+  });
+
+  it('rejects a truncated or rewritten class history and a class change without a recorded reclassification', () => {
+    const change = { fromClass: 'source-content', toClass: 'translation', rationale: 'Synthetic.', recordedBy: human(), recordedAt: '2026-01-11' };
+    expectRejected(supersedingScenario((p) => { p.findings[0].classHistory = [change]; }), 'HISTORICAL_FINDING_DISCONTINUITY',
+      'records 0 class change(s), which do not begin with the 1 recorded');
+    expectRejected(supersedingScenario((p) => { p.findings[0].classHistory = [change]; }, (e) => { e.findings[0].classHistory = [{ ...change, rationale: 'Rewritten.' }]; }),
+      'HISTORICAL_FINDING_DISCONTINUITY', 'never truncated or rewritten');
+    expectRejected(supersedingScenario((p) => { p.findings[0].class = 'source-content'; }), 'HISTORICAL_FINDING_DISCONTINUITY',
+      'moves from class "source-content"');
+    // A reclassification is a person's decision: an AI actor never fits it.
+    expectRejected(supersedingScenario((p) => { p.findings[0].class = 'source-content'; }, (e) => {
+      e.findings[0].classHistory = [{ ...change, recordedBy: { actorKind: 'ai-model', handle: 'synthetic-model' } }];
+    }), 'PUBLICATION_EVIDENCE_INVALID', '/findings/0/classHistory/0/recordedBy');
+  });
+
+  it('rejects a silent impact change and any downgrade of a blocking safety impact', () => {
+    expectRejected(supersedingScenario(withFixedBlocking, (e) => {
+      withFixedBlocking(e);
+      const f4 = historicalFinding(e, 'F-4');
+      f4.impact = 'editorial';
+      f4.disposition = { disposition: 'accepted', decision: decision() };
+      member(e, 'SD-3').triggers.pop();
+    }), 'HISTORICAL_FINDING_DISCONTINUITY', 'has the safety impact "privilege-boundary"');
+    expectRejected(supersedingScenario(withFixedBlocking, (e) => { withFixedBlocking(e); historicalFinding(e, 'F-4').impact = 'isolation'; }),
+      'HISTORICAL_FINDING_DISCONTINUITY', 'changes impact from "privilege-boundary"');
+    // Reusing the earlier normalization decision is not a new human decision.
+    expectRejected(supersedingScenario(() => {}, (e) => {
+      const h1 = historicalFinding(e, 'H-1');
+      h1.impact = 'isolation';
+      h1.origin.normalization.impact = 'isolation';
+    }), 'HISTORICAL_FINDING_DISCONTINUITY', 'without a new human normalization decision');
+  });
+
+  it('rejects a rewritten resolution reference or historical origin', () => {
+    expectRejected(supersedingScenario(() => {}, (e) => { historicalFinding(e, 'H-1').disposition.resolution.commit = 'fedcba9876543210fedcba9876543210fedcba98'; }),
+      'HISTORICAL_FINDING_DISCONTINUITY', 'finding H-1 is still fixed but names another resolution');
+    expectRejected(supersedingScenario((p) => { historicalFinding(p, 'H-2').origin.historicalClassification.label = 'Editorial'; }),
+      'HISTORICAL_FINDING_DISCONTINUITY', 'Historical origins are never rewritten');
+  });
+
+  it('keeps the register append-only and never drops it', () => {
+    // A later register may add entries to the earlier one.
+    const grown = supersedingScenario((p) => { p.history.register.path = EARLIER_REGISTER_PATH; });
+    const earlier = historicalRegister();
+    earlier.findings.pop();
+    grown.artifacts![EARLIER_REGISTER_PATH] = earlier;
+    expectPublishable(grown);
+    const shrunk = supersedingScenario((p) => { p.history.register.path = EARLIER_REGISTER_PATH; });
+    const larger = historicalRegister();
+    larger.findings.push({ id: 'H-3', aliases: [], sourceId: 'synthetic-assessment', historicalClassification: { scale: 'synthetic-severity', label: 'Editorial' } });
+    shrunk.artifacts![EARLIER_REGISTER_PATH] = larger;
+    expectRejected(shrunk, 'HISTORICAL_FINDING_DISCONTINUITY', `drops finding H-3 of the register of ${priorPath(1)}`);
+    const changed = supersedingScenario((p) => { p.history.register.path = EARLIER_REGISTER_PATH; });
+    const relabeled = historicalRegister();
+    relabeled.scales[0].description = 'Rewritten description.';
+    changed.artifacts![EARLIER_REGISTER_PATH] = relabeled;
+    expectRejected(changed, 'HISTORICAL_FINDING_DISCONTINUITY', 'changes scale synthetic-severity');
+    const missing = supersedingScenario((p) => { p.history.register.path = EARLIER_REGISTER_PATH; });
+    expectRejected(missing, 'PUBLICATION_ARTIFACT_INVALID', `the register of ${priorPath(1)} ${EARLIER_REGISTER_PATH} does not exist`);
+    expectRejected(supersedingScenario(() => {}, (e) => { delete e.history.register; }), 'HISTORICAL_FINDING_DISCONTINUITY', 'A register is never dropped');
   });
 });

@@ -65,23 +65,66 @@ export const artifactHash = (bytes: Uint8Array): string => `sha256:${createHash(
 const SEGMENT = /^[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9_-]+)*$/;
 
 /**
- * Why `path` is not an acceptable artifact path for evidence of `locale`, or undefined. Accepted:
- * a repository-relative, already normalized path below the locale's artifacts directory whose every
- * segment is lower-case letters, digits, `_`, `-` and inner dots, ending in `.json`. Absolute paths,
- * drive letters, backslashes, empty, `.`, `..` and hidden segments are rejected. Symbolic links are
- * excluded by the loader, which never reads through one.
+ * Where an artifact reference may point. `moduleId` restricts it to the module's own directory
+ * `artifacts/<moduleId>/` (historical registers, superseded evidence and historical sources);
+ * `extensions` lists the accepted file types (default `.json`, the consumer verification report).
  */
-export function artifactPathProblem(path: string, locale: string): string | undefined {
+export interface ArtifactScope { moduleId?: string; extensions?: readonly string[] }
+
+/**
+ * Why `path` is not an acceptable artifact path for evidence of `locale`, or undefined. Accepted:
+ * a repository-relative, already normalized path below the locale's artifacts directory (and, with
+ * `scope.moduleId`, below its module directory) whose every segment is lower-case letters, digits,
+ * `_`, `-` and inner dots, ending in an accepted extension (`.json` unless `scope.extensions` says
+ * otherwise). Absolute paths, drive letters, backslashes, empty, `.`, `..` and hidden segments are
+ * rejected. Symbolic links are excluded by the loader, which never reads through one.
+ */
+export function artifactPathProblem(path: string, locale: string, scope: ArtifactScope = {}): string | undefined {
   if (path.startsWith('/') || /^[A-Za-z]:/.test(path) || path.includes('\\')) return 'is absolute or not a forward-slash repository-relative path';
   if (path.split('/').some((segment) => segment === '..' || segment === '.' || segment === '')) return 'contains an empty, "." or ".." segment';
   if (posix.normalize(path) !== path) return 'is not normalized';
-  const prefix = publicationArtifactsPrefix(locale);
+  const prefix = `${publicationArtifactsPrefix(locale)}${scope.moduleId === undefined ? '' : `${scope.moduleId}/`}`;
   if (!path.startsWith(prefix)) return `is outside the allowlisted directory ${prefix}`;
   const rest = path.slice(prefix.length).split('/');
   if (!rest.every((segment) => SEGMENT.test(segment))) return 'has a segment that is hidden or uses characters other than a-z, 0-9, "_", "-" and inner dots';
-  if (!path.endsWith('.json')) return 'is not a .json file';
+  const extensions = scope.extensions ?? ['.json'];
+  if (!extensions.some((extension) => path.endsWith(extension))) return `is not a ${extensions.join(' or ')} file`;
   return undefined;
 }
+
+/** The outcome of resolving one hash-bound artifact reference against the artifacts found on disk. */
+export type ArtifactResolution =
+  | { status: 'resolved'; bytes: Uint8Array }
+  | { status: 'path-not-allowed'; problem: string }
+  | { status: 'missing' }
+  | { status: 'hash-mismatch'; actualHash: string };
+
+/**
+ * Resolve a `{ path, hash }` artifact reference: the path must satisfy {@link artifactPathProblem}
+ * for the scope, the file must have been loaded as a regular file (the loader never reads through a
+ * symbolic link or a linked ancestor), and its raw bytes must hash to `hash`. Every artifact kind
+ * uses this one resolver; callers only word the diagnostics.
+ */
+export function resolvePublicationArtifact(
+  reference: { path: string; hash: string }, locale: string, scope: ArtifactScope, artifacts: ReadonlyMap<string, Uint8Array>,
+): ArtifactResolution {
+  const problem = artifactPathProblem(reference.path, locale, scope);
+  if (problem !== undefined) return { status: 'path-not-allowed', problem };
+  const bytes = artifacts.get(reference.path);
+  if (bytes === undefined) return { status: 'missing' };
+  const actualHash = artifactHash(bytes);
+  return actualHash === reference.hash ? { status: 'resolved', bytes } : { status: 'hash-mismatch', actualHash };
+}
+
+/** Strict UTF-8 decoding; a leading byte-order mark is kept unless `ignoreBOM`. Undefined when the bytes are not UTF-8. */
+export const strictUtf8 = (bytes: Uint8Array, ignoreBOM: boolean): string | undefined => {
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM }).decode(bytes);
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+    return undefined;
+  }
+};
 
 /** Reads a file at a producer commit; undefined when the commit or the path does not exist. */
 export type ProducerFileReader = (commit: string, path: string) => Uint8Array | undefined;
@@ -153,15 +196,6 @@ export function requiredAnchorTargets(translated: string, mapping: ConsumerRepor
   return [...targets].sort();
 }
 
-const strictUtf8 = (bytes: Uint8Array, ignoreBOM: boolean): string | undefined => {
-  try {
-    return new TextDecoder('utf-8', { fatal: true, ignoreBOM }).decode(bytes);
-  } catch (error) {
-    if (!(error instanceof TypeError)) throw error;
-    return undefined;
-  }
-};
-
 /** Verify one consumer verification report referenced by a consumer-produced mandatory check. */
 export function checkConsumerReport(input: ConsumerReportInput): ConsumerReportIssue[] {
   const { reference, checkId, evidencePath: at } = input;
@@ -183,21 +217,21 @@ export function checkConsumerReport(input: ConsumerReportInput): ConsumerReportI
   if (reference.command !== expectedCommand) {
     add('CONSUMER_REPORT_BINDING_MISMATCH', at, `${where} records the command "${reference.command}", not the consumer verification command "${expectedCommand}". An arbitrary command never establishes a consumer check.`);
   }
-  const pathProblem = artifactPathProblem(reportPath, input.locale);
-  if (pathProblem !== undefined) {
-    add('PUBLICATION_ARTIFACT_INVALID', at, `${where} references the report "${reportPath}", which ${pathProblem}. Reports must be regular files under ${publicationArtifactsPrefix(input.locale)}.`);
-    return issues;
+  const resolved = resolvePublicationArtifact(reference.report, input.locale, {}, input.artifacts);
+  switch (resolved.status) {
+    case 'path-not-allowed':
+      add('PUBLICATION_ARTIFACT_INVALID', at, `${where} references the report "${reportPath}", which ${resolved.problem}. Reports must be regular files under ${publicationArtifactsPrefix(input.locale)}.`);
+      return issues;
+    case 'missing':
+      add('PUBLICATION_ARTIFACT_INVALID', at, `${where} references the report ${reportPath}, which does not exist as a regular file (symbolic links are never read). A missing report fails the check.`);
+      return issues;
+    case 'hash-mismatch':
+      add('PUBLICATION_ARTIFACT_HASH_MISMATCH', at, `${where} binds the report ${reportPath} to ${reference.report.hash}, but its bytes hash to ${resolved.actualHash}. A report cannot change after it is referenced.`);
+      return issues;
+    case 'resolved':
+      break;
   }
-  const bytes = input.artifacts.get(reportPath);
-  if (bytes === undefined) {
-    add('PUBLICATION_ARTIFACT_INVALID', at, `${where} references the report ${reportPath}, which does not exist as a regular file (symbolic links are never read). A missing report fails the check.`);
-    return issues;
-  }
-  const actualHash = artifactHash(bytes);
-  if (actualHash !== reference.report.hash) {
-    add('PUBLICATION_ARTIFACT_HASH_MISMATCH', at, `${where} binds the report ${reportPath} to ${reference.report.hash}, but its bytes hash to ${actualHash}. A report cannot change after it is referenced.`);
-    return issues;
-  }
+  const { bytes } = resolved;
 
   // 2. The report: strict UTF-8 JSON, a supported version, the schema.
   const text = strictUtf8(bytes, false);

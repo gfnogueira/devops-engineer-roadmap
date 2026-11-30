@@ -104,7 +104,10 @@ export type LocalizationIssueCode =
   | 'PUBLICATION_ARTIFACT_HASH_MISMATCH'
   | 'CONSUMER_REPORT_INVALID'
   | 'CONSUMER_REPORT_BINDING_MISMATCH'
-  | 'CONSUMER_REPORT_UNSUPPORTED';
+  | 'CONSUMER_REPORT_UNSUPPORTED'
+  | 'HISTORICAL_REGISTER_INVALID'
+  | 'HISTORICAL_FINDING_DISCONTINUITY'
+  | 'PRIOR_EVIDENCE_INVALID';
 
 export interface LocalizationIssue {
   code: LocalizationIssueCode;
@@ -279,6 +282,7 @@ const moduleV2Validator = ajv.getSchema(`${schemaId}#/$defs/moduleOverlayV2`)!;
 const evidenceValidator = ajv.getSchema(`${schemaId}#/$defs/publicationEvidence`)!;
 const evidenceV2Validator = ajv.getSchema(`${schemaId}#/$defs/publicationEvidenceV2`)!;
 const consumerReportValidator = ajv.getSchema(`${schemaId}#/$defs/consumerVerificationReport`)!;
+const historicalRegisterValidator = ajv.getSchema(`${schemaId}#/$defs/historicalFindingRegister`)!;
 
 interface SchemaProblem { path: string; message: string }
 
@@ -861,6 +865,8 @@ function checkPublication(context: PublicationContext): { valid: boolean; stale:
       englishPath: english.path, translationPath: `${DOCUMENT_LOCALES_DIRECTORY}/${overlay.locale}/modules/${overlay.id}.md`,
       headingMapping: context.headingMapping, artifacts: context.artifacts, readProducerFile: context.readProducerFile,
       reportSchemaProblems: (report) => ajvProblems(consumerReportValidator, report).map(({ message }) => message),
+      evidenceSchemaProblems: (prior) => ajvProblems(evidenceV2Validator, prior).map(({ message }) => message),
+      registerSchemaProblems: (register) => ajvProblems(historicalRegisterValidator, register).map(({ message }) => message),
     });
     for (const issue of checked.issues) fail(issue.code, issue.message, issue.file);
     return { valid, stale: isStale };
