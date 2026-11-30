@@ -1,0 +1,303 @@
+import { createHash } from 'node:crypto';
+import { posix } from 'node:path';
+import { textHash } from './localization-hash.js';
+import { parseMarkdown } from './markdown-references.js';
+
+/**
+ * Consumer verification reports and restricted artifact references for gate revision 2 (ADR 0001,
+ * Amendment 3, section 12; curriculum contract, "Consumer verification reports").
+ *
+ * The two consumer-produced mandatory checks (`consumer-rendered-anchors`,
+ * `producer-consumer-compatibility`) must reference a report stored in the producer at
+ * `curriculum/locales/<locale>/publication/artifacts/` and bound by the SHA-256 of its raw bytes.
+ * This module reads that report and verifies everything the producer can establish without running
+ * the consumer: the artifact path and hash, the report version, the repositories and commits, the
+ * module identity, the whole-file hashes (also against the files at the named producer commit), the
+ * command, the declared version support, the hash vectors and the rendered anchor targets.
+ *
+ * It never establishes that the consumer really ran, that the consumer commit exists or contains
+ * what the report claims, or that the rendered heading IDs and hashes were computed by the consumer
+ * rather than copied. A report carries no result field: its outcome is always derived here.
+ */
+
+/** Repository identifiers the report must name (the two independent products of the workspace). */
+export const PRODUCER_REPOSITORY = 'devops-engineer-roadmap';
+export const CONSUMER_REPOSITORY = 'devops-skill-tree';
+
+/** Report versions this validator understands. Any other version fails closed. */
+export const SUPPORTED_CONSUMER_REPORT_VERSIONS: readonly number[] = [1];
+
+/** The mandatory checks that are produced by the consumer and established through a report. */
+export const CONSUMER_REPORT_CHECKS = ['consumer-rendered-anchors', 'producer-consumer-compatibility'] as const;
+export type ConsumerReportCheckId = typeof CONSUMER_REPORT_CHECKS[number];
+
+/** Directory, under `curriculum/locales/<locale>/publication/`, that holds hash-bound publication artifacts. */
+export const PUBLICATION_ARTIFACTS_DIRECTORY = 'artifacts';
+export const publicationArtifactsPrefix = (locale: string): string =>
+  `curriculum/locales/${locale}/publication/${PUBLICATION_ARTIFACTS_DIRECTORY}/`;
+
+/**
+ * The one consumer verification command a report may record, fixed by module and check. It reads
+ * the producer content from the consumer's pinned snapshot, so it takes no producer path. An
+ * arbitrary command (for example `true`) never satisfies the contract.
+ */
+export const consumerVerificationCommand = (locale: string, id: string, checkId: ConsumerReportCheckId): string =>
+  `npm run verify:publication -- --locale ${locale} --module ${id} --check ${checkId}`;
+
+/**
+ * Shared hash test vectors of the localization contract (the whole-text hash of
+ * scripts/localization-hash.ts). A report must contain exactly these vectors; the producer
+ * recomputes every expected hash with its own canonical algorithm.
+ */
+export const LOCALIZATION_HASH_VECTORS: readonly { vectorId: string; input: string }[] = [
+  { vectorId: 'ascii', input: 'a' },
+  { vectorId: 'crlf-significant', input: 'a\r\nb\r\n' },
+  { vectorId: 'nfd-normalized', input: 'Café' },
+  { vectorId: 'nfc-input', input: 'Café' },
+  { vectorId: 'byte-order-mark-significant', input: '﻿a' },
+  { vectorId: 'portuguese-markdown', input: '# Módulo\n\nVolte aos [objetivos](#objetivos-de-aprendizagem).\n' },
+  { vectorId: 'json-text', input: '{\n  "a": 1\n}\n' },
+];
+
+/** `sha256:` and 64 lower-case hexadecimal digits over the exact bytes of an artifact file. */
+export const artifactHash = (bytes: Uint8Array): string => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
+
+const SEGMENT = /^[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9_-]+)*$/;
+
+/**
+ * Why `path` is not an acceptable artifact path for evidence of `locale`, or undefined. Accepted:
+ * a repository-relative, already normalized path below the locale's artifacts directory whose every
+ * segment is lower-case letters, digits, `_`, `-` and inner dots, ending in `.json`. Absolute paths,
+ * drive letters, backslashes, empty, `.`, `..` and hidden segments are rejected. Symbolic links are
+ * excluded by the loader, which never reads through one.
+ */
+export function artifactPathProblem(path: string, locale: string): string | undefined {
+  if (path.startsWith('/') || /^[A-Za-z]:/.test(path) || path.includes('\\')) return 'is absolute or not a forward-slash repository-relative path';
+  if (path.split('/').some((segment) => segment === '..' || segment === '.' || segment === '')) return 'contains an empty, "." or ".." segment';
+  if (posix.normalize(path) !== path) return 'is not normalized';
+  const prefix = publicationArtifactsPrefix(locale);
+  if (!path.startsWith(prefix)) return `is outside the allowlisted directory ${prefix}`;
+  const rest = path.slice(prefix.length).split('/');
+  if (!rest.every((segment) => SEGMENT.test(segment))) return 'has a segment that is hidden or uses characters other than a-z, 0-9, "_", "-" and inner dots';
+  if (!path.endsWith('.json')) return 'is not a .json file';
+  return undefined;
+}
+
+/** Reads a file at a producer commit; undefined when the commit or the path does not exist. */
+export type ProducerFileReader = (commit: string, path: string) => Uint8Array | undefined;
+
+export interface ConsumerReportIssue {
+  code:
+    | 'PUBLICATION_ARTIFACT_INVALID' | 'PUBLICATION_ARTIFACT_HASH_MISMATCH'
+    | 'CONSUMER_REPORT_INVALID' | 'CONSUMER_REPORT_BINDING_MISMATCH' | 'CONSUMER_REPORT_UNSUPPORTED';
+  file: string;
+  message: string;
+}
+
+export interface ConsumerReportInput {
+  checkId: ConsumerReportCheckId;
+  /** The evidence file that holds the reference, for messages. */
+  evidencePath: string;
+  reference: { repository: string; commit: string; command: string; report: { path: string; hash: string } };
+  /** `performedAt` of the mandatory check; the report's `generatedAt` must equal it. */
+  performedAt: string;
+  locale: string;
+  id: string;
+  sourceHash: string;
+  translationHash: string;
+  gateRevision: number;
+  evidenceVersion: number;
+  localizationVersion: number;
+  /** Repository-relative paths of the bound English and translated Markdown. */
+  englishPath: string;
+  translationPath: string;
+  /** The translation as structural checks read it, or undefined when it could not be read. */
+  translatedContent: string | undefined;
+  /** The translated anchors of the objectives and completion-criteria headings, when the mapping holds. */
+  headingMapping: { objectivesAnchor: string; completionCriteriaAnchor: string } | undefined;
+  /** Every artifact file found on disk, by repository-relative path, as raw bytes. */
+  artifacts: ReadonlyMap<string, Uint8Array>;
+  /** Git access to the producer history; undefined when none is available (fails closed). */
+  readProducerFile: ProducerFileReader | undefined;
+  /** Schema problems of `#/$defs/consumerVerificationReport`, as messages. */
+  reportSchemaProblems: (data: unknown) => string[];
+}
+
+interface ConsumerVerificationReport {
+  reportVersion: number;
+  checkId: ConsumerReportCheckId;
+  producer: { repository: string; commit: string };
+  consumer: { repository: string; commit: string };
+  module: { locale: string; id: string };
+  sourceHash: string;
+  translationHash: string;
+  command: { text: string; exitCode: 0 };
+  generatedAt: string;
+  supported: { gateRevisions: number[]; evidenceVersions: number[]; localizationVersions: number[] };
+  hashVectors: { vectorId: string; inputBase64: string; hash: string }[];
+  renderedHeadingIds?: string[];
+}
+
+/**
+ * The anchor targets that the consumer's rendered heading IDs must contain, recomputed from the
+ * bound translation: every in-page link target and the translated objectives and completion-criteria
+ * anchors. Sorted and distinct.
+ */
+export function requiredAnchorTargets(translated: string, mapping: ConsumerReportInput['headingMapping']): string[] {
+  const targets = new Set<string>();
+  for (const { target } of parseMarkdown(translated).links) if (target.startsWith('#')) targets.add(target.slice(1));
+  if (mapping !== undefined) {
+    targets.add(mapping.objectivesAnchor);
+    targets.add(mapping.completionCriteriaAnchor);
+  }
+  return [...targets].sort();
+}
+
+const strictUtf8 = (bytes: Uint8Array, ignoreBOM: boolean): string | undefined => {
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM }).decode(bytes);
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+    return undefined;
+  }
+};
+
+/** Verify one consumer verification report referenced by a consumer-produced mandatory check. */
+export function checkConsumerReport(input: ConsumerReportInput): ConsumerReportIssue[] {
+  const { reference, checkId, evidencePath: at } = input;
+  const issues: ConsumerReportIssue[] = [];
+  const reportPath = reference.report.path;
+  const where = `the mandatory check "${checkId}"`;
+  const add = (code: ConsumerReportIssue['code'], file: string, message: string): void => {
+    issues.push({ code, file, message: `${file}: ${message}` });
+  };
+  const mismatch = (message: string): void => add('CONSUMER_REPORT_BINDING_MISMATCH', reportPath, message);
+  const invalid = (message: string): void => add('CONSUMER_REPORT_INVALID', reportPath, message);
+  const unsupported = (message: string): void => add('CONSUMER_REPORT_UNSUPPORTED', reportPath, message);
+
+  // 1. The reference itself: repository, command, and a restricted, hash-bound artifact.
+  if (reference.repository !== CONSUMER_REPOSITORY) {
+    add('CONSUMER_REPORT_BINDING_MISMATCH', at, `${where} references the consumer repository "${reference.repository}"; only "${CONSUMER_REPOSITORY}" produces consumer checks.`);
+  }
+  const expectedCommand = consumerVerificationCommand(input.locale, input.id, checkId);
+  if (reference.command !== expectedCommand) {
+    add('CONSUMER_REPORT_BINDING_MISMATCH', at, `${where} records the command "${reference.command}", not the consumer verification command "${expectedCommand}". An arbitrary command never establishes a consumer check.`);
+  }
+  const pathProblem = artifactPathProblem(reportPath, input.locale);
+  if (pathProblem !== undefined) {
+    add('PUBLICATION_ARTIFACT_INVALID', at, `${where} references the report "${reportPath}", which ${pathProblem}. Reports must be regular files under ${publicationArtifactsPrefix(input.locale)}.`);
+    return issues;
+  }
+  const bytes = input.artifacts.get(reportPath);
+  if (bytes === undefined) {
+    add('PUBLICATION_ARTIFACT_INVALID', at, `${where} references the report ${reportPath}, which does not exist as a regular file (symbolic links are never read). A missing report fails the check.`);
+    return issues;
+  }
+  const actualHash = artifactHash(bytes);
+  if (actualHash !== reference.report.hash) {
+    add('PUBLICATION_ARTIFACT_HASH_MISMATCH', at, `${where} binds the report ${reportPath} to ${reference.report.hash}, but its bytes hash to ${actualHash}. A report cannot change after it is referenced.`);
+    return issues;
+  }
+
+  // 2. The report: strict UTF-8 JSON, a supported version, the schema.
+  const text = strictUtf8(bytes, false);
+  let data: unknown;
+  try {
+    if (text === undefined) throw new SyntaxError('not UTF-8');
+    data = JSON.parse(text);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    invalid('is not valid UTF-8 JSON.');
+    return issues;
+  }
+  const version = typeof data === 'object' && data !== null ? (data as { reportVersion?: unknown }).reportVersion : undefined;
+  if (!SUPPORTED_CONSUMER_REPORT_VERSIONS.includes(version as number)) {
+    unsupported(`reportVersion ${JSON.stringify(version)} is not supported. Supported report versions: ${SUPPORTED_CONSUMER_REPORT_VERSIONS.join(', ')}. It was not interpreted further.`);
+    return issues;
+  }
+  const problems = input.reportSchemaProblems(data);
+  if (problems.length > 0) {
+    for (const problem of problems) invalid(`${problem}. Satisfy #/$defs/consumerVerificationReport in curriculum/schema/localization.schema.json.`);
+    return issues;
+  }
+  const report = data as ConsumerVerificationReport;
+
+  // 3. Bindings: check, repositories, commits, module, hashes, command, time.
+  if (report.checkId !== checkId) mismatch(`checkId "${report.checkId}" does not match ${where} that references it.`);
+  if (report.producer.repository !== PRODUCER_REPOSITORY) mismatch(`producer.repository "${report.producer.repository}" is not "${PRODUCER_REPOSITORY}".`);
+  if (report.consumer.repository !== CONSUMER_REPOSITORY) mismatch(`consumer.repository "${report.consumer.repository}" is not "${CONSUMER_REPOSITORY}".`);
+  if (report.consumer.commit !== reference.commit) mismatch(`consumer.commit ${report.consumer.commit} does not match the commit ${reference.commit} of ${where}.`);
+  if (report.module.locale !== input.locale || report.module.id !== input.id) {
+    mismatch(`module ${report.module.locale}/${report.module.id} does not match the evidence (${input.locale}/${input.id}).`);
+  }
+  if (report.sourceHash !== input.sourceHash || report.translationHash !== input.translationHash) {
+    mismatch(`is bound to (${report.sourceHash}, ${report.translationHash}), not to the evidence binding (${input.sourceHash}, ${input.translationHash}). A report covers exactly the bound files.`);
+  }
+  if (report.command.text !== expectedCommand) mismatch(`command "${report.command.text}" is not the consumer verification command "${expectedCommand}".`);
+  if (report.generatedAt !== input.performedAt) mismatch(`generatedAt ${report.generatedAt} does not equal performedAt ${input.performedAt} of ${where}.`);
+
+  // 4. The producer commit: the bound files must exist there with exactly the bound hashes.
+  if (input.readProducerFile === undefined) {
+    mismatch(`producer.commit ${report.producer.commit} cannot be verified because no producer Git history is available. The binding fails closed.`);
+  } else {
+    for (const [label, path, expected] of [['English', input.englishPath, input.sourceHash], ['translated', input.translationPath, input.translationHash]] as const) {
+      const content = input.readProducerFile(report.producer.commit, path);
+      const decoded = content === undefined ? undefined : strictUtf8(content, true);
+      if (decoded === undefined) {
+        mismatch(`producer.commit ${report.producer.commit} does not exist in this repository or does not contain the ${label} Markdown ${path} as UTF-8 text.`);
+      } else if (textHash(decoded) !== expected) {
+        mismatch(`the ${label} Markdown ${path} at producer.commit ${report.producer.commit} hashes to ${textHash(decoded)}, not to the bound ${expected}. The consumer checked other content.`);
+      }
+    }
+  }
+
+  // 5. Declared support (a claim, checked for completeness only).
+  const supports: [string, number[], number][] = [
+    ['gateRevisions', report.supported.gateRevisions, input.gateRevision],
+    ['evidenceVersions', report.supported.evidenceVersions, input.evidenceVersion],
+    ['localizationVersions', report.supported.localizationVersions, input.localizationVersion],
+  ];
+  for (const [field, values, required] of supports) {
+    if (!values.includes(required)) unsupported(`supported.${field} [${values.join(', ')}] does not include ${required}, which this publication requires.`);
+  }
+
+  // 6. Hash vectors: exactly the shared set, each recomputed with the producer's algorithm.
+  const reported = new Map<string, ConsumerVerificationReport['hashVectors'][number]>();
+  for (const vector of report.hashVectors) {
+    if (reported.has(vector.vectorId)) invalid(`hash vector "${vector.vectorId}" is listed more than once.`);
+    reported.set(vector.vectorId, vector);
+  }
+  const known = new Set(LOCALIZATION_HASH_VECTORS.map(({ vectorId }) => vectorId));
+  for (const vectorId of reported.keys()) if (!known.has(vectorId)) invalid(`hash vector "${vectorId}" is not a shared localization hash vector.`);
+  for (const { vectorId, input: vectorInput } of LOCALIZATION_HASH_VECTORS) {
+    const vector = reported.get(vectorId);
+    if (vector === undefined) {
+      invalid(`hash vector "${vectorId}" is missing; every shared vector must be verified.`);
+      continue;
+    }
+    if (vector.inputBase64 !== Buffer.from(vectorInput, 'utf8').toString('base64')) invalid(`hash vector "${vectorId}" records a different input than the shared vector.`);
+    const expected = textHash(vectorInput);
+    if (vector.hash !== expected) invalid(`hash vector "${vectorId}" reports ${vector.hash}; the producer's canonical algorithm gives ${expected}.`);
+  }
+
+  // 7. Rendered anchors: every required target must be a rendered heading ID.
+  if (checkId === 'consumer-rendered-anchors') {
+    const rendered = report.renderedHeadingIds ?? [];
+    if (input.translatedContent === undefined) {
+      invalid('the bound translation could not be read, so the required anchor targets cannot be recomputed.');
+    } else {
+      const headings = parseMarkdown(input.translatedContent).headings.length;
+      if (rendered.length !== headings) invalid(`renderedHeadingIds has ${rendered.length} entries, but the bound translation has ${headings} headings.`);
+      const seen = new Set<string>();
+      for (const headingId of rendered) {
+        if (headingId === '' || seen.has(headingId)) invalid(`renderedHeadingIds contains an empty or repeated ID "${headingId}"; rendered IDs are unique.`);
+        seen.add(headingId);
+      }
+      if (input.headingMapping === undefined) invalid('the objectives and completion-criteria headings could not be mapped, so their anchors cannot be verified.');
+      for (const target of requiredAnchorTargets(input.translatedContent, input.headingMapping)) {
+        if (!seen.has(target)) invalid(`the anchor target "#${target}" of the bound translation is not among the rendered heading IDs.`);
+      }
+    }
+  }
+  return issues;
+}

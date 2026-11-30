@@ -1,4 +1,7 @@
 import { createHash } from 'node:crypto';
+import {
+  CONSUMER_REPORT_CHECKS, checkConsumerReport, type ConsumerReportCheckId, type ProducerFileReader,
+} from './consumer-verification-report.js';
 import { parseMarkdown } from './markdown-references.js';
 import type { LocalizationIssueCode } from './validate-localization.js';
 
@@ -42,7 +45,7 @@ interface HumanDecision { decidedBy: HumanActor; decidedAt: string; rationale: s
 interface ArtifactReference { path: string; hash: string }
 type VerificationReference =
   | { type: 'producer-command'; command: string }
-  | { type: 'consumer-check'; repository: string; commit: string; command: string }
+  | { type: 'consumer-check'; repository: string; commit: string; command: string; report?: ArtifactReference }
   | { type: 'artifact'; artifact: ArtifactReference };
 
 interface SafetyDirectiveV2 {
@@ -214,8 +217,10 @@ const INDEPENDENCE_RANK: Record<IndependenceLevel, number> = { insufficient: 0, 
  *   recorded `pass` that the recomputation contradicts is rejected.
  * - `repository-stage`: reproduced by the producer's repository validation (the content stage, which
  *   must pass before the localization stage runs), not by the localization function itself.
- * - `consumer`: produced outside the producer; it must reference a consumer check at a full commit.
- *   The validator cannot rerun it and treats the reference as a checkable claim only.
+ * - `consumer`: produced outside the producer; it must reference a consumer check at a full commit
+ *   and the hash-bound consumer verification report it produced (consumer-verification-report.ts).
+ *   The validator cannot rerun the consumer; it verifies the report's bindings and recomputes the
+ *   anchor targets, the declared version support and the hash vectors, and fails the check otherwise.
  *
  * Advisory checks (`dangerous-command-detection`, `numbers-tables-lists`) are never mandatory,
  * never count as a mandatory pass and never make a module publishable.
@@ -277,6 +282,19 @@ export interface GateRevision2Input {
   translatedContent: string | undefined;
   /** Codes reported by `compareModuleStructure` for the current files, or undefined when it did not run. */
   structureCodes: ReadonlySet<LocalizationIssueCode> | undefined;
+  /** `localizationVersion` of the overlay that holds the record. */
+  localizationVersion: number;
+  /** Repository-relative paths of the bound English and translated Markdown. */
+  englishPath: string;
+  translationPath: string;
+  /** Translated objectives and completion-criteria anchors from `compareModuleStructure`, when it mapped them. */
+  headingMapping: { objectivesAnchor: string; completionCriteriaAnchor: string } | undefined;
+  /** Publication artifact files on disk, by repository-relative path, as raw bytes. */
+  artifacts: ReadonlyMap<string, Uint8Array>;
+  /** Git access to the producer history; undefined when none is available. */
+  readProducerFile: ProducerFileReader | undefined;
+  /** Schema problems of a consumer verification report, as messages. */
+  reportSchemaProblems: (data: unknown) => string[];
 }
 
 export interface GateRevision2Issue { code: LocalizationIssueCode; file: string; message: string }
@@ -848,6 +866,30 @@ export function checkGateRevision2(input: GateRevision2Input): GateRevision2Resu
   }
   const recordConsistent = input.recordConsistent && !lateEvidence;
 
+  // Consumer-produced checks: the referenced consumer verification report must verify.
+  const consumerFailures = new Map<MandatoryCheckId, string>();
+  for (const checkId of CONSUMER_REPORT_CHECKS) {
+    const check = e.automatedValidation.mandatory.find((candidate) => candidate.checkId === checkId);
+    if (check === undefined || check.result !== 'pass' || check.verification.type !== 'consumer-check') continue;
+    const { report: reportReference } = check.verification;
+    if (reportReference === undefined) {
+      invalid(`the mandatory check "${checkId}" references no consumer verification report. A consumer check without its hash-bound report never establishes the check.`);
+      consumerFailures.set(checkId, 'no consumer verification report is referenced');
+      continue;
+    }
+    const reportIssues = checkConsumerReport({
+      checkId: checkId as ConsumerReportCheckId, evidencePath: at,
+      reference: { ...check.verification, report: reportReference }, performedAt: check.performedAt,
+      locale: e.locale, id: e.id, sourceHash: e.sourceHash, translationHash: e.translationHash,
+      gateRevision: e.gateRevision, evidenceVersion: e.evidenceVersion, localizationVersion: input.localizationVersion,
+      englishPath: input.englishPath, translationPath: input.translationPath, translatedContent: input.translatedContent,
+      headingMapping: input.headingMapping, artifacts: input.artifacts, readProducerFile: input.readProducerFile,
+      reportSchemaProblems: input.reportSchemaProblems,
+    });
+    for (const issue of reportIssues) issues.push(issue);
+    if (reportIssues.length > 0) consumerFailures.set(checkId, `its consumer verification report ${reportReference.path} does not verify (see the other errors)`);
+  }
+
   const recomputation = (checkId: MandatoryCheckId): string | undefined => {
     const structureFailure = (): string | undefined => {
       if (input.structureCodes === undefined) return 'the structural comparison could not run on the current files';
@@ -871,7 +913,9 @@ export function checkGateRevision2(input: GateRevision2Input): GateRevision2Resu
         return undefined;
       case 'publication-record-consistency':
         return recordConsistent ? undefined : 'the publication record is inconsistent (see the other errors)';
-      case 'relative-links-and-anchors': case 'consumer-rendered-anchors': case 'producer-consumer-compatibility':
+      case 'consumer-rendered-anchors': case 'producer-consumer-compatibility':
+        return consumerFailures.get(checkId);
+      case 'relative-links-and-anchors':
         return undefined;
     }
   };

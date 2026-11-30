@@ -652,6 +652,11 @@ Evidence must not contain credentials, tokens, private infrastructure details or
 | `UNRESOLVED_PUBLICATION_FINDING` | error | An open finding, or an accepted blocking finding. |
 | `PUBLICATION_RECORD_ABSENT` | warning, strict only | A version 2 `reviewed` module without a publication record. |
 | `ORPHANED_PUBLICATION_EVIDENCE` | warning | Evidence that no publication record references. |
+| `PUBLICATION_ARTIFACT_INVALID` | error | Gate revision 2: a referenced artifact path is not allowed, or the artifact is missing or not a regular file. |
+| `PUBLICATION_ARTIFACT_HASH_MISMATCH` | error | Gate revision 2: an artifact's raw bytes do not match the referenced hash. |
+| `CONSUMER_REPORT_INVALID` | error | Gate revision 2: a consumer verification report is not JSON or schema-valid, or its rendered anchors or hash vectors fail recomputation. |
+| `CONSUMER_REPORT_BINDING_MISMATCH` | error | Gate revision 2: a report or its reference names another check, repository, commit, module, hash, command or time, or the producer commit does not contain the bound files. |
+| `CONSUMER_REPORT_UNSUPPORTED` | error | Gate revision 2: an unknown report version, or declared consumer support that lacks a required gate revision, evidence version or localization version. |
 
 #### Responsibilities and limits of the checks
 
@@ -695,7 +700,7 @@ Differences between gate revision 1 and gate revision 2 (status as of task L04-D
 | `safetySpotCheck` accepts any non-empty subset of listed directives with one overall result | One human result per directive of the human-review set, a recorded baseline with rationale, the trigger of each member, and a coverage check that the set is complete |
 | A finding's `target` is `source` or `translation`; a blocking finding can only be `fixed` | A finding class, aliases and a resolution reference; consumer findings without a producer target; acceptance of a contract-imposed limitation only under the conditions of the ADR |
 | `mechanicalParity` (for example inline code) is a recorded claim | Inline code parity recomputed by the validator, with each difference mapped to a relevant finding (implemented in the producer) |
-| In-page anchors are checked with the line-based reader only | A recorded, deterministic check against the consumer's rendered heading IDs (a consumer check reference; the consumer check itself is not implemented) |
+| In-page anchors are checked with the line-based reader only | A deterministic check against the consumer's rendered heading IDs, through a hash-bound consumer verification report that the producer validates (see [Consumer verification reports](#consumer-verification-reports)); the consumer command that produces the report is not implemented |
 | No dangerous command detection | Advisory detection (detector revision 1) whose signals the mandatory safety-directive coverage check requires to be traced (implemented in the producer) |
 
 #### Evidence version 2 schema
@@ -774,6 +779,51 @@ Each signal has the identifier `DC1-<code>-<key>-<occurrence>`, where `<key>` is
 The mandatory `safety-directive-coverage` check fails unless every signal has exactly one mapping. A mapping to a signal the detector does not produce, to a nonexistent directive, a duplicate mapping, or a `not-safety-relevant` decision that is not a person's, has an impossible date or a date after `approvedAt`, or concerns a signal on a line inside an inventory directive's translated location, is rejected (`PUBLICATION_EVIDENCE_INVALID`). An unmapped signal is `PUBLICATION_GATE_FAILED`. A recorded advisory `dangerous-command-detection` count that differs from the detector is `PUBLICATION_EVIDENCE_INVALID`; without that advisory record the coverage rule still applies. A link to a directive proves traceability, not semantic safety, and an unsupported `detectorRevision` is a schema error.
 
 Known limits: the detector is line-based and syntactic. It does not resolve variables, aliases, functions or `eval`, does not read non-shell fences, and may report a syntax example in inline code that has an operand. A missed signal is a detector limitation, never evidence that a command is safe.
+
+#### Consumer verification reports
+
+Added by task L04-D8E-A ([ADR 0001, Amendment 3, section 12](adr/0001-curriculum-localization-overlays.md#12-consumer-verification-reports-task-l04-d8e-a)). These are gate revision 2 rules only; gate revision 1 is unchanged. The producer validates reports. The consumer command that produces them is **not implemented**, so no real report exists and none can be produced yet.
+
+**Reference.** The mandatory checks `consumer-rendered-anchors` and `producer-consumer-compatibility` must use `#/$defs/consumerReportCheckReference`:
+
+```json
+{
+  "type": "consumer-check",
+  "repository": "devops-skill-tree",
+  "commit": "<consumer commit, 40 hex>",
+  "command": "npm run verify:publication -- --locale pt-BR --module <id> --check <checkId>",
+  "report": { "path": "curriculum/locales/pt-BR/publication/artifacts/<file>.json", "hash": "sha256:…" }
+}
+```
+
+Every other mandatory check, and every advisory check, uses the general `verificationReference`, which cannot carry a `report`. A `consumer-check` without a report never establishes a check. The `consumer-check` reference of a `consumer-resolved` finding disposition is unchanged.
+
+**Artifact location and hash** (`#/$defs/publicationArtifactReference`). A report is stored below `curriculum/locales/<locale>/publication/artifacts/`, using the locale of the evidence.
+
+- **Allowed paths.** The path is repository-relative and normalized. Its segments use `a-z`, `0-9`, `_`, `-` and inner dots, and it ends in `.json`.
+- **Rejected paths.** Absolute paths, drive letters, backslashes, empty segments, `.`, `..`, hidden segments and paths outside that directory.
+- **Reading.** The loader reads artifacts recursively as raw bytes. It never follows a symbolic link, and it never reads a file whose real path differs from its repository path. Such entries are reported as `UNEXPECTED_ENTRY`.
+- **Hash.** `hash` is `sha256:` followed by the SHA-256 of the raw bytes. For an NFC UTF-8 file it equals the text hash above.
+- **Failure.** A missing, linked, modified or misplaced report fails the check closed.
+
+Other artifact references of evidence version 2 are recorded claims, as before, and are not resolved on disk.
+
+**Report** (`#/$defs/consumerVerificationReport`, report version 1). Unknown fields are rejected at every level, and there is **no result field**.
+
+| Field | Content and producer check |
+| --- | --- |
+| `reportVersion`, `kind` | `1` and `consumer-verification-report`. Any other version is `CONSUMER_REPORT_UNSUPPORTED` and is not read further. |
+| `checkId` | Must equal the check that references the report. |
+| `producer` | `repository` must be `devops-engineer-roadmap`. At `commit`, read from the producer's Git history, the English module (`content.path`) and `docs/locales/<locale>/modules/<id>.md` must exist and hash to the bound hashes. Without Git history or the commit, the check fails closed. |
+| `consumer` | `repository` must be `devops-skill-tree`, and `commit` must equal the reference commit. The producer cannot verify that the commit exists. |
+| `module`, `sourceHash`, `translationHash` | Must equal the evidence binding. |
+| `command` | `text` must equal the fixed command for the module and check (as must the reference `command`). `exitCode` is `0`. |
+| `generatedAt` | Must equal the check's `performedAt`. |
+| `supported` | Must include gate revision 2, evidence version 2 and the record's `localizationVersion`. Otherwise `CONSUMER_REPORT_UNSUPPORTED`. |
+| `hashVectors` | Exactly the shared vectors `ascii`, `crlf-significant`, `nfd-normalized`, `nfc-input`, `byte-order-mark-significant`, `portuguese-markdown` and `json-text` (`LOCALIZATION_HASH_VECTORS`). Each has `inputBase64` (base64 of the UTF-8 input, so non-NFC input survives) and `hash`. The producer recomputes each hash with its own algorithm. |
+| `renderedHeadingIds` | `consumer-rendered-anchors` only, forbidden otherwise. These are the rendered heading IDs of the translation, in document order. There must be one per heading of the bound translation, with no empty or repeated ID. Every required anchor target, recomputed from the bound translation, must be present: every in-page link target and the translated objectives and completion-criteria anchors. |
+
+**Trust limits.** A report that passes is consistent with the bound files, the named producer commit and everything the producer can recompute. It does **not** prove that the consumer ran: every value the producer checks can also be computed without the consumer. Proof needs a re-execution of the command at the consumer commit, compared with the stored report, and that re-execution is not implemented. A recorded `pass`, a report that looks successful and a valid report are never publication authorization.
 
 ### Commands
 

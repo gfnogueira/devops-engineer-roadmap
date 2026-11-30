@@ -788,6 +788,85 @@
         "command": { "$ref": "#/$defs/text" }
       }
     },
+    "publicationArtifactReference": {
+      "type": "object",
+      "description": "Gate revision 2 restricted artifact reference: a repository-relative, normalized path inside curriculum/locales/<locale>/publication/artifacts/ (the locale of the evidence) and the SHA-256 of the file's raw bytes. Absolute paths, parent traversal, empty, dot or hidden segments, backslashes and symbolic links are rejected; a missing or modified artifact fails closed. The pattern is a first filter only: the validator re-checks the path, the locale, the file type on disk and the hash.",
+      "additionalProperties": false,
+      "required": ["path", "hash"],
+      "properties": {
+        "path": { "type": "string", "pattern": "^curriculum/locales/[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*/publication/artifacts/(?:[a-z0-9][a-z0-9_-]*(?:\\.[a-z0-9_-]+)*/)*[a-z0-9][a-z0-9_-]*(?:\\.[a-z0-9_-]+)*\\.json(?![\\s\\S])" },
+        "hash": { "$ref": "#/$defs/sourceHash" }
+      }
+    },
+    "consumerReportCheckReference": {
+      "type": "object",
+      "description": "The verification of a consumer-produced mandatory check of gate revision 2 (consumer-rendered-anchors, producer-consumer-compatibility): a consumer check at a full commit plus the hash-bound consumer verification report it produced. The producer validator reads the report and recomputes what it can; the reference alone proves nothing.",
+      "additionalProperties": false,
+      "required": ["type", "repository", "commit", "command", "report"],
+      "properties": {
+        "type": { "const": "consumer-check" },
+        "repository": { "$ref": "#/$defs/identifier" },
+        "commit": { "$ref": "#/$defs/gitCommit" },
+        "command": { "$ref": "#/$defs/text" },
+        "report": { "$ref": "#/$defs/publicationArtifactReference" }
+      }
+    },
+    "consumerVerificationReport": {
+      "type": "object",
+      "description": "Consumer verification report version 1 (ADR 0001, Amendment 3, section 12): what one consumer check observed for one module translation, bound to the producer and consumer repositories and commits, the module identity and the whole-file source and translation hashes. It has no result field: a report never states PASS; the producer validator derives the outcome by recomputation. renderedHeadingIds is required for consumer-rendered-anchors and forbidden otherwise. hashVectors holds base64 of the UTF-8 input bytes, so non-NFC vectors survive. Shape only; bindings, recomputation and version support are validator checks.",
+      "additionalProperties": false,
+      "required": [
+        "reportVersion", "kind", "checkId", "producer", "consumer", "module", "sourceHash", "translationHash",
+        "command", "generatedAt", "supported", "hashVectors"
+      ],
+      "properties": {
+        "reportVersion": { "type": "integer", "const": 1 },
+        "kind": { "const": "consumer-verification-report" },
+        "checkId": { "type": "string", "enum": ["consumer-rendered-anchors", "producer-consumer-compatibility"] },
+        "producer": {
+          "type": "object", "additionalProperties": false, "required": ["repository", "commit"],
+          "properties": { "repository": { "$ref": "#/$defs/identifier" }, "commit": { "$ref": "#/$defs/gitCommit" } }
+        },
+        "consumer": {
+          "type": "object", "additionalProperties": false, "required": ["repository", "commit"],
+          "properties": { "repository": { "$ref": "#/$defs/identifier" }, "commit": { "$ref": "#/$defs/gitCommit" } }
+        },
+        "module": {
+          "type": "object", "additionalProperties": false, "required": ["locale", "id"],
+          "properties": { "locale": { "$ref": "#/$defs/locale" }, "id": { "$ref": "#/$defs/identifier" } }
+        },
+        "sourceHash": { "$ref": "#/$defs/sourceHash" },
+        "translationHash": { "$ref": "#/$defs/sourceHash" },
+        "command": {
+          "type": "object", "additionalProperties": false, "required": ["text", "exitCode"],
+          "properties": { "text": { "$ref": "#/$defs/text" }, "exitCode": { "type": "integer", "const": 0 } }
+        },
+        "generatedAt": { "$ref": "#/$defs/dateTimeUtc" },
+        "supported": {
+          "type": "object", "additionalProperties": false, "required": ["gateRevisions", "evidenceVersions", "localizationVersions"],
+          "properties": {
+            "gateRevisions": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "integer", "minimum": 1 } },
+            "evidenceVersions": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "integer", "minimum": 1 } },
+            "localizationVersions": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "integer", "minimum": 1 } }
+          }
+        },
+        "hashVectors": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["vectorId", "inputBase64", "hash"],
+            "properties": {
+              "vectorId": { "$ref": "#/$defs/identifier" },
+              "inputBase64": { "type": "string", "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?(?![\\s\\S])" },
+              "hash": { "$ref": "#/$defs/sourceHash" }
+            }
+          }
+        },
+        "renderedHeadingIds": { "type": "array", "items": { "type": "string" } }
+      },
+      "if": { "type": "object", "required": ["checkId"], "properties": { "checkId": { "const": "consumer-rendered-anchors" } } },
+      "then": { "type": "object", "required": ["renderedHeadingIds"], "properties": { "renderedHeadingIds": true } },
+      "else": { "type": "object", "not": { "type": "object", "required": ["renderedHeadingIds"], "properties": { "renderedHeadingIds": true } } }
+    },
     "verificationReference": {
       "description": "How a result can be re-verified: a producer command, a consumer check at a named commit, or a hash-bound artifact. A reference makes a claim checkable; it does not prove that the check ran.",
       "oneOf": [
@@ -819,15 +898,22 @@
         "performedAt": { "$ref": "#/$defs/dateTimeUtc" },
         "sourceHash": { "$ref": "#/$defs/sourceHash" },
         "translationHash": { "$ref": "#/$defs/sourceHash" },
-        "verification": { "$ref": "#/$defs/verificationReference" },
+        "verification": { "type": "object" },
         "findingIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/evidenceItemId" } }
       }
     },
     "mandatoryCheck": {
       "type": "object",
-      "description": "A layer A check that must pass. A recorded pass is a claim: the validator recomputes every check it implements and never treats the recorded result as proof that the check ran.",
+      "description": "A layer A check that must pass. A recorded pass is a claim: the validator recomputes every check it implements and never treats the recorded result as proof that the check ran. The two consumer-produced checks (consumer-rendered-anchors, producer-consumer-compatibility) must reference a consumer check with its hash-bound consumer verification report; every other check uses a general verification reference.",
       "additionalProperties": false,
-      "allOf": [{ "$ref": "#/$defs/automatedCheckCommon" }],
+      "allOf": [
+        { "$ref": "#/$defs/automatedCheckCommon" },
+        {
+          "if": { "type": "object", "required": ["checkId"], "properties": { "checkId": { "enum": ["consumer-rendered-anchors", "producer-consumer-compatibility"] } } },
+          "then": { "type": "object", "properties": { "verification": { "$ref": "#/$defs/consumerReportCheckReference" } } },
+          "else": { "type": "object", "properties": { "verification": { "$ref": "#/$defs/verificationReference" } } }
+        }
+      ],
       "required": ["checkId", "result"],
       "properties": {
         "checkId": {
@@ -862,6 +948,7 @@
       "additionalProperties": false,
       "allOf": [
         { "$ref": "#/$defs/automatedCheckCommon" },
+        { "type": "object", "properties": { "verification": { "$ref": "#/$defs/verificationReference" } } },
         {
           "if": { "type": "object", "required": ["result"], "properties": { "result": { "const": "no-signals" } } },
           "then": { "type": "object", "properties": { "signalCount": { "const": 0 } } },

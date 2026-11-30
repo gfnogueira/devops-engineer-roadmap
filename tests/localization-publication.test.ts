@@ -864,3 +864,29 @@ describe('production Foundations module translations', () => {
     expect(result.summary.locales[0]!.modules).toMatchObject({ publishable: 0, draft: 3 });
   });
 });
+
+describe('gate revision 1 is unaffected by gate revision 2 consumer verification reports', () => {
+  it('publishes gate revision 1 records without reports, artifacts or producer Git history', () => {
+    for (const basis of ['technical-gates', 'human-review'] as const) {
+      const s = scenario(basis);
+      const text = json(s.evidence);
+      s.overlay.publication.evidence.hash = publicationEvidenceHash(text);
+      // An unrelated artifact and a reader that knows no commit change nothing for revision 1.
+      const result = validateLocalizationOverlays(
+        [overlayFile(s.overlay)], { ...CATALOG, modules: [{ ...CANONICAL, markdown: s.english }] },
+        { strictTranslations: true, readProducerFile: () => undefined }, [translatedFile(s.translation)],
+        [{ file: EVIDENCE_PATH, locale: 'pt-BR', id: 'a', text }],
+        [{ file: 'curriculum/locales/pt-BR/publication/artifacts/unrelated.json', bytes: new TextEncoder().encode('{}\n') }],
+      );
+      expect(result.errors).toEqual([]);
+      expect(result.eligibility[0]).toMatchObject({ publishable: true, basis });
+    }
+  });
+
+  it('loads gate revision 1 evidence next to an artifacts directory without reporting it', () => {
+    const root = workspace({ [EVIDENCE_PATH]: '{}\n', 'curriculum/locales/pt-BR/publication/artifacts/r.json': '{}\n' });
+    const loaded = loadPublicationEvidence(root);
+    expect(loaded.errors).toEqual([]);
+    expect(loaded.files.map(({ file }) => file)).toEqual([EVIDENCE_PATH]);
+  });
+});

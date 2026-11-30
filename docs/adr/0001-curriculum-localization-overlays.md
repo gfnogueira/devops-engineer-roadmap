@@ -158,6 +158,8 @@ Added after Amendment 2 (task L04-D7, 2026-11-29). Amendments 1 and 2, their imp
 
 *Implementation note (added later, task L04-D8D, 2026-11-29): the two notes above record the state at their dates. The current state is in [section 11](#11-implementation-status-inline-code-differences-and-dangerous-command-signals-task-l04-d8d): the gate revision 2 schema and producer validator are implemented; the consumer validator is not; no publication is authorized.*
 
+*Implementation note (added later, task L04-D8E-A, 2026-11-29): [section 12](#12-consumer-verification-reports-task-l04-d8e-a) defines the consumer verification report that the two consumer-produced mandatory checks must reference, the restricted artifact location for it, and the producer validation of that report. The consumer side is not implemented, and no publication is authorized.*
+
 *Alignment note (added later, task L04-D8A.1, 2026-11-29): section 10 aligns this policy and the evidence version 2 schema after the incompatibilities found when implementing the validator (task L04-D8B, phase 0). It defines objective risk tiers, separates historical finding classifications from normalized impact, adds `not-a-defect` for test-coverage limitations, replaces the computed content-change trigger with whole-file invalidation, and specifies how an AI `FAIL` is resolved. Where section 10 differs from sections 3 to 6, section 10 governs. The validator is still not implemented.*
 
 **Scope.** `technical-gates` publication of `pt-BR` module translations (Amendment 2). The `human-review` basis, the version 1 `reviewed` path, and competency and track overlays are unchanged.
@@ -459,6 +461,78 @@ Detection is a versioned, deterministic detector (revision 1) over the translate
 **Limits.** Both rules are syntactic and line-based, using the producer's Markdown reader. The detector does not parse every shell construct (for example commands built from variables, aliases or `eval`), does not read fences in languages other than shell, and may report a quoted syntax example in inline code that has operands. These limits are disclosed, not hidden: a missed signal is a detector limitation, never evidence that a command is safe.
 
 **Not changed by this section:** gate revision 1 and its evidence version 1, the Skill Tree, English or translated Markdown, translation metadata, the TFO findings, inventory and checklist, publication records and snapshot pins. Producer/consumer impact: evidence version 2 gains two required lists in `automatedValidation` and an optional finding field before any consumer supports gate revision 2 and before any real version 2 evidence exists, so nothing deployed is affected. The consumer implementation must reproduce both rules, including detector revision 1 and its identifiers, with shared synthetic fixtures (section 8).
+
+### 12. Consumer verification reports (task L04-D8E-A)
+
+Added 2026-11-29. Sections 1 to 11 are kept as written. This section closes the consumer-check evidence gap found by review task L04-D8C. Before it, `consumer-rendered-anchors` and `producer-consumer-compatibility` accepted any `consumer-check` reference with a repository, a full-length commit and a command, so `true` with a fabricated SHA satisfied them. This section authorizes no evidence, report, human result, disposition, publication record, content change, consumer change, snapshot re-pin or deployment.
+
+#### 12.1 Decision and feasibility
+
+Each of the two consumer-produced mandatory checks must reference a **consumer verification report**: a JSON file produced by the consumer and stored in the producer as a hash-bound artifact. The producer validator reads the report and recomputes what it can. The [curriculum contract](../curriculum-contract.md#consumer-verification-reports) is authoritative for the exact fields.
+
+The binding runs in one direction, so it is not circular:
+
+1. A producer commit `P` contains the English and translated Markdown with hashes `(sourceHash, translationHash)`.
+2. The consumer at commit `C`, with a snapshot pinned to `P`, runs the verification command and writes the report. The report names `P`, `C`, the module, the two hashes and its observations.
+3. The evidence references the report by path and raw-byte hash. The publication record references the evidence by hash.
+
+The report never contains the evidence hash or the record. `P` is necessarily earlier than the commit that adds the report and the evidence. A report can therefore be generated without an approved record, without a human review, without a deployed site and without a pushed commit: the consumer imports from a local producer checkout at `P`. A report is only *validated* as part of a gate revision 2 record, because only a record makes it relevant.
+
+#### 12.2 Report format
+
+The format is report version 1, `#/$defs/consumerVerificationReport`. It contains:
+
+- `reportVersion`, `kind` and `checkId`;
+- `producer` and `consumer`, each a repository identifier and a full commit;
+- `module` (`locale`, `id`), `sourceHash` and `translationHash`;
+- `command` (`text`, `exitCode: 0`) and `generatedAt`;
+- `supported` (the gate revisions, evidence versions and localization versions the consumer validator implements);
+- `hashVectors` (the shared localization hash vectors with the consumer's results);
+- `renderedHeadingIds`, for `consumer-rendered-anchors` only: the heading IDs the consumer's Markdown pipeline rendered for the translation, in document order.
+
+The report has **no result field**. A report is an observation, and the outcome is always derived by the producer.
+
+The repositories are fixed: the producer is `devops-engineer-roadmap` and the consumer is `devops-skill-tree`. The command is fixed per module and check: `npm run verify:publication -- --locale <locale> --module <id> --check <checkId>`. An unknown report version fails closed and is never read as another version.
+
+#### 12.3 Restricted artifact references
+
+A report is referenced by `{ path, hash }` and stored under `curriculum/locales/<locale>/publication/artifacts/`, where `<locale>` is the locale of the evidence. No existing convention conflicts with this location. Evidence files are `<id>.json`, so a directory named `artifacts` cannot collide with one. The evidence loader previously rejected any directory in `publication/`; it now admits `artifacts/` only.
+
+- The path must be repository-relative and already normalized. Every segment must be lower-case letters, digits, `_`, `-` and inner dots, and the path must end in `.json`. Absolute paths, drive letters, backslashes, empty segments, `.`, `..` and hidden segments are rejected. The schema pattern and the validator apply this rule independently.
+- Artifacts are read as raw bytes. Symbolic links are never followed. A file whose real path differs from its repository path is not read, and any such entry is reported.
+- The hash is SHA-256 over the raw bytes. For an NFC, UTF-8 file it equals the text hash of the localization contract.
+- A missing, linked, modified or misplaced artifact fails the check closed.
+
+Private assessment files (for example `.project-evidence`) are not moved, referenced or exposed by this mechanism. The other artifact references of evidence version 2 (investigations, prior assessments, previous baselines and artifact verification references) keep their earlier meaning: they are recorded claims, and they are not resolved on disk.
+
+#### 12.4 What the producer verifies and what must run in the consumer
+
+| The producer verifies independently | Only the consumer can establish |
+| --- | --- |
+| The path and raw-byte hash of the report, and its version and schema | That the command really ran at commit `C` and exited 0 |
+| The check, both repositories, the consumer commit of the reference, the module, both hashes, the command and `generatedAt` against the check | That commit `C` exists, is the revision that would be deployed, and contains the code that produced the report |
+| That the English and translated files at producer commit `P` (read from the producer's Git history) hash to the bound hashes | That the consumer's snapshot really was pinned to `P` |
+| The required anchor targets, recomputed from the bound translation: every in-page link target and the translated objectives and completion-criteria anchors. Each must be among `renderedHeadingIds`, whose count must equal the number of headings, with no repeats | That `renderedHeadingIds` were produced by the consumer's renderer and not computed or copied by another tool |
+| That `supported` includes gate revision 2, evidence version 2 and the record's localization version | That the consumer validator actually implements those versions with the same semantics |
+| Every shared hash vector: the exact set, the exact input and the expected hash recomputed with the producer's algorithm | That the consumer computed those hashes, rather than copying the expected values |
+
+#### 12.5 Trust limitations
+
+A report that passes producer validation is **consistent**: it is bound to the exact files and commits, it is complete, and it agrees with everything the producer can recompute. It is not **proof** that the consumer ran. Anyone who can write to the producer repository can write a consistent report without running the consumer, because every value the producer checks can be computed in the producer. Detecting a fabricated report requires re-executing the consumer command at commit `C` against the snapshot of `P` and comparing its output with the stored report, byte for byte or field by field. That re-execution is not implemented. The producer cannot reach the consumer repository and does not attempt to.
+
+Producer commit verification uses the local Git history. Without Git, or without the commit (for example in a shallow clone), the binding **fails closed**. It is never skipped. The validator does not require `P` to be an ancestor of the current branch: the hash comparison binds the content, not the history.
+
+#### 12.6 Not publication authorization
+
+A report is layer A evidence only. A report whose fields look successful, a recorded `pass` and a valid report together are still not sufficient: the validator must verify the report as described above. A verified report is technical eligibility for one check. It never authorizes publication, never replaces layers B to D, and never satisfies the explicit maintainer decision of section 1. No report, no AI review and no validation outcome confers authority.
+
+#### 12.7 Compatibility
+
+- Gate revision 1 and evidence version 1 are unchanged and never read reports.
+- Evidence version 2 changes shape: the two consumer-produced checks now require a `consumer-check` reference with a `report`, and no other check may carry one. No real version 2 evidence exists and no consumer supports gate revision 2, so nothing deployed is affected.
+- Update order: (1) this producer contract (task L04-D8E-A); (2) the consumer command `verify:publication`, its report output and consumer support for gate revision 2, documented in a Skill Tree ADR amendment and verified against this producer revision (task L04-D8E-B); (3) a consumer re-execution procedure or tool that compares a stored report with a fresh run, if the maintainer requires it; (4) onward as in section 8.
+
+**Not changed by this section:** the Skill Tree, English or translated Markdown, translation metadata, the TFO evidence, findings, inventory and checklist, publication records, snapshot pins and CI workflows.
 
 ## Context
 

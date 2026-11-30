@@ -1,13 +1,20 @@
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { moduleSourceHash, moduleTranslationHash, publicationEvidenceHash } from '../scripts/localization-hash.js';
 import { parseMarkdown } from '../scripts/markdown-references.js';
 import {
+  CONSUMER_REPORT_CHECKS, CONSUMER_REPOSITORY, LOCALIZATION_HASH_VECTORS, PRODUCER_REPOSITORY, artifactHash, artifactPathProblem, consumerVerificationCommand,
+  type ConsumerReportCheckId,
+} from '../scripts/consumer-verification-report.js';
+import {
   DANGEROUS_COMMAND_RULES, GATE_REVISION_2_MANDATORY_CHECKS, computeInlineCodeDifferences, deriveRiskTier, detectDangerousCommands,
 } from '../scripts/publication-gate-revision-2.js';
 import {
-  validateLocalizationOverlays, type CanonicalModule, type LocalizationCatalog, type PublicationEvidenceFile,
+  validateLocalizationOverlays, type CanonicalModule, type LocalizationCatalog, type PublicationArtifactFile, type PublicationEvidenceFile,
 } from '../scripts/validate-localization.js';
 import { competency, json, workspace } from './support/workspace.js';
 
@@ -51,6 +58,13 @@ const TRANSLATION = moduleTranslationHash(TRANSLATED);
 const OTHER = `sha256:${'1'.repeat(64)}`;
 const ARTIFACT = { path: 'synthetic/investigation.md', hash: `sha256:${'c'.repeat(64)}` };
 const COMMIT = '0123456789abcdef0123456789abcdef01234567';
+/** Synthetic producer and consumer commits of the consumer verification reports. */
+const PRODUCER_COMMIT = '1111111111111111111111111111111111111111';
+const CONSUMER_COMMIT = '2222222222222222222222222222222222222222';
+const ARTIFACTS = 'curriculum/locales/pt-BR/publication/artifacts';
+const reportPath = (checkId: string): string => `${ARTIFACTS}/a-${checkId}.json`;
+const ENGLISH_PATH = 'docs/modules/a.md';
+const TRANSLATION_PATH = 'docs/locales/pt-BR/modules/a.md';
 const EVIDENCE_PATH = 'curriculum/locales/pt-BR/publication/a.json';
 const OVERLAY_PATH = 'curriculum/locales/pt-BR/modules/a.json';
 const MAINTAINER = 'synthetic-maintainer';
@@ -70,7 +84,12 @@ const directive = (id: string, category: string, concerns: string[], outcome: st
 const check = (checkId: string): Fixture => ({
   checkId, result: 'pass', performedAt: '2026-01-10T10:00:00Z', sourceHash: SOURCE, translationHash: TRANSLATION,
   verification: GATE_REVISION_2_MANDATORY_CHECKS[checkId as keyof typeof GATE_REVISION_2_MANDATORY_CHECKS] === 'consumer'
-    ? { type: 'consumer-check', repository: 'synthetic-consumer', commit: COMMIT, command: 'npm test' }
+    ? {
+        type: 'consumer-check', repository: CONSUMER_REPOSITORY, commit: CONSUMER_COMMIT,
+        command: consumerVerificationCommand('pt-BR', 'a', checkId as ConsumerReportCheckId),
+        // The hash is bound to the serialized report when the scenario is evaluated.
+        report: { path: reportPath(checkId), hash: `sha256:${'0'.repeat(64)}` },
+      }
     : { type: 'producer-command', command: 'npm run validate:curriculum -- --strict-translations' },
   findingIds: [],
 });
@@ -170,11 +189,48 @@ function overlayV2(): Fixture {
   };
 }
 
-interface Scenario { overlay: Fixture; evidence: Fixture; english: string; translation: string; bindEvidence: boolean; includeEvidence: boolean }
+/**
+ * A synthetic consumer verification report, as the consumer would produce it for the bound files at
+ * PRODUCER_COMMIT. The rendered heading IDs stand in for the consumer's renderer: for this synthetic
+ * Markdown they equal the producer's line-based anchors.
+ */
+function consumerReport(checkId: string, translation = TRANSLATED, translationHash = TRANSLATION): Fixture {
+  return {
+    reportVersion: 1, kind: 'consumer-verification-report', checkId,
+    producer: { repository: PRODUCER_REPOSITORY, commit: PRODUCER_COMMIT },
+    consumer: { repository: CONSUMER_REPOSITORY, commit: CONSUMER_COMMIT },
+    module: { locale: 'pt-BR', id: 'a' }, sourceHash: SOURCE, translationHash,
+    command: { text: consumerVerificationCommand('pt-BR', 'a', checkId as ConsumerReportCheckId), exitCode: 0 },
+    generatedAt: '2026-01-10T10:00:00Z',
+    supported: { gateRevisions: [1, 2], evidenceVersions: [1, 2], localizationVersions: [1, 2] },
+    hashVectors: LOCALIZATION_HASH_VECTORS.map(({ vectorId, input }) => ({
+      vectorId, inputBase64: Buffer.from(input, 'utf8').toString('base64'), hash: moduleTranslationHash(input),
+    })),
+    ...(checkId === 'consumer-rendered-anchors' ? { renderedHeadingIds: parseMarkdown(translation).headings.map(({ anchor }) => anchor) } : {}),
+  };
+}
+
+interface Scenario {
+  overlay: Fixture; evidence: Fixture; english: string; translation: string; bindEvidence: boolean; includeEvidence: boolean;
+  /** Consumer verification reports by check ID; a string is written as is. */
+  reports: Record<string, Fixture | string>;
+  /** Bind each consumer check reference to the hash of its serialized report. */
+  bindReports: boolean;
+  includeReports: boolean;
+  /** Producer Git history available: PRODUCER_COMMIT contains the scenario's English and translated files. */
+  producerHistory: boolean;
+  /** Files at PRODUCER_COMMIT when they differ from the scenario's current files. */
+  producerFiles?: Record<string, string>;
+}
+const reportsFor = (translation = TRANSLATED, translationHash = TRANSLATION): Record<string, Fixture> =>
+  Object.fromEntries(CONSUMER_REPORT_CHECKS.map((checkId) => [checkId, consumerReport(checkId, translation, translationHash)]));
 const scenario = (edit: (e: Fixture) => void = () => {}): Scenario => {
   const evidence = evidenceV2();
   edit(evidence);
-  return { overlay: overlayV2(), evidence, english: ENGLISH, translation: TRANSLATED, bindEvidence: true, includeEvidence: true };
+  return {
+    overlay: overlayV2(), evidence, english: ENGLISH, translation: TRANSLATED, bindEvidence: true, includeEvidence: true,
+    reports: reportsFor(), bindReports: true, includeReports: true, producerHistory: true,
+  };
 };
 
 /** New content with every record, evidence and result hash rebound to it: a fresh assessment of the new files. */
@@ -184,17 +240,30 @@ function rebindTranslation(s: Scenario, translation: string): Scenario {
     ...s, translation,
     overlay: JSON.parse(JSON.stringify(s.overlay).replaceAll(TRANSLATION, next)),
     evidence: JSON.parse(JSON.stringify(s.evidence).replaceAll(TRANSLATION, next)),
+    reports: reportsFor(translation, next),
   };
 }
 
 function evaluate(s: Scenario, strict = true) {
+  const artifacts: PublicationArtifactFile[] = [];
+  for (const check of (s.evidence.automatedValidation?.mandatory ?? []) as Fixture[]) {
+    const report = s.reports[check.checkId];
+    if (report === undefined || check.verification?.report === undefined) continue;
+    const bytes = new TextEncoder().encode(typeof report === 'string' ? report : json(report));
+    if (s.bindReports) check.verification.report.hash = artifactHash(bytes);
+    if (s.includeReports) artifacts.push({ file: check.verification.report.path, bytes });
+  }
   const text = json(s.evidence);
   if (s.bindEvidence) s.overlay.publication.evidence.hash = publicationEvidenceHash(text);
   const evidence: PublicationEvidenceFile[] = s.includeEvidence ? [{ file: EVIDENCE_PATH, locale: 'pt-BR', id: 'a', text }] : [];
+  const history: Record<string, string> = s.producerFiles ?? { [ENGLISH_PATH]: s.english, [TRANSLATION_PATH]: s.translation };
+  const readProducerFile = (commit: string, path: string): Uint8Array | undefined =>
+    commit === PRODUCER_COMMIT && history[path] !== undefined ? new TextEncoder().encode(history[path]) : undefined;
   return validateLocalizationOverlays(
     [{ file: OVERLAY_PATH, directoryLocale: 'pt-BR', directoryKind: 'module', fileId: 'a', data: s.overlay }],
-    { ...CATALOG, modules: [{ ...CANONICAL, markdown: s.english }] }, { strictTranslations: strict },
-    [{ file: 'docs/locales/pt-BR/modules/a.md', locale: 'pt-BR', id: 'a', content: s.translation }], evidence,
+    { ...CATALOG, modules: [{ ...CANONICAL, markdown: s.english }] },
+    { strictTranslations: strict, ...(s.producerHistory ? { readProducerFile } : {}) },
+    [{ file: TRANSLATION_PATH, locale: 'pt-BR', id: 'a', content: s.translation }], evidence, artifacts,
   );
 }
 
@@ -391,10 +460,16 @@ describe('gate revision 2: fail closed', () => {
     expectRejected(url, 'PUBLICATION_GATE_FAILED', '"external-url-parity" is recorded as pass');
   });
 
-  it('requires consumer-produced checks to reference a consumer check', () => {
-    expectRejected(scenario((e) => {
-      e.automatedValidation.mandatory.find((c: Fixture) => c.checkId === 'consumer-rendered-anchors').verification = { type: 'producer-command', command: 'npm test' };
-    }), 'PUBLICATION_EVIDENCE_INVALID', 'must reference a consumer check');
+  it('requires consumer-produced checks to reference a consumer check with its report', () => {
+    // The schema requires a consumer check with a hash-bound report for both consumer-produced checks.
+    for (const checkId of CONSUMER_REPORT_CHECKS) {
+      expectRejected(scenario((e) => {
+        e.automatedValidation.mandatory.find((c: Fixture) => c.checkId === checkId).verification = { type: 'producer-command', command: 'npm test' };
+      }), 'PUBLICATION_EVIDENCE_INVALID', 'publicationEvidenceV2');
+      expectRejected(scenario((e) => {
+        delete e.automatedValidation.mandatory.find((c: Fixture) => c.checkId === checkId).verification.report;
+      }), 'PUBLICATION_EVIDENCE_INVALID', 'publicationEvidenceV2');
+    }
   });
 
   it('rejects hashes that differ from the binding anywhere, and content changed after approval', () => {
@@ -662,7 +737,8 @@ function rebindFiles(s: Scenario, english: string, translation: string): Scenari
   const source = moduleSourceHash(english);
   const target = moduleTranslationHash(translation);
   const swap = (value: Fixture): Fixture => JSON.parse(JSON.stringify(value).replaceAll(SOURCE, source).replaceAll(TRANSLATION, target));
-  return { ...s, english, translation, overlay: swap(s.overlay), evidence: swap(s.evidence) };
+  const reports = Object.fromEntries(Object.entries(reportsFor(translation, target)).map(([checkId, report]) => [checkId, swap(report)]));
+  return { ...s, english, translation, overlay: swap(s.overlay), evidence: swap(s.evidence), reports };
 }
 const lines = (text: string): string[] => text.split('\n');
 const withLine = (text: string, line: number, value: string): string => lines(text).map((current, index) => (index === line - 1 ? value : current)).join('\n');
@@ -1027,19 +1103,50 @@ describe('gate revision 2: dangerous-command signal coverage', () => {
 
 describe('gate revision 2: repository integration', () => {
   const cli = fileURLToPath(new URL('../scripts/validate-curriculum-cli.ts', import.meta.url));
-  function repository(evidence: Fixture) {
-    const overlay = overlayV2();
-    const text = json(evidence);
-    overlay.publication.evidence.hash = publicationEvidenceHash(text);
-    return workspace({
+  // A disposable Git repository: the producer commit of the reports is a real local commit that
+  // contains the bound files. Global and system Git configuration are ignored (no signing, no hooks).
+  const gitEnv = {
+    ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1',
+    GIT_AUTHOR_NAME: 'synthetic', GIT_AUTHOR_EMAIL: 'synthetic@example.invalid', GIT_AUTHOR_DATE: '2026-01-01T00:00:00Z',
+    GIT_COMMITTER_NAME: 'synthetic', GIT_COMMITTER_EMAIL: 'synthetic@example.invalid', GIT_COMMITTER_DATE: '2026-01-01T00:00:00Z',
+  };
+  const git = (root: string, ...args: string[]): string => {
+    const result = spawnSync('git', ['-C', root, ...args], { encoding: 'utf8', env: gitEnv });
+    if (result.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
+    return result.stdout.trim();
+  };
+  function repository(evidence: Fixture, { commitContent = true } = {}) {
+    const root = workspace({
       'curriculum/manifest.json': json({ schemaVersion: 1, curriculumVersion: '9.8.7' }),
       'curriculum/competencies/a.json': json(competency('a')),
       'curriculum/tracks/foundations.json': json({ id: 'foundations', title: 'Synthetic track', competencyIds: ['a'] }),
-      'docs/modules/a.md': ENGLISH,
-      'docs/locales/pt-BR/modules/a.md': TRANSLATED,
-      [OVERLAY_PATH]: json(overlay),
-      [EVIDENCE_PATH]: text,
+      [ENGLISH_PATH]: ENGLISH,
+      [TRANSLATION_PATH]: TRANSLATED,
     });
+    git(root, 'init', '--quiet');
+    let producerCommit = PRODUCER_COMMIT;
+    if (commitContent) {
+      git(root, 'add', ENGLISH_PATH, TRANSLATION_PATH);
+      git(root, 'commit', '--quiet', '--no-verify', '-m', 'Synthetic content');
+      producerCommit = git(root, 'rev-parse', 'HEAD');
+    }
+    mkdirSync(join(root, ARTIFACTS), { recursive: true });
+    for (const check of evidence.automatedValidation.mandatory as Fixture[]) {
+      if (check.verification.report === undefined) continue;
+      const report = consumerReport(check.checkId);
+      report.producer.commit = producerCommit;
+      const text = json(report);
+      writeFileSync(join(root, check.verification.report.path), text);
+      check.verification.report.hash = artifactHash(new TextEncoder().encode(text));
+    }
+    const overlay = overlayV2();
+    const text = json(evidence);
+    overlay.publication.evidence.hash = publicationEvidenceHash(text);
+    for (const [path, content] of [[OVERLAY_PATH, json(overlay)], [EVIDENCE_PATH, text]] as const) {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), content);
+    }
+    return root;
   }
   const run = (root: string, ...flags: string[]) => spawnSync(process.execPath, [cli, root, ...flags], { encoding: 'utf8' });
 
@@ -1056,5 +1163,228 @@ describe('gate revision 2: repository integration', () => {
       expect(rejected.status).toBe(1);
       expect(rejected.stderr).toContain(`[PUBLICATION_GATE_FAILED] ${EVIDENCE_PATH}`);
     }
+  });
+
+  it('fails closed end to end when the producer commit does not contain the bound files', () => {
+    const rejected = run(repository(evidenceV2(), { commitContent: false }), '--strict-translations');
+    expect(rejected.status).toBe(1);
+    expect(rejected.stderr).toContain('[CONSUMER_REPORT_BINDING_MISMATCH]');
+    expect(rejected.stderr).toContain(`producer.commit ${PRODUCER_COMMIT} does not exist in this repository`);
+  });
+
+  it('never follows a report that is a symbolic link, even to identical bytes outside the repository', () => {
+    const root = repository(evidenceV2());
+    const report = join(root, reportPath('consumer-rendered-anchors'));
+    const outside = join(workspace({}), 'report.json');
+    writeFileSync(outside, readFileSync(report));
+    rmSync(report);
+    symlinkSync(outside, report);
+    const rejected = run(root, '--strict-translations');
+    expect(rejected.status).toBe(1);
+    expect(rejected.stderr).toContain(`[UNEXPECTED_ENTRY] ${reportPath('consumer-rendered-anchors')}`);
+    expect(rejected.stderr).toContain('[PUBLICATION_ARTIFACT_INVALID]');
+  });
+});
+
+// ---- Consumer verification reports (ADR 0001, Amendment 3, section 12) ---------------------
+
+describe('gate revision 2: consumer verification reports', () => {
+  const ANCHORS = 'consumer-rendered-anchors';
+  const COMPATIBILITY = 'producer-consumer-compatibility';
+  const reference = (e: Fixture, checkId: string): Fixture =>
+    e.automatedValidation.mandatory.find((c: Fixture) => c.checkId === checkId).verification;
+  const withReport = (checkId: string, edit: (report: Fixture) => void, s: Scenario = scenario()): Scenario => {
+    edit(s.reports[checkId] as Fixture);
+    return s;
+  };
+  const checkFails = (checkId: string): string => `"${checkId}" is recorded as pass, but the validator's recomputation fails: its consumer verification report`;
+
+  it('accepts a valid report for each consumer-produced check, with no result field to trust', () => {
+    const s = scenario();
+    expectPublishable(s);
+    for (const checkId of CONSUMER_REPORT_CHECKS) {
+      expect(s.reports[checkId]).not.toHaveProperty('result');
+      expect(reference(s.evidence, checkId)).toMatchObject({ repository: CONSUMER_REPOSITORY, commit: CONSUMER_COMMIT });
+    }
+  });
+
+  it('fails closed when a referenced report is missing', () => {
+    const s = scenario();
+    s.includeReports = false;
+    const result = expectRejected(s, 'PUBLICATION_ARTIFACT_INVALID', 'does not exist as a regular file');
+    expect(messages(result.errors)).toContain(checkFails(ANCHORS));
+    expect(messages(result.errors)).toContain(checkFails(COMPATIBILITY));
+  });
+
+  it('rejects an incorrect artifact hash and a report modified after it was referenced', () => {
+    const wrong = scenario();
+    wrong.bindReports = false;
+    expectRejected(wrong, 'PUBLICATION_ARTIFACT_HASH_MISMATCH', 'A report cannot change after it is referenced');
+    // Bind to the original bytes, then change one value: the raw-byte hash no longer matches.
+    const modified = scenario();
+    modified.bindReports = false;
+    for (const checkId of CONSUMER_REPORT_CHECKS) {
+      reference(modified.evidence, checkId).report.hash = artifactHash(new TextEncoder().encode(json(modified.reports[checkId])));
+    }
+    expectPublishable(structuredClone(modified));
+    (modified.reports[ANCHORS] as Fixture).generatedAt = '2026-01-10T10:00:01Z';
+    expectRejected(modified, 'PUBLICATION_ARTIFACT_HASH_MISMATCH', `binds the report ${reportPath(ANCHORS)}`);
+  });
+
+  it('rejects absolute, traversing, foreign and hidden artifact paths before reading anything', () => {
+    for (const path of [
+      '/etc/passwd', '/curriculum/locales/pt-BR/publication/artifacts/a.json', 'C:/artifacts/a.json',
+      `${ARTIFACTS}/../a.json`, `${ARTIFACTS}/./a.json`, `${ARTIFACTS}//a.json`, `${ARTIFACTS}\\a.json`,
+      'curriculum/locales/pt-BR/publication/a.json', 'docs/modules/a.md', `${ARTIFACTS}/.hidden.json`, `${ARTIFACTS}/a.txt`,
+      '.project-evidence/a.json',
+    ]) {
+      // The schema pattern rejects these first; the validator re-checks the same rule independently.
+      expectRejected(scenario((e) => { reference(e, ANCHORS).report.path = path; }), 'PUBLICATION_EVIDENCE_INVALID', 'publicationEvidenceV2');
+    }
+  });
+
+  it('rejects a mismatched producer or consumer repository', () => {
+    expectRejected(withReport(ANCHORS, (r) => { r.producer.repository = 'other-roadmap'; }), 'CONSUMER_REPORT_BINDING_MISMATCH', 'producer.repository "other-roadmap"');
+    expectRejected(withReport(COMPATIBILITY, (r) => { r.consumer.repository = 'other-consumer'; }), 'CONSUMER_REPORT_BINDING_MISMATCH', 'consumer.repository "other-consumer"');
+    expectRejected(scenario((e) => { reference(e, ANCHORS).repository = 'synthetic-consumer'; }), 'CONSUMER_REPORT_BINDING_MISMATCH', 'only "devops-skill-tree" produces consumer checks');
+  });
+
+  it('rejects a mismatched consumer commit and an unverifiable or unknown producer commit', () => {
+    expectRejected(withReport(ANCHORS, (r) => { r.consumer.commit = '3'.repeat(40); }), 'CONSUMER_REPORT_BINDING_MISMATCH', `does not match the commit ${CONSUMER_COMMIT}`);
+    expectRejected(scenario((e) => { reference(e, COMPATIBILITY).commit = '3'.repeat(40); }), 'CONSUMER_REPORT_BINDING_MISMATCH', 'consumer.commit');
+    expectRejected(withReport(ANCHORS, (r) => { r.producer.commit = '3'.repeat(40); }), 'CONSUMER_REPORT_BINDING_MISMATCH', 'does not exist in this repository');
+    const noHistory = scenario();
+    noHistory.producerHistory = false;
+    expectRejected(noHistory, 'CONSUMER_REPORT_BINDING_MISMATCH', 'no producer Git history is available');
+  });
+
+  it('rejects a producer commit whose files differ from the bound files', () => {
+    // Everything is bound to the current files, but the named commit holds other content.
+    const otherTranslation = scenario();
+    otherTranslation.producerFiles = { [ENGLISH_PATH]: ENGLISH, [TRANSLATION_PATH]: TRANSLATED.replace('Passos', 'Etapas') };
+    expectRejected(otherTranslation, 'CONSUMER_REPORT_BINDING_MISMATCH', `the translated Markdown ${TRANSLATION_PATH} at producer.commit ${PRODUCER_COMMIT} hashes to`);
+    const otherSource = scenario();
+    otherSource.producerFiles = { [ENGLISH_PATH]: `${ENGLISH}\n`, [TRANSLATION_PATH]: TRANSLATED };
+    expectRejected(otherSource, 'CONSUMER_REPORT_BINDING_MISMATCH', `the English Markdown ${ENGLISH_PATH} at producer.commit`);
+    const absent = scenario();
+    absent.producerFiles = { [ENGLISH_PATH]: ENGLISH };
+    expectRejected(absent, 'CONSUMER_REPORT_BINDING_MISMATCH', `does not contain the translated Markdown ${TRANSLATION_PATH}`);
+  });
+
+  it('applies the artifact path rule in the validator independently of the schema', () => {
+    const ok = `${ARTIFACTS}/a-consumer-rendered-anchors.json`;
+    expect(artifactPathProblem(ok, 'pt-BR')).toBeUndefined();
+    expect(artifactPathProblem(`${ARTIFACTS}/nested/r.v1.json`, 'pt-BR')).toBeUndefined();
+    const rejected: [string, string][] = [
+      ['/etc/passwd', 'absolute'], ['C:/x/a.json', 'absolute'], [`${ARTIFACTS}\\a.json`, 'absolute'],
+      [`${ARTIFACTS}/../a.json`, '".."'], [`${ARTIFACTS}/./a.json`, '".."'], [`${ARTIFACTS}//a.json`, '".."'],
+      ['curriculum/locales/pt-BR/publication/a.json', 'outside the allowlisted directory'],
+      ['curriculum/locales/xx-YY/publication/artifacts/a.json', 'outside the allowlisted directory'],
+      ['.project-evidence/a.json', 'outside the allowlisted directory'],
+      [`${ARTIFACTS}/.hidden.json`, 'hidden'], [`${ARTIFACTS}/A.json`, 'hidden'], [`${ARTIFACTS}/a.txt`, 'not a .json file'],
+    ];
+    for (const [path, fragment] of rejected) expect(artifactPathProblem(path, 'pt-BR'), path).toContain(fragment);
+  });
+
+  it('rejects incorrect module identity, check identifier, hashes, command and time', () => {
+    expectRejected(withReport(ANCHORS, (r) => { r.module.id = 'b'; }), 'CONSUMER_REPORT_BINDING_MISMATCH', 'module pt-BR/b does not match');
+    expectRejected(withReport(ANCHORS, (r) => { r.sourceHash = OTHER; }), 'CONSUMER_REPORT_BINDING_MISMATCH', 'A report covers exactly the bound files');
+    expectRejected(withReport(COMPATIBILITY, (r) => { r.translationHash = OTHER; }), 'CONSUMER_REPORT_BINDING_MISMATCH', 'A report covers exactly the bound files');
+    expectRejected(withReport(ANCHORS, (r) => { r.checkId = COMPATIBILITY; delete r.renderedHeadingIds; }), 'CONSUMER_REPORT_BINDING_MISMATCH', `checkId "${COMPATIBILITY}" does not match`);
+    expectRejected(withReport(ANCHORS, (r) => { r.command.text = 'npm test'; }), 'CONSUMER_REPORT_BINDING_MISMATCH', 'command "npm test" is not the consumer verification command');
+    expectRejected(withReport(ANCHORS, (r) => { r.generatedAt = '2026-01-09T10:00:00Z'; }), 'CONSUMER_REPORT_BINDING_MISMATCH', 'generatedAt');
+    // A report records a successful exit only; anything else is a schema error, never a result to interpret.
+    expectRejected(withReport(ANCHORS, (r) => { r.command.exitCode = 1; }), 'CONSUMER_REPORT_INVALID', 'consumerVerificationReport');
+  });
+
+  it('never accepts an arbitrary command such as `true` with a fabricated commit', () => {
+    // Reference only, without a report: rejected by the schema.
+    expectRejected(scenario((e) => {
+      const verification = reference(e, ANCHORS);
+      Object.assign(verification, { command: 'true', commit: 'f'.repeat(40) });
+      delete verification.report;
+    }), 'PUBLICATION_EVIDENCE_INVALID', 'publicationEvidenceV2');
+    // With a fabricated report claiming the same: the command and both commits fail to bind.
+    const fabricated = scenario((e) => { Object.assign(reference(e, ANCHORS), { command: 'true', commit: 'f'.repeat(40) }); });
+    Object.assign(fabricated.reports[ANCHORS] as Fixture, { command: { text: 'true', exitCode: 0 }, consumer: { repository: CONSUMER_REPOSITORY, commit: 'f'.repeat(40) }, producer: { repository: PRODUCER_REPOSITORY, commit: 'e'.repeat(40) } });
+    const result = expectRejected(fabricated, 'CONSUMER_REPORT_BINDING_MISMATCH', 'An arbitrary command never establishes a consumer check');
+    expect(messages(result.errors)).toContain('command "true" is not the consumer verification command');
+    expect(messages(result.errors)).toContain(`producer.commit ${'e'.repeat(40)} does not exist in this repository`);
+    expect(messages(result.errors)).toContain(checkFails(ANCHORS));
+    // A free-text PASS is not part of the contract.
+    expectRejected(withReport(ANCHORS, (r) => { r.result = 'PASS'; }), 'CONSUMER_REPORT_INVALID', 'consumerVerificationReport');
+  });
+
+  it('recomputes the required anchor targets and rejects a missing rendered anchor', () => {
+    // ST-02: an accent-stripping renderer would not produce the producer's anchor.
+    expectRejected(withReport(ANCHORS, (r) => { r.renderedHeadingIds = r.renderedHeadingIds.map((id: string) => id.normalize('NFD').replace(/\p{M}/gu, '')); }),
+      'CONSUMER_REPORT_INVALID', 'the anchor target "#critérios-de-conclusão" of the bound translation is not among the rendered heading IDs');
+    // The in-page link target of the translation.
+    expectRejected(withReport(ANCHORS, (r) => { r.renderedHeadingIds[1] = 'objetivos'; }), 'CONSUMER_REPORT_INVALID', '"#objetivos-de-aprendizagem"');
+    expectRejected(withReport(ANCHORS, (r) => { r.renderedHeadingIds.pop(); }), 'CONSUMER_REPORT_INVALID', 'but the bound translation has 4 headings');
+    expectRejected(withReport(ANCHORS, (r) => { r.renderedHeadingIds[2] = r.renderedHeadingIds[1]; }), 'CONSUMER_REPORT_INVALID', 'repeated ID');
+    // Only the anchors report carries rendered IDs.
+    expectRejected(withReport(ANCHORS, (r) => { delete r.renderedHeadingIds; }), 'CONSUMER_REPORT_INVALID', 'consumerVerificationReport');
+    expectRejected(withReport(COMPATIBILITY, (r) => { r.renderedHeadingIds = []; }), 'CONSUMER_REPORT_INVALID', 'consumerVerificationReport');
+    // Extra rendered IDs for unlinked headings are fine as long as every required target exists.
+    expectPublishable(withReport(ANCHORS, (r) => { r.renderedHeadingIds[2] = 'passos-renderizados'; }));
+  });
+
+  it('recomputes every shared hash vector with the producer algorithm', () => {
+    expectRejected(withReport(COMPATIBILITY, (r) => { r.hashVectors[2].hash = r.hashVectors[3].hash.replace(/.$/, '0'); }), 'CONSUMER_REPORT_INVALID', 'hash vector "nfd-normalized" reports');
+    expectRejected(withReport(COMPATIBILITY, (r) => { r.hashVectors.pop(); }), 'CONSUMER_REPORT_INVALID', 'hash vector "json-text" is missing');
+    expectRejected(withReport(COMPATIBILITY, (r) => { r.hashVectors.push({ ...r.hashVectors[0] }); }), 'CONSUMER_REPORT_INVALID', 'listed more than once');
+    expectRejected(withReport(COMPATIBILITY, (r) => { r.hashVectors.push({ ...r.hashVectors[0], vectorId: 'invented' }); }), 'CONSUMER_REPORT_INVALID', '"invented" is not a shared localization hash vector');
+    expectRejected(withReport(ANCHORS, (r) => { r.hashVectors[0].inputBase64 = Buffer.from('b').toString('base64'); }), 'CONSUMER_REPORT_INVALID', 'records a different input');
+    // A consumer that skips NFC normalization produces a different NFD hash.
+    const nfd = LOCALIZATION_HASH_VECTORS.find(({ vectorId }) => vectorId === 'nfd-normalized')!;
+    expectRejected(withReport(COMPATIBILITY, (r) => {
+      r.hashVectors[2].hash = `sha256:${createHash('sha256').update(nfd.input, 'utf8').digest('hex')}`;
+    }), 'CONSUMER_REPORT_INVALID', 'the producer\'s canonical algorithm gives');
+  });
+
+  it('rejects unsupported gate revisions, evidence versions, localization versions and report versions', () => {
+    expectRejected(withReport(COMPATIBILITY, (r) => { r.supported.gateRevisions = [1]; }), 'CONSUMER_REPORT_UNSUPPORTED', 'supported.gateRevisions [1] does not include 2');
+    expectRejected(withReport(COMPATIBILITY, (r) => { r.supported.evidenceVersions = [1]; }), 'CONSUMER_REPORT_UNSUPPORTED', 'supported.evidenceVersions [1] does not include 2');
+    expectRejected(withReport(ANCHORS, (r) => { r.supported.localizationVersions = [1]; }), 'CONSUMER_REPORT_UNSUPPORTED', 'supported.localizationVersions [1] does not include 2');
+    for (const version of [2, 0, '1', null]) {
+      expectRejected(withReport(ANCHORS, (r) => { r.reportVersion = version; }), 'CONSUMER_REPORT_UNSUPPORTED', 'is not supported. Supported report versions: 1');
+    }
+    expectRejected(withReport(ANCHORS, (r) => { delete r.reportVersion; }), 'CONSUMER_REPORT_UNSUPPORTED', 'reportVersion undefined');
+  });
+
+  it('rejects a report that is not JSON or not a consumer verification report', () => {
+    const notJson = scenario();
+    notJson.reports[ANCHORS] = 'PASS\n';
+    expectRejected(notJson, 'CONSUMER_REPORT_INVALID', 'is not valid UTF-8 JSON');
+    expectRejected(withReport(ANCHORS, (r) => { r.kind = 'module-publication-evidence'; }), 'CONSUMER_REPORT_INVALID', 'consumerVerificationReport');
+  });
+});
+
+describe('gate revision 2: publication artifacts on disk', () => {
+  const loadArtifacts = async (root: string) => (await import('../scripts/validate-localization.js')).loadPublicationEvidence(root);
+
+  it('loads regular artifacts as raw bytes and no longer reports the artifacts directory as unexpected', async () => {
+    const root = workspace({ [`${ARTIFACTS}/nested/r.json`]: '{}\n', [EVIDENCE_PATH]: '{}\n' });
+    const loaded = await loadArtifacts(root);
+    expect(loaded.errors).toEqual([]);
+    expect(loaded.files.map(({ file }) => file)).toEqual([EVIDENCE_PATH]);
+    expect(loaded.artifacts.map(({ file }) => file)).toEqual([`${ARTIFACTS}/nested/r.json`]);
+    expect(artifactHash(loaded.artifacts[0]!.bytes)).toBe(moduleTranslationHash('{}\n'));
+  });
+
+  it('never reads through a symbolic link: a linked report or artifacts directory is not loaded', async () => {
+    const outside = workspace({ 'report.json': '{}\n' });
+    const linkedFile = workspace({ [`${ARTIFACTS}/real.json`]: '{}\n' });
+    symlinkSync(join(outside, 'report.json'), join(linkedFile, ARTIFACTS, 'escape.json'));
+    const fileResult = await loadArtifacts(linkedFile);
+    expect(fileResult.artifacts.map(({ file }) => file)).toEqual([`${ARTIFACTS}/real.json`]);
+    expect(fileResult.errors).toMatchObject([{ code: 'UNEXPECTED_ENTRY', file: `${ARTIFACTS}/escape.json` }]);
+
+    const linkedDirectory = workspace({ [EVIDENCE_PATH]: '{}\n' });
+    symlinkSync(outside, join(linkedDirectory, ARTIFACTS));
+    const directoryResult = await loadArtifacts(linkedDirectory);
+    expect(directoryResult.artifacts).toEqual([]);
+    expect(directoryResult.errors).toMatchObject([{ code: 'UNEXPECTED_ENTRY', file: ARTIFACTS }]);
   });
 });

@@ -33,6 +33,7 @@ const SOURCE = `sha256:${'a'.repeat(64)}`;
 const TRANSLATION = `sha256:${'b'.repeat(64)}`;
 const ARTIFACT = { path: 'synthetic/assessment.md', hash: `sha256:${'c'.repeat(64)}` };
 const COMMIT = '0123456789abcdef0123456789abcdef01234567';
+const REPORT_REFERENCE = { path: 'curriculum/locales/pt-BR/publication/artifacts/a-consumer-rendered-anchors.json', hash: `sha256:${'d'.repeat(64)}` };
 const human = (handle = 'synthetic-maintainer'): Fixture => ({ actorKind: 'human', handle });
 const range = (line: number): Fixture => ({ startLine: line, endLine: line });
 
@@ -107,7 +108,7 @@ function evidenceV2(): Fixture {
     automatedValidation: {
       mandatory: [
         check('source-translation-hash-binding'),
-        { ...check('consumer-rendered-anchors'), verification: { type: 'consumer-check', repository: 'synthetic-consumer', commit: COMMIT, command: 'npm run build' } },
+        { ...check('consumer-rendered-anchors'), verification: { type: 'consumer-check', repository: 'synthetic-consumer', commit: COMMIT, command: 'npm run build', report: REPORT_REFERENCE } },
       ],
       advisory: [
         { ...check('dangerous-command-detection', 'signals'), signalCount: 2, verification: { type: 'artifact', artifact: ARTIFACT } },
@@ -757,5 +758,75 @@ describe('gate revision 1 compatibility after the alignment', () => {
     expectInvalid(mutate((e) => { e.gates.mechanicalParity.inlineCodeDifferences = []; }, evidenceV1), '/gates/mechanicalParity', v1);
     expectInvalid(mutate((e) => { e.dangerousCommandSignals = { detectorRevision: 1, mappings: [] }; }, evidenceV1), '', v1);
     expectInvalid(mutate((e) => { e.findings[0].locations = { source: [], translation: [] }; }, evidenceV1), '/findings/0', v1);
+  });
+});
+
+describe('consumer verification reports and restricted artifact references (schema)', () => {
+  const report = compile('consumerVerificationReport');
+  const artifactReference = compile('publicationArtifactReference');
+  const base = (checkId = 'consumer-rendered-anchors'): Fixture => ({
+    reportVersion: 1, kind: 'consumer-verification-report', checkId,
+    producer: { repository: 'devops-engineer-roadmap', commit: COMMIT },
+    consumer: { repository: 'devops-skill-tree', commit: COMMIT },
+    module: { locale: 'pt-BR', id: 'a' }, sourceHash: SOURCE, translationHash: TRANSLATION,
+    command: { text: `npm run verify:publication -- --locale pt-BR --module a --check ${checkId}`, exitCode: 0 },
+    generatedAt: '2026-01-10T10:00:00Z',
+    supported: { gateRevisions: [1, 2], evidenceVersions: [1, 2], localizationVersions: [1, 2] },
+    hashVectors: [{ vectorId: 'ascii', inputBase64: 'YQ==', hash: SOURCE }],
+    ...(checkId === 'consumer-rendered-anchors' ? { renderedHeadingIds: ['a'] } : {}),
+  });
+  const edited = (edit: (r: Fixture) => void, checkId?: string): Fixture => { const r = base(checkId); edit(r); return r; };
+
+  it('accepts a complete report for each consumer-produced check', () => {
+    expectValid(base(), report);
+    expectValid(base('producer-consumer-compatibility'), report);
+  });
+
+  it('has no result field and rejects unknown properties, versions and kinds', () => {
+    expectInvalid(edited((r) => { r.result = 'PASS'; }), '', report);
+    expectInvalid(edited((r) => { r.producer.branch = 'main'; }), '/producer', report);
+    for (const version of [0, 2, '1']) expectInvalid(edited((r) => { r.reportVersion = version; }), '/reportVersion', report);
+    expectInvalid(edited((r) => { r.kind = 'module-publication-evidence'; }), '/kind', report);
+    expectInvalid(edited((r) => { r.checkId = 'inline-code-parity'; }), '/checkId', report);
+  });
+
+  it('requires full commits, a successful exit, well-formed vectors and support lists', () => {
+    expectInvalid(edited((r) => { r.producer.commit = 'abc1234'; }), '/producer/commit', report);
+    expectInvalid(edited((r) => { r.command.exitCode = 1; }), '/command/exitCode', report);
+    expectInvalid(edited((r) => { r.hashVectors[0].inputBase64 = 'not base64!'; }), '/hashVectors/0/inputBase64', report);
+    expectInvalid(edited((r) => { r.hashVectors = []; }), '/hashVectors', report);
+    expectInvalid(edited((r) => { r.supported.gateRevisions = []; }), '/supported/gateRevisions', report);
+    expectInvalid(edited((r) => { delete r.supported.localizationVersions; }), '/supported', report);
+  });
+
+  it('requires rendered heading IDs for the anchors check only', () => {
+    expectInvalid(edited((r) => { delete r.renderedHeadingIds; }), '', report);
+    expectInvalid(edited((r) => { r.renderedHeadingIds = []; }, 'producer-consumer-compatibility'), '', report);
+  });
+
+  it('restricts artifact references to normalized paths under the locale artifacts directory', () => {
+    const ok = { path: 'curriculum/locales/pt-BR/publication/artifacts/a-report.json', hash: SOURCE };
+    expectValid(ok, artifactReference);
+    for (const path of [
+      '/etc/passwd', 'curriculum/locales/pt-BR/publication/artifacts/../a.json', 'curriculum/locales/pt-BR/publication/artifacts/.hidden.json',
+      'curriculum/locales/pt-BR/publication/artifacts/a.md', 'curriculum/locales/pt-BR/publication/a.json', 'curriculum\\locales\\a.json',
+      'curriculum/locales/pt-BR/publication/artifacts//a.json', '.project-evidence/a.json',
+    ]) expectInvalid({ ...ok, path }, '/path', artifactReference);
+    expectInvalid({ ...ok, hash: 'sha256:abc' }, '/hash', artifactReference);
+  });
+
+  it('requires a hash-bound report for the consumer-produced mandatory checks only', () => {
+    const consumerCheck = (checkId: string, verification: Fixture): Fixture => mutate((e) => {
+      e.automatedValidation.mandatory = [{ ...check(checkId), verification }];
+    });
+    const plain = { type: 'consumer-check', repository: 'devops-skill-tree', commit: COMMIT, command: 'npm test' };
+    for (const checkId of ['consumer-rendered-anchors', 'producer-consumer-compatibility']) {
+      expectValid(consumerCheck(checkId, { ...plain, report: REPORT_REFERENCE }), v2);
+      expectInvalid(consumerCheck(checkId, plain), '/automatedValidation/mandatory/0/verification', v2);
+      expectInvalid(consumerCheck(checkId, { type: 'producer-command', command: 'true' }), '/automatedValidation/mandatory/0/verification', v2);
+    }
+    // Other checks cannot carry an unverified report reference.
+    expectInvalid(consumerCheck('markdown-structure', { ...plain, report: REPORT_REFERENCE }), '/automatedValidation/mandatory/0/verification', v2);
+    expectValid(consumerCheck('markdown-structure', plain), v2);
   });
 });

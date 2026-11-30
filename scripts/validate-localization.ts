@@ -1,10 +1,14 @@
-import { lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import type { ValidateFunction } from 'ajv/dist/2020.js';
 import {
   competencySourceHash, moduleSourceHash, moduleTranslationHash, publicationEvidenceHash, trackSourceHash,
 } from './localization-hash.js';
+import {
+  PUBLICATION_ARTIFACTS_DIRECTORY, type ProducerFileReader,
+} from './consumer-verification-report.js';
 import { parseMarkdown, type MarkdownDocument } from './markdown-references.js';
 import { checkGateRevision2, isCalendarDate, type PublicationEvidenceV2 } from './publication-gate-revision-2.js';
 
@@ -95,7 +99,12 @@ export type LocalizationIssueCode =
   | 'PUBLICATION_GATE_FAILED'
   | 'UNRESOLVED_PUBLICATION_FINDING'
   | 'PUBLICATION_RECORD_ABSENT'
-  | 'ORPHANED_PUBLICATION_EVIDENCE';
+  | 'ORPHANED_PUBLICATION_EVIDENCE'
+  | 'PUBLICATION_ARTIFACT_INVALID'
+  | 'PUBLICATION_ARTIFACT_HASH_MISMATCH'
+  | 'CONSUMER_REPORT_INVALID'
+  | 'CONSUMER_REPORT_BINDING_MISMATCH'
+  | 'CONSUMER_REPORT_UNSUPPORTED';
 
 export interface LocalizationIssue {
   code: LocalizationIssueCode;
@@ -119,6 +128,12 @@ export interface OverlayFile {
 export interface LocalizationOptions {
   /** Release mode: reviewed translations whose source hash is stale are errors. */
   strictTranslations?: boolean;
+  /**
+   * Reads a file at a producer commit, to verify the producer commit of a gate revision 2 consumer
+   * verification report. {@link validateLocalization} uses the repository's Git history; without a
+   * reader that binding fails closed.
+   */
+  readProducerFile?: ProducerFileReader;
 }
 
 export interface LocalizationSummary {
@@ -213,6 +228,15 @@ export interface PublicationEvidenceFile {
   text: string | null;
 }
 
+/**
+ * One publication artifact as found on disk: a regular file below
+ * `curriculum/locales/<locale>/publication/artifacts/`, read as raw bytes and never through a symbolic link.
+ */
+export interface PublicationArtifactFile {
+  file: string;
+  bytes: Uint8Array;
+}
+
 /** One translated Markdown file as found on disk: `docs/locales/<locale>/modules/<id>.md`. */
 export interface TranslatedMarkdown {
   file: string;
@@ -254,6 +278,7 @@ const validators: Record<OverlayKind, ValidateFunction> = {
 const moduleV2Validator = ajv.getSchema(`${schemaId}#/$defs/moduleOverlayV2`)!;
 const evidenceValidator = ajv.getSchema(`${schemaId}#/$defs/publicationEvidence`)!;
 const evidenceV2Validator = ajv.getSchema(`${schemaId}#/$defs/publicationEvidenceV2`)!;
+const consumerReportValidator = ajv.getSchema(`${schemaId}#/$defs/consumerVerificationReport`)!;
 
 interface SchemaProblem { path: string; message: string }
 
@@ -370,6 +395,8 @@ export function loadLocalizationOverlays(rootDir: string): LoadedOverlays {
 
 export interface LoadedPublicationEvidence {
   files: PublicationEvidenceFile[];
+  /** Regular files below `publication/artifacts/`, as raw bytes. */
+  artifacts: PublicationArtifactFile[];
   errors: LocalizationIssue[];
 }
 
@@ -382,7 +409,27 @@ export interface LoadedPublicationEvidence {
 export function loadPublicationEvidence(rootDir: string): LoadedPublicationEvidence {
   const errors: LocalizationIssue[] = [];
   const files: PublicationEvidenceFile[] = [];
-  if (entryKind(join(rootDir, LOCALES_DIRECTORY)) !== 'directory') return { files, errors };
+  const artifacts: PublicationArtifactFile[] = [];
+  if (entryKind(join(rootDir, LOCALES_DIRECTORY)) !== 'directory') return { files, artifacts, errors };
+  const realRoot = realpathSync(rootDir);
+  // Artifacts are read as raw bytes, recursively, without following any symbolic link. A file whose
+  // real path differs from its repository path (a linked ancestor) is never read.
+  const readArtifacts = (directory: string): void => {
+    for (const name of readdirSync(join(rootDir, directory)).sort(compareText)) {
+      const file = `${directory}/${name}`;
+      const kind = entryKind(join(rootDir, file));
+      if (kind === 'directory') {
+        readArtifacts(file);
+      } else if (kind === 'file' && realpathSync(join(rootDir, file)) === join(realRoot, file)) {
+        artifacts.push({ file, bytes: new Uint8Array(readFileSync(join(rootDir, file))) });
+      } else {
+        errors.push({
+          code: 'UNEXPECTED_ENTRY', severity: 'error', file,
+          message: `${file} is not allowed here. ${directory} may contain only regular files and directories; symbolic links are never read.`,
+        });
+      }
+    }
+  };
   const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
   for (const locale of readdirSync(join(rootDir, LOCALES_DIRECTORY)).sort(compareText)) {
     const directory = `${LOCALES_DIRECTORY}/${locale}/${PUBLICATION_DIRECTORY}`;
@@ -390,10 +437,14 @@ export function loadPublicationEvidence(rootDir: string): LoadedPublicationEvide
       || entryKind(join(rootDir, directory)) !== 'directory') continue;
     for (const name of readdirSync(join(rootDir, directory)).sort(compareText)) {
       const file = `${directory}/${name}`;
+      if (name === PUBLICATION_ARTIFACTS_DIRECTORY && entryKind(join(rootDir, file)) === 'directory') {
+        readArtifacts(file);
+        continue;
+      }
       if (!name.endsWith('.json') || entryKind(join(rootDir, file)) !== 'file') {
         errors.push({
           code: 'UNEXPECTED_ENTRY', severity: 'error', file,
-          message: `${file} is not allowed here. ${directory} may contain only regular <id>.json evidence files.`,
+          message: `${file} is not allowed here. ${directory} may contain only regular <id>.json evidence files and the ${PUBLICATION_ARTIFACTS_DIRECTORY}/ directory.`,
         });
         continue;
       }
@@ -407,7 +458,23 @@ export function loadPublicationEvidence(rootDir: string): LoadedPublicationEvide
       files.push({ file, locale, id: name.slice(0, -'.json'.length), text });
     }
   }
-  return { files, errors };
+  return { files, artifacts, errors };
+}
+
+/**
+ * Reads files at a commit of the Git repository that contains `rootDir`, without a shell. Only a
+ * full 40-character commit and a normalized relative path are accepted; anything that Git cannot
+ * resolve (an unknown commit, a missing path, no repository, no Git) is undefined, so the caller
+ * fails closed.
+ */
+export function gitProducerFileReader(rootDir: string): ProducerFileReader {
+  return (commit, path) => {
+    if (!/^[0-9a-f]{40}$/.test(commit) || path.startsWith('/') || path.split('/').some((part) => part === '' || part === '.' || part === '..')) return undefined;
+    const result = spawnSync('git', ['-C', rootDir, 'cat-file', 'blob', `${commit}^{commit}:./${path}`], {
+      maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
+    });
+    return result.error === undefined && result.status === 0 ? new Uint8Array(result.stdout) : undefined;
+  };
 }
 
 export interface LoadedTranslatedMarkdown {
@@ -687,7 +754,11 @@ interface PublicationContext {
   translated: TranslatedMarkdown | undefined;
   /** Codes `compareModuleStructure` reported for the current files; undefined when it did not run. */
   structureCodes: ReadonlySet<LocalizationIssueCode> | undefined;
+  /** The positional heading mapping `compareModuleStructure` found; undefined when it did not run or failed. */
+  headingMapping: HeadingMapping | undefined;
   evidence: ReadonlyMap<string, PublicationEvidenceFile>;
+  artifacts: ReadonlyMap<string, Uint8Array>;
+  readProducerFile: ProducerFileReader | undefined;
   error: Report;
   /** Error in strict mode, warning in development: used for content that changed after approval. */
   stale: Report;
@@ -786,7 +857,10 @@ function checkPublication(context: PublicationContext): { valid: boolean; stale:
       evidencePath: expectedPath, recordFile: file, evidence: data as PublicationEvidenceV2,
       record: { ...record, locale: overlay.locale, id: overlay.id }, recordConsistent, stale: isStale,
       englishMarkdown: english.markdown, translationText: translation, translatedContent: context.translated?.content,
-      structureCodes: context.structureCodes,
+      structureCodes: context.structureCodes, localizationVersion: overlay.localizationVersion,
+      englishPath: english.path, translationPath: `${DOCUMENT_LOCALES_DIRECTORY}/${overlay.locale}/modules/${overlay.id}.md`,
+      headingMapping: context.headingMapping, artifacts: context.artifacts, readProducerFile: context.readProducerFile,
+      reportSchemaProblems: (report) => ajvProblems(consumerReportValidator, report).map(({ message }) => message),
     });
     for (const issue of checked.issues) fail(issue.code, issue.message, issue.file);
     return { valid, stale: isStale };
@@ -888,6 +962,7 @@ function checkPublication(context: PublicationContext): { valid: boolean; stale:
 export function validateLocalizationOverlays(
   overlays: readonly OverlayFile[], catalog: LocalizationCatalog, options: LocalizationOptions = {},
   translatedMarkdown: readonly TranslatedMarkdown[] = [], publicationEvidence: readonly PublicationEvidenceFile[] = [],
+  publicationArtifacts: readonly PublicationArtifactFile[] = [],
 ): LocalizationResult {
   const strict = options.strictTranslations === true;
   const errors: LocalizationIssue[] = [];
@@ -906,6 +981,7 @@ export function validateLocalizationOverlays(
   const modules = new Map((catalog.modules ?? []).map((record) => [record.id, record]));
   const translations = new Map(translatedMarkdown.map((record) => [`${record.locale}/${record.id}`, record]));
   const evidence = new Map(publicationEvidence.map((record) => [record.file, record]));
+  const artifacts = new Map(publicationArtifacts.map(({ file, bytes }) => [file, bytes]));
   const referencedEvidence = new Set<string>();
   const seen = new Map<string, string>();
   const counts = new Map<string, { competency: OverlayCounts; track: OverlayCounts; module: OverlayCounts }>();
@@ -1013,6 +1089,7 @@ export function validateLocalizationOverlays(
     let currentTranslation: string | undefined;
     let currentTranslated: TranslatedMarkdown | undefined;
     let structureCodes: Set<LocalizationIssueCode> | undefined;
+    let headingMapping: HeadingMapping | undefined;
     if (moduleSource !== undefined) {
       const translated = translations.get(`${parsed.locale}/${parsed.id}`);
       const expectedFile = `${DOCUMENT_LOCALES_DIRECTORY}/${parsed.locale}/modules/${parsed.id}.md`;
@@ -1025,8 +1102,9 @@ export function validateLocalizationOverlays(
         currentTranslated = translated;
         if (!outdated) {
           // Parity is meaningful only against the English text the translation was made from.
-          const { problems: structure } = compareModuleStructure(moduleSource, translated);
+          const { problems: structure, mapping } = compareModuleStructure(moduleSource, translated);
           structureCodes = new Set(structure.map(([code]) => code));
+          headingMapping = mapping;
           for (const [code, message] of structure) error(code, translated.file, message);
         }
       }
@@ -1042,7 +1120,8 @@ export function validateLocalizationOverlays(
     } else {
       const checked = checkPublication({
         file, overlay: parsed, record: parsed.publication, english: moduleSource!, translation: currentTranslation,
-        translated: currentTranslated, structureCodes, evidence, error, stale,
+        translated: currentTranslated, structureCodes, headingMapping, evidence, artifacts,
+        readProducerFile: options.readProducerFile, error, stale,
       });
       const clean = checked.valid && errors.length === errorsBefore;
       entry = checked.stale
@@ -1094,7 +1173,10 @@ export function validateLocalization(
   const withModules: LocalizationCatalog = {
     ...catalog, modules: catalog.modules ?? canonicalModules(rootDir, catalog.competencies),
   };
-  const result = validateLocalizationOverlays(loaded.overlays, withModules, options, markdown.files, evidence.files);
+  const result = validateLocalizationOverlays(
+    loaded.overlays, withModules, { readProducerFile: gitProducerFileReader(rootDir), ...options },
+    markdown.files, evidence.files, evidence.artifacts,
+  );
   return {
     ...result, errors: [...loaded.errors, ...evidence.errors, ...markdown.errors, ...result.errors],
     present: loaded.present || markdown.present,
