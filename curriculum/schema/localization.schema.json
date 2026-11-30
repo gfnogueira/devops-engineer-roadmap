@@ -882,12 +882,80 @@
     },
     "automatedValidation": {
       "type": "object",
-      "description": "Layer A. Mandatory and advisory checks are kept in separate lists with disjoint identifiers, so an advisory signal can never be read as a mandatory pass.",
+      "description": "Layer A. Mandatory and advisory checks are kept in separate lists with disjoint identifiers, so an advisory signal can never be read as a mandatory pass. inlineCodeDifferences and dangerousCommandSignals record the human-maintained mappings that the inline-code-parity and safety-directive-coverage checks verify; the differences and signals themselves are recomputed by the validator from the bound files and are never stored.",
       "additionalProperties": false,
-      "required": ["mandatory", "advisory"],
+      "required": ["mandatory", "advisory", "inlineCodeDifferences", "dangerousCommandSignals"],
       "properties": {
         "mandatory": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/mandatoryCheck" } },
-        "advisory": { "type": "array", "items": { "$ref": "#/$defs/advisoryCheck" } }
+        "advisory": { "type": "array", "items": { "$ref": "#/$defs/advisoryCheck" } },
+        "inlineCodeDifferences": { "type": "array", "items": { "$ref": "#/$defs/inlineCodeDifferenceMapping" } },
+        "dangerousCommandSignals": { "$ref": "#/$defs/dangerousCommandSignals" }
+      }
+    },
+    "inlineCodeDifferenceId": {
+      "type": "string",
+      "description": "Deterministic identifier of one inline code difference, computed by the validator from the two bound files: IC-S<section>-<MISSING|ADDED|REORDERED>-<content key>-<occurrence>. The content key is the first eight upper-case hexadecimal digits of the SHA-256 of the NFC span text.",
+      "pattern": "^IC-S[0-9]{1,4}-(?:MISSING|ADDED|REORDERED)-[0-9A-F]{8}-[1-9][0-9]{0,3}(?![\\s\\S])"
+    },
+    "inlineCodeDifferenceMapping": {
+      "type": "object",
+      "description": "Justification of one inline code difference: the finding that accounts for it and the safety directives whose locations contain it. Relevance, disposition, command-relatedness and coverage are validator checks; a mapping is traceability, not proof of safety.",
+      "additionalProperties": false,
+      "required": ["differenceId", "findingId", "directiveIds"],
+      "properties": {
+        "differenceId": { "$ref": "#/$defs/inlineCodeDifferenceId" },
+        "findingId": { "$ref": "#/$defs/evidenceItemId" },
+        "directiveIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/evidenceItemId" } }
+      }
+    },
+    "dangerousCommandSignalId": {
+      "type": "string",
+      "description": "Deterministic identifier of one signal of dangerous-command detector revision 1, computed by the validator from the bound translation: DC1-<rule code>-<content key>-<occurrence>.",
+      "pattern": "^DC1-(?:RFD|FRM|DRM|PRM|OWN|OVW|PRV|RDR)-[0-9A-F]{8}-[1-9][0-9]{0,3}(?![\\s\\S])"
+    },
+    "dangerousCommandSignals": {
+      "type": "object",
+      "description": "The traceability of every signal of the named detector revision. Each signal is linked to safety directives or classified not safety relevant by a person. An unknown detector revision is rejected; signals are recomputed, never read from the evidence.",
+      "additionalProperties": false,
+      "required": ["detectorRevision", "mappings"],
+      "properties": {
+        "detectorRevision": { "type": "integer", "const": 1 },
+        "mappings": { "type": "array", "items": { "$ref": "#/$defs/dangerousCommandSignalMapping" } }
+      }
+    },
+    "dangerousCommandSignalMapping": {
+      "description": "safety-directive: the signal is traceable to at least one inventory directive (traceability, not semantic safety). not-safety-relevant: a person decided, with a rationale, that the signal carries no safety meaning; an AI never records it.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["signalId", "classification", "directiveIds"],
+          "properties": {
+            "signalId": { "$ref": "#/$defs/dangerousCommandSignalId" },
+            "classification": { "const": "safety-directive" },
+            "directiveIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/evidenceItemId" } }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["signalId", "classification", "decision"],
+          "properties": {
+            "signalId": { "$ref": "#/$defs/dangerousCommandSignalId" },
+            "classification": { "const": "not-safety-relevant" },
+            "decision": { "$ref": "#/$defs/humanDecision" }
+          }
+        }
+      ]
+    },
+    "findingLocations": {
+      "type": "object",
+      "description": "Where a finding applies, as line ranges in the whole bound files. It establishes the finding's relevance to an inline code difference; it is not a per-paragraph binding and carries no hash.",
+      "additionalProperties": false,
+      "required": ["source", "translation"],
+      "properties": {
+        "source": { "type": "array", "items": { "$ref": "#/$defs/lineRange" } },
+        "translation": { "type": "array", "items": { "$ref": "#/$defs/lineRange" } }
       }
     },
     "safetyDirectiveV2": {
@@ -1302,6 +1370,7 @@
         "summary": { "$ref": "#/$defs/text" },
         "identifiedBy": { "type": "string", "enum": ["automated-validation", "ai-review", "human-safety-review", "maintainer"] },
         "directiveIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/evidenceItemId" } },
+        "locations": { "$ref": "#/$defs/findingLocations" },
         "origin": { "$ref": "#/$defs/findingOrigin" },
         "classHistory": { "type": "array", "items": { "$ref": "#/$defs/classChange" } },
         "disposition": { "$ref": "#/$defs/findingDisposition" }

@@ -113,6 +113,14 @@ function evidenceV2(): Fixture {
         { ...check('dangerous-command-detection', 'signals'), signalCount: 2, verification: { type: 'artifact', artifact: ARTIFACT } },
         { ...check('numbers-tables-lists', 'no-signals'), signalCount: 0 },
       ],
+      inlineCodeDifferences: [{ differenceId: 'IC-S2-ADDED-AF98DB67-1', findingId: 'F-2', directiveIds: [] }],
+      dangerousCommandSignals: {
+        detectorRevision: 1,
+        mappings: [
+          { signalId: 'DC1-RFD-0A1B2C3D-1', classification: 'safety-directive', directiveIds: ['SD-1'] },
+          { signalId: 'DC1-RDR-0A1B2C3D-2', classification: 'not-safety-relevant', decision: decision() },
+        ],
+      },
     },
     aiReview: {
       passes: [
@@ -143,7 +151,8 @@ function evidenceV2(): Fixture {
       },
       {
         id: 'F-2', aliases: [], class: 'translation', impact: 'editorial', summary: 'Synthetic wording.', identifiedBy: 'ai-review',
-        directiveIds: [], origin: { type: 'this-assessment' }, classHistory: [], disposition: { disposition: 'accepted', decision: decision() },
+        directiveIds: [], locations: { source: [], translation: [range(13)] },
+        origin: { type: 'this-assessment' }, classHistory: [], disposition: { disposition: 'accepted', decision: decision() },
       },
       {
         id: 'F-3', aliases: ['SF-9'], class: 'contract-imposed-limitation', impact: 'stop-condition', summary: 'Synthetic: fenced messages stay in English.',
@@ -685,10 +694,68 @@ describe('evidence version 2: unknown properties in the aligned structures', () 
   });
 });
 
+describe('evidence version 2: inline code differences and dangerous-command signals (L04-D8D)', () => {
+  it('requires both mapping lists, which may be empty', () => {
+    expectInvalid(mutate((e) => { delete e.automatedValidation.inlineCodeDifferences; }), '/automatedValidation', v2);
+    expectInvalid(mutate((e) => { delete e.automatedValidation.dangerousCommandSignals; }), '/automatedValidation', v2);
+    expectValid(mutate((e) => { e.automatedValidation.inlineCodeDifferences = []; e.automatedValidation.dangerousCommandSignals.mappings = []; }));
+  });
+
+  it('accepts only deterministic difference and signal identifiers', () => {
+    for (const id of ['IC-S0-MISSING-0A1B2C3D-1', 'IC-S12-REORDERED-FFFFFFFF-9999']) {
+      expectValid(mutate((e) => { e.automatedValidation.inlineCodeDifferences[0].differenceId = id; }));
+    }
+    for (const id of ['F-2', 'IC-S1-ADDED-af98db67-1', 'IC-S1-CHANGED-AF98DB67-1', 'IC-S1-ADDED-AF98DB67-0', 'IC-S1-ADDED-AF98DB6-1', 'IC-S1-ADDED-AF98DB67-1\n']) {
+      expectInvalid(mutate((e) => { e.automatedValidation.inlineCodeDifferences[0].differenceId = id; }), '/automatedValidation/inlineCodeDifferences/0/differenceId');
+    }
+    for (const id of ['DC1-XYZ-0A1B2C3D-1', 'DC2-RFD-0A1B2C3D-1', 'DC1-RFD-0A1B2C3D', 'SD-1']) {
+      expectInvalid(mutate((e) => { e.automatedValidation.dangerousCommandSignals.mappings[0].signalId = id; }), '/automatedValidation/dangerousCommandSignals/mappings/0');
+    }
+  });
+
+  it('requires a finding and a directive list for every inline code difference mapping', () => {
+    expectInvalid(mutate((e) => { delete e.automatedValidation.inlineCodeDifferences[0].findingId; }), '/automatedValidation/inlineCodeDifferences/0');
+    expectInvalid(mutate((e) => { delete e.automatedValidation.inlineCodeDifferences[0].directiveIds; }), '/automatedValidation/inlineCodeDifferences/0');
+    expectInvalid(mutate((e) => { e.automatedValidation.inlineCodeDifferences[0].directiveIds = ['SD-1', 'SD-1']; }), '/automatedValidation/inlineCodeDifferences/0/directiveIds');
+    expectInvalid(mutate((e) => { e.automatedValidation.inlineCodeDifferences[0].accepted = true; }), '/automatedValidation/inlineCodeDifferences/0');
+  });
+
+  it('accepts only detector revision 1', () => {
+    for (const revision of [0, 2, '1', 1.5]) {
+      expectInvalid(mutate((e) => { e.automatedValidation.dangerousCommandSignals.detectorRevision = revision; }), '/automatedValidation/dangerousCommandSignals/detectorRevision');
+    }
+    expectInvalid(mutate((e) => { e.automatedValidation.dangerousCommandSignals.signals = []; }), '/automatedValidation/dangerousCommandSignals');
+  });
+
+  it('classifies each signal exactly one way: linked to directives, or not safety relevant by a person', () => {
+    const at = '/automatedValidation/dangerousCommandSignals/mappings/0';
+    expectInvalid(mutate((e) => { e.automatedValidation.dangerousCommandSignals.mappings[0].directiveIds = []; }), at);
+    expectInvalid(mutate((e) => { e.automatedValidation.dangerousCommandSignals.mappings[0].decision = decision(); }), at);
+    expectInvalid(mutate((e) => { e.automatedValidation.dangerousCommandSignals.mappings[0].classification = 'unknown'; }), at);
+    const notRelevant = '/automatedValidation/dangerousCommandSignals/mappings/1';
+    expectInvalid(mutate((e) => { delete e.automatedValidation.dangerousCommandSignals.mappings[1].decision; }), notRelevant);
+    expectInvalid(mutate((e) => { e.automatedValidation.dangerousCommandSignals.mappings[1].decision.decidedBy = { ...evidenceV2().aiReview.passes[0].evaluator }; }), notRelevant);
+    expectInvalid(mutate((e) => { delete e.automatedValidation.dangerousCommandSignals.mappings[1].decision.rationale; }), notRelevant);
+  });
+
+  it('accepts optional finding locations as whole-file line ranges without hashes', () => {
+    expectValid(mutate((e) => { delete e.findings[1].locations; }));
+    expectInvalid(mutate((e) => { delete e.findings[1].locations.source; }), '/findings/1/locations');
+    expectInvalid(mutate((e) => { e.findings[1].locations.translationHash = TRANSLATION; }), '/findings/1/locations');
+    expectInvalid(mutate((e) => { e.findings[1].locations.translation = [{ startLine: 0, endLine: 1 }]; }), '/findings/1/locations/translation/0/startLine');
+  });
+});
+
 describe('gate revision 1 compatibility after the alignment', () => {
   it('leaves the version 1 directive and finding shapes unchanged', () => {
     expectInvalid(mutate((e) => { e.gates.safetyDirectiveCoverage.directives[0].concerns = ['isolation']; }, evidenceV1), '/gates/safetyDirectiveCoverage/directives/0', v1);
     expectInvalid(mutate((e) => { e.findings[0].historicalClassification = { scale: 'x', label: 'Blocking' }; }, evidenceV1), '/findings/0', v1);
     expectValid(evidenceV1(), v1);
+  });
+
+  it('adds no inline code mapping, signal mapping or finding location to version 1', () => {
+    expectInvalid(mutate((e) => { e.gates.mechanicalParity.inlineCodeDifferences = []; }, evidenceV1), '/gates/mechanicalParity', v1);
+    expectInvalid(mutate((e) => { e.dangerousCommandSignals = { detectorRevision: 1, mappings: [] }; }, evidenceV1), '', v1);
+    expectInvalid(mutate((e) => { e.findings[0].locations = { source: [], translation: [] }; }, evidenceV1), '/findings/0', v1);
   });
 });

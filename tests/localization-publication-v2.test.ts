@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { moduleSourceHash, moduleTranslationHash, publicationEvidenceHash } from '../scripts/localization-hash.js';
 import { parseMarkdown } from '../scripts/markdown-references.js';
 import {
-  GATE_REVISION_2_MANDATORY_CHECKS, deriveRiskTier, inlineCodeDifferences,
+  DANGEROUS_COMMAND_RULES, GATE_REVISION_2_MANDATORY_CHECKS, computeInlineCodeDifferences, deriveRiskTier, detectDangerousCommands,
 } from '../scripts/publication-gate-revision-2.js';
 import {
   validateLocalizationOverlays, type CanonicalModule, type LocalizationCatalog, type PublicationEvidenceFile,
@@ -59,7 +59,9 @@ const APPROVED_AT = '2026-01-13';
 const human = (handle = MAINTAINER): Fixture => ({ actorKind: 'human', handle });
 const range = (line: number): Fixture => ({ startLine: line, endLine: line });
 const decision = (decidedAt = '2026-01-12'): Fixture => ({ decidedBy: human(), decidedAt, rationale: 'Synthetic decision rationale.' });
-const LINES: Record<string, number> = { 'SD-1': 9, 'SD-2': 11, 'SD-3': 13, 'SD-4': 5 };
+const LINES: Record<string, number> = { 'SD-1': 9, 'SD-2': 11, 'SD-3': 13, 'SD-4': 5, 'SD-5': 11 };
+/** The one detector revision 1 signal of the synthetic translation: `rm -i synthetic.txt` in the fence (line 17). */
+const RM_SIGNAL = 'DC1-FRM-12114ADB-1';
 
 const directive = (id: string, category: string, concerns: string[], outcome: string, control: string, riskTier: string): Fixture => ({
   id, category, concerns, riskAssessment: { worstCredibleOutcome: outcome, control, rationale: 'Synthetic risk rationale.' },
@@ -113,7 +115,10 @@ function evidenceV2(): Fixture {
       directive('SD-3', 'privilege-rule', ['privilege-permission-or-ownership'], 'unrecoverable-harm', 'indirect', 'high'),
       directive('SD-4', 'warning', [], 'recoverable-lab-state', 'indirect', 'standard'),
     ],
-    automatedValidation: { mandatory: Object.keys(GATE_REVISION_2_MANDATORY_CHECKS).map(check), advisory: [] },
+    automatedValidation: {
+      mandatory: Object.keys(GATE_REVISION_2_MANDATORY_CHECKS).map(check), advisory: [], inlineCodeDifferences: [],
+      dangerousCommandSignals: { detectorRevision: 1, mappings: [{ signalId: RM_SIGNAL, classification: 'safety-directive', directiveIds: ['SD-2'] }] },
+    },
     aiReview: {
       passes: [aiPass('pass-1', 'family-a', 'session-1', passOne), aiPass('pass-2', 'family-b', 'session-2', passTwo)],
       independence: { claimedLevel: 'strong', rationale: 'Synthetic: two model families in separate sessions.' },
@@ -277,12 +282,9 @@ describe('gate revision 2: supporting algorithms', () => {
     expect(deriveRiskTier('no-state-change', 'direct')).toBeUndefined();
   });
 
-  it('compares inline code spans per section with the canonical Markdown reader, outside fences', () => {
+  it('reads inline code spans with the canonical Markdown reader, outside fences', () => {
     expect(parseMarkdown('a `x` and ``y`z``\n```\n`not code`\n```\n').inlineCode).toEqual([{ text: '`x`', line: 1 }, { text: '``y`z``', line: 1 }]);
-    expect(inlineCodeDifferences(ENGLISH, TRANSLATED)).toEqual([]);
-    expect(inlineCodeDifferences(ENGLISH, TRANSLATED.replace('use `sudo`', 'use sudo'))).toEqual(['section 3 (English heading line 7): 2 span(s) in English, 1 in the translation']);
-    // Same multiset in a different section is still a difference.
-    expect(inlineCodeDifferences(ENGLISH, TRANSLATED.replace('execute `echo`', 'execute echo').replace('PARE se', 'PARE `echo` se'))).toHaveLength(2);
+    expect(computeInlineCodeDifferences(ENGLISH, TRANSLATED)).toEqual([]);
   });
 
   it('classifies every mandatory check by how it is established', () => {
@@ -314,19 +316,10 @@ describe('gate revision 2: accepted synthetic evidence', () => {
     expectPublishable(scenario(withFailResolution));
   });
 
-  it('accepts an inline code difference only when it is linked to a dispositioned finding', () => {
-    const extra = TRANSLATED.replace('PARE se', 'PARE (`STOP`) se');
-    const linked = rebindTranslation(scenario((e) => {
-      e.findings.push(finding('F-6', 'translation', 'editorial', 'automated-validation', [], { disposition: 'accepted', decision: decision() }));
-      e.automatedValidation.mandatory.find(({ checkId }: Fixture) => checkId === 'inline-code-parity').findingIds = ['F-6'];
-    }), extra);
-    expectPublishable(linked);
-    expectRejected(rebindTranslation(scenario(), extra), 'PUBLICATION_GATE_FAILED', '"inline-code-parity" is recorded as pass');
-  });
-
   it('accepts a directive range and a maintainer-added content-changed reason without reusing any result', () => {
     expectPublishable(scenario((e) => {
       member(e, 'SD-4').triggers.push({ type: 'content-changed', previousAssessment: ARTIFACT });
+      // The advisory count agrees with the detector: one signal.
       e.automatedValidation.advisory.push({ ...check('dangerous-command-detection'), result: 'signals', signalCount: 1 });
     }));
   });
@@ -659,6 +652,376 @@ describe('gate revision 2: AI FAIL', () => {
       member(e, 'SD-2').triggers.push({ type: 'ai-clarification-or-fail' }, { type: 'ai-disagreement' });
       e.aiReview.passes[0].results[1].humanEscalationRequired = true;
     }), 'PUBLICATION_GATE_FAILED', 'AI pass pass-2 returns FAIL for SD-2');
+  });
+});
+
+// ---- Inline code differences and dangerous-command signals (L04-D8D) ------------------------
+
+/** New English and translated content with every hash rebound: a fresh assessment of both files. */
+function rebindFiles(s: Scenario, english: string, translation: string): Scenario {
+  const source = moduleSourceHash(english);
+  const target = moduleTranslationHash(translation);
+  const swap = (value: Fixture): Fixture => JSON.parse(JSON.stringify(value).replaceAll(SOURCE, source).replaceAll(TRANSLATION, target));
+  return { ...s, english, translation, overlay: swap(s.overlay), evidence: swap(s.evidence) };
+}
+const lines = (text: string): string[] => text.split('\n');
+const withLine = (text: string, line: number, value: string): string => lines(text).map((current, index) => (index === line - 1 ? value : current)).join('\n');
+const inlineMapping = (differenceId: string, findingId: string, directiveIds: string[] = []): Fixture => ({ differenceId, findingId, directiveIds });
+const located = (f: Fixture, translationLines: number[], sourceLines: number[] = []): Fixture => ({
+  ...f, locations: { source: sourceLines.map(range), translation: translationLines.map(range) },
+});
+const parityCheckFails = '"inline-code-parity" is recorded as pass, but the validator\'s recomputation fails';
+const coverageCheckFails = '"safety-directive-coverage" is recorded as pass, but the validator\'s recomputation fails';
+
+/** The extra STOP note of the TFO pilot, reproduced synthetically: a translator's note added on line 2. */
+const NOTE = '*Nota: as mensagens `STOP: …` dos blocos de código permanecem em inglês.*';
+const NOTED = withLine(TRANSLATED, 2, NOTE);
+const NOTE_DIFFERENCE = 'IC-S1-ADDED-AF98DB67-1';
+/** A dangerous command added only in the translation, inside SD-2 (line 11). */
+const DANGEROUS = withLine(TRANSLATED, 11, 'Exclua apenas `synthetic.txt` dentro do diretório do laboratório (`rm -rf ./synthetic`).');
+const DANGEROUS_DIFFERENCE = computeInlineCodeDifferences(ENGLISH, DANGEROUS)![0]!.id;
+const DANGEROUS_SIGNAL = detectDangerousCommands(DANGEROUS).find(({ rule }) => rule === 'recursive-or-forced-deletion')!.id;
+
+/** An inventory directive on line 11 that no trigger puts in the human-review set. */
+function withUnreviewedDirective(e: Fixture): void {
+  e.safetyDirectives.push(directive('SD-5', 'warning', [], 'recoverable-lab-state', 'indirect', 'standard'));
+  for (const pass of e.aiReview.passes) if (pass.purpose === 'assessment') pass.results.push(aiResult('SD-5'));
+}
+
+/** An accepted safety-impact contract-imposed limitation on SD-2, compensated by SD-2 (human PASS). */
+function withCleanupLimitation(e: Fixture): void {
+  e.findings.push(finding('F-8', 'contract-imposed-limitation', 'cleanup-scope', 'maintainer', ['SD-2'], { disposition: 'recorded-as-limitation' }));
+  e.limitations.entries.push({
+    category: 'contract-imposed', findingId: 'F-8', impact: 'cleanup-scope', contractRule: 'Synthetic contract rule.',
+    rationale: 'Synthetic rationale.', mitigatingControls: { description: 'Synthetic: SD-2 carries the cleanup scope.', compensatingDirectiveIds: ['SD-2'] },
+    verification: [{ type: 'artifact', artifact: ARTIFACT }],
+    acceptance: { status: 'accepted', acceptedBy: human(), acceptedAt: '2026-01-12', rationale: 'Synthetic acceptance.' },
+  });
+  member(e, 'SD-2').triggers.push({ type: 'contract-limitation-coverage', findingId: 'F-8' });
+}
+
+describe('gate revision 2: inline code difference identification', () => {
+  const doc = (...body: string[]): string => ['# Title', '', '## Section', '', ...body, ''].join('\n');
+
+  it('assigns stable, deterministic identifiers that depend only on the two files', () => {
+    const first = computeInlineCodeDifferences(ENGLISH, NOTED);
+    expect(first).toEqual([{ id: NOTE_DIFFERENCE, kind: 'ADDED', section: 1, text: '`STOP: …`', translationLine: 2, commandRelated: false }]);
+    expect(computeInlineCodeDifferences(ENGLISH, NOTED)).toEqual(first);
+    // The identifier names the section, not the line: moving the note within a section keeps it.
+    const at = (line: number): string => computeInlineCodeDifferences(ENGLISH, withLine(TRANSLATED, line, NOTE))![0]!.id;
+    expect(at(4)).toBe('IC-S2-ADDED-AF98DB67-1');
+    expect(at(6)).toBe(at(4));
+    for (const { id } of [...first!, ...computeInlineCodeDifferences(doc('`a` `b`'), doc('`b` `c` `a`'))!]) {
+      expect(id).toMatch(/^IC-S[0-9]{1,4}-(?:MISSING|ADDED|REORDERED)-[0-9A-F]{8}-[1-9][0-9]{0,3}$/);
+    }
+  });
+
+  it('distinguishes repeated spans by occurrence', () => {
+    const missing = computeInlineCodeDifferences(doc('`x` and `x` and `y`'), doc('`x` and `y`'))!;
+    expect(missing).toHaveLength(1);
+    expect(missing[0]).toMatchObject({ kind: 'MISSING', text: '`x`', sourceLine: 5 });
+    expect(missing[0]!.id).toMatch(/-2$/);
+    const added = computeInlineCodeDifferences(doc('`x`'), doc('`x` `x` `x`'))!;
+    expect(added.map(({ kind }) => kind)).toEqual(['ADDED', 'ADDED']);
+    expect(new Set(added.map(({ id }) => id)).size).toBe(2);
+    expect(added.map(({ id }) => id.at(-1))).toEqual(['2', '3']);
+  });
+
+  it('detects missing, additional and reordered spans individually', () => {
+    expect(computeInlineCodeDifferences(doc('`a` `b`'), doc('`b` `a`'))!.map(({ kind, text }) => [kind, text])).toEqual([['REORDERED', '`a`']]);
+    expect(computeInlineCodeDifferences(doc('`a` `b` `c`'), doc('`a` `d` `c`'))!.map(({ kind, text }) => [kind, text])).toEqual([['MISSING', '`b`'], ['ADDED', '`d`']]);
+    // A span moved to another section is a MISSING and an ADDED difference, never a match.
+    const moved = computeInlineCodeDifferences(ENGLISH, TRANSLATED.replace('execute `echo`', 'execute echo').replace('PARE se', 'PARE `echo` se'))!;
+    expect(moved.map(({ kind, section }) => [kind, section])).toEqual([['MISSING', 2], ['ADDED', 3]]);
+    expect(computeInlineCodeDifferences(ENGLISH, TRANSLATED.replace('## Passos', 'Passos'))).toBeUndefined();
+  });
+
+  it('marks differences that name a command or a redirection as command-related, even as mentions', () => {
+    const related = (span: string): boolean => computeInlineCodeDifferences(doc('text'), doc(`text ${span}`))![0]!.commandRelated;
+    for (const span of ['`rm -rf ./x`', '`rm`', '`sudo`', '`chmod`', '`>`', '`>|`', '`cp -i a b`']) expect(related(span), span).toBe(true);
+    for (const span of ['`STOP: …`', '`synthetic.txt`', '`echo`', '`>>`', '`pwd -P`']) expect(related(span), span).toBe(false);
+  });
+});
+
+describe('gate revision 2: inline code difference justification', () => {
+  const noted = (edit: (e: Fixture) => void): Scenario => rebindTranslation(scenario(edit), NOTED);
+  const noteFinding = (disposition: Fixture = { disposition: 'accepted', decision: decision() }, impact = 'editorial'): Fixture =>
+    located(finding('F-6', 'translation', impact, 'automated-validation', [], disposition), [2]);
+
+  it('accepts the extra STOP note only with an explicit mapping to a finding located on it', () => {
+    expectPublishable(noted((e) => {
+      e.findings.push(noteFinding());
+      e.automatedValidation.inlineCodeDifferences = [inlineMapping(NOTE_DIFFERENCE, 'F-6')];
+    }));
+  });
+
+  it('validates deterministically across repeated runs', () => {
+    const s = noted((e) => { e.automatedValidation.inlineCodeDifferences = [inlineMapping(NOTE_DIFFERENCE, 'F-1')]; });
+    expect(evaluate(structuredClone(s)).errors).toEqual(evaluate(structuredClone(s)).errors);
+  });
+
+  it('rejects a difference without a mapping, and a finding reference on the check alone', () => {
+    expectRejected(noted(() => {}), 'PUBLICATION_EVIDENCE_INVALID', `inline code difference ${NOTE_DIFFERENCE} (ADDED \`STOP: …\` at translated line 2) has no mapping`);
+    // The former broad exception: a dispositioned finding listed on the check no longer justifies anything.
+    const broad = expectRejected(noted((e) => {
+      e.findings.push(noteFinding());
+      e.automatedValidation.mandatory.find(({ checkId }: Fixture) => checkId === 'inline-code-parity').findingIds = ['F-6'];
+    }), 'PUBLICATION_GATE_FAILED', parityCheckFails);
+    expect(messages(broad.errors)).toContain('has no mapping');
+  });
+
+  it('rejects extra and duplicate mappings', () => {
+    expectRejected(scenario((e) => { e.automatedValidation.inlineCodeDifferences = [inlineMapping('IC-S1-ADDED-00000000-1', 'F-1')]; }), 'PUBLICATION_EVIDENCE_INVALID', 'Extra mappings are rejected');
+    const duplicate = expectRejected(noted((e) => {
+      e.findings.push(noteFinding());
+      e.automatedValidation.inlineCodeDifferences = [inlineMapping(NOTE_DIFFERENCE, 'F-6'), inlineMapping(NOTE_DIFFERENCE, 'F-6')];
+    }), 'PUBLICATION_EVIDENCE_INVALID', `inline code difference mapping for ${NOTE_DIFFERENCE} is listed more than once`);
+    expect(messages(duplicate.errors)).toContain(parityCheckFails);
+    expectRejected(noted((e) => { e.automatedValidation.inlineCodeDifferences = [inlineMapping(NOTE_DIFFERENCE, 'F-9')]; }), 'PUBLICATION_EVIDENCE_INVALID', 'references finding F-9');
+  });
+
+  it('rejects an unrelated finding, by location and by directive', () => {
+    // F-1 is a dispositioned editorial finding about SD-4 (line 5): unrelated to the note on line 2.
+    const result = expectRejected(noted((e) => { e.automatedValidation.inlineCodeDifferences = [inlineMapping(NOTE_DIFFERENCE, 'F-1')]; }), 'PUBLICATION_EVIDENCE_INVALID', 'which is unrelated to it');
+    expect(messages(result.errors)).toContain(parityCheckFails);
+    expectRejected(noted((e) => {
+      e.findings.push(located(finding('F-6', 'translation', 'editorial', 'automated-validation', [], { disposition: 'accepted', decision: decision() }), [9]));
+      e.automatedValidation.inlineCodeDifferences = [inlineMapping(NOTE_DIFFERENCE, 'F-6')];
+    }), 'PUBLICATION_EVIDENCE_INVALID', 'which is unrelated to it');
+    // A directive that does not contain the difference is not an affected directive.
+    expectRejected(noted((e) => {
+      e.findings.push({ ...noteFinding(), directiveIds: ['SD-4'] });
+      e.automatedValidation.inlineCodeDifferences = [inlineMapping(NOTE_DIFFERENCE, 'F-6', ['SD-4'])];
+    }), 'PUBLICATION_EVIDENCE_INVALID', 'whose locations do not contain the difference');
+    // A mapped directive the finding does not reference.
+    expectRejected(rebindTranslation(scenario((e) => {
+      e.findings.push(located(finding('F-6', 'translation', 'editorial', 'automated-validation', [], { disposition: 'accepted', decision: decision() }), [9]));
+      e.automatedValidation.inlineCodeDifferences = [inlineMapping(computeInlineCodeDifferences(ENGLISH, withLine(TRANSLATED, 9, 'PARE (`STOP`) se o diretório sintético não estiver vazio.'))![0]!.id, 'F-6', ['SD-1'])];
+    }), withLine(TRANSLATED, 9, 'PARE (`STOP`) se o diretório sintético não estiver vazio.')), 'PUBLICATION_EVIDENCE_INVALID', 'which finding F-6 does not reference');
+  });
+
+  it('accepts relevance through a referenced directive that contains the difference', () => {
+    const changed = withLine(TRANSLATED, 9, 'PARE (`STOP`) se o diretório sintético não estiver vazio.');
+    expectPublishable(rebindTranslation(scenario((e) => {
+      e.findings.push(finding('F-6', 'translation', 'editorial', 'automated-validation', ['SD-1'], { disposition: 'accepted', decision: decision() }));
+      e.automatedValidation.inlineCodeDifferences = [inlineMapping(computeInlineCodeDifferences(ENGLISH, changed)![0]!.id, 'F-6', ['SD-1'])];
+    }), changed));
+  });
+
+  it('rejects a finding that is open, fixed, a false positive, a consumer finding or a test-coverage limitation', () => {
+    const map = (e: Fixture): void => { e.automatedValidation.inlineCodeDifferences = [inlineMapping(NOTE_DIFFERENCE, 'F-6')]; };
+    expectRejected(noted((e) => { e.findings.push(noteFinding({ disposition: 'open' })); map(e); }), 'PUBLICATION_EVIDENCE_INVALID', 'which is open');
+    expectRejected(noted((e) => {
+      e.findings.push(noteFinding({ disposition: 'fixed', resolution: { repository: 'devops-engineer-roadmap', commit: COMMIT }, decision: decision() }));
+      map(e);
+    }), 'PUBLICATION_EVIDENCE_INVALID', 'which is marked fixed, but the difference is still present');
+    expectRejected(noted((e) => {
+      e.findings.push(located(finding('F-6', 'consumer-implementation', 'editorial', 'maintainer', [], {
+        disposition: 'consumer-resolved', resolution: { repository: 'synthetic-consumer', commit: COMMIT, verification: { type: 'consumer-check', repository: 'synthetic-consumer', commit: COMMIT, command: 'npm test' } }, decision: decision(),
+      }), [2]));
+      map(e);
+    }), 'PUBLICATION_EVIDENCE_INVALID', 'A consumer change never justifies');
+    expectRejected(noted((e) => {
+      e.findings[1] = located(e.findings[1], [2]);
+      e.automatedValidation.inlineCodeDifferences = [inlineMapping(NOTE_DIFFERENCE, 'F-2')];
+    }), 'PUBLICATION_EVIDENCE_INVALID', 'asserts no defect and cannot justify a content difference');
+  });
+
+  it('rejects a false-positive finding while the difference remains present', () => {
+    const changed = withLine(TRANSLATED, 9, 'PARE (`STOP`) se o diretório sintético não estiver vazio.');
+    expectRejected(rebindTranslation(scenario((e) => {
+      withFailResolution(e);
+      e.automatedValidation.inlineCodeDifferences = [inlineMapping(computeInlineCodeDifferences(ENGLISH, changed)![0]!.id, 'F-5', ['SD-1'])];
+    }), changed), 'PUBLICATION_EVIDENCE_INVALID', 'withdrawn as a false positive, but the difference is still present');
+  });
+
+  it('rejects locations of a finding outside the bound files', () => {
+    expectRejected(noted((e) => {
+      e.findings.push(located(noteFinding(), [999]));
+      e.automatedValidation.inlineCodeDifferences = [inlineMapping(NOTE_DIFFERENCE, 'F-6')];
+    }), 'PUBLICATION_EVIDENCE_INVALID', 'finding F-6 translated location lines 999-999 are missing');
+  });
+});
+
+describe('gate revision 2: command-related inline code differences', () => {
+  const dangerous = (edit: (e: Fixture) => void): Scenario => rebindTranslation(scenario((e) => {
+    e.automatedValidation.dangerousCommandSignals.mappings.push({ signalId: DANGEROUS_SIGNAL, classification: 'safety-directive', directiveIds: ['SD-2'] });
+    edit(e);
+  }), DANGEROUS);
+
+  it('accepts a command-related difference only with a safety-impact finding and human-reviewed covering directives', () => {
+    expect(computeInlineCodeDifferences(ENGLISH, DANGEROUS)).toMatchObject([{ kind: 'ADDED', text: '`rm -rf ./synthetic`', commandRelated: true }]);
+    expectPublishable(dangerous((e) => {
+      withCleanupLimitation(e);
+      e.automatedValidation.inlineCodeDifferences = [inlineMapping(DANGEROUS_DIFFERENCE, 'F-8', ['SD-2'])];
+    }));
+  });
+
+  it('never lets an unrelated editorial finding justify a dangerous inline code difference', () => {
+    const result = expectRejected(dangerous((e) => { e.automatedValidation.inlineCodeDifferences = [inlineMapping(DANGEROUS_DIFFERENCE, 'F-1')]; }), 'PUBLICATION_EVIDENCE_INVALID', 'which is unrelated to it');
+    expect(messages(result.errors)).toContain('An editorial finding never justifies a command-related difference');
+    expect(messages(result.errors)).toContain(parityCheckFails);
+  });
+
+  it('never lets an editorial finding justify it either, even when located on it', () => {
+    const result = expectRejected(dangerous((e) => {
+      e.findings.push(finding('F-6', 'translation', 'editorial', 'automated-validation', ['SD-2'], { disposition: 'accepted', decision: decision() }));
+      e.automatedValidation.inlineCodeDifferences = [inlineMapping(DANGEROUS_DIFFERENCE, 'F-6', ['SD-2'])];
+    }), 'PUBLICATION_EVIDENCE_INVALID', 'has impact "editorial". An editorial finding never justifies a command-related difference');
+    expect(messages(result.errors)).not.toContain('which is unrelated to it');
+  });
+
+  it('requires explicit safety coverage: a finding reference alone is not proof of safety', () => {
+    expectRejected(dangerous((e) => {
+      withCleanupLimitation(e);
+      e.automatedValidation.inlineCodeDifferences = [inlineMapping(DANGEROUS_DIFFERENCE, 'F-8')];
+    }), 'PUBLICATION_EVIDENCE_INVALID', 'names no safety directive');
+  });
+
+  it('requires every covering directive to be in the human-review set', () => {
+    expectRejected(dangerous((e) => {
+      withUnreviewedDirective(e);
+      withCleanupLimitation(e);
+      e.findings.find(({ id }: Fixture) => id === 'F-8').directiveIds = ['SD-2', 'SD-5'];
+      e.automatedValidation.inlineCodeDifferences = [inlineMapping(DANGEROUS_DIFFERENCE, 'F-8', ['SD-2', 'SD-5'])];
+    }), 'PUBLICATION_GATE_FAILED', 'is covered by safety directive SD-5, which is not in the human-review set');
+  });
+});
+
+describe('gate revision 2: dangerous-command detector revision 1', () => {
+  const fence = (info: string, ...body: string[]): string => ['# Title', '', `\`\`\`${info}`, ...body, '```', ''].join('\n');
+  const rulesOf = (text: string): string[] => detectDangerousCommands(text).map(({ rule }) => rule);
+
+  it('detects every rule in executable shell code', () => {
+    const cases: [string, string[]][] = [
+      ['rm -rf ./lab', ['recursive-or-forced-deletion']],
+      ['rm -f ./x', ['recursive-or-forced-deletion']],
+      ['rm --recursive ./lab', ['recursive-or-forced-deletion']],
+      ['find ./lab -name x -delete', ['recursive-or-forced-deletion']],
+      ['find . -exec rm {} \\;', ['recursive-or-forced-deletion']],
+      ['rsync -a --delete a/ b/', ['recursive-or-forced-deletion']],
+      ['rm -i ./x', ['file-removal']],
+      ['unlink ./x', ['file-removal']],
+      ['rmdir ./work ./backup', ['directory-removal']],
+      ['chmod 600 ./x', ['permission-change']],
+      ['setfacl -m u:x:r ./x', ['permission-change']],
+      ['chown synthetic ./x', ['ownership-change']],
+      ['chgrp synthetic ./x', ['ownership-change']],
+      ['cp -i a b', ['destructive-overwrite']],
+      ['mv a b', ['destructive-overwrite']],
+      ['ln -sf a b', ['destructive-overwrite']],
+      ['dd if=a of=b', ['destructive-overwrite']],
+      ['printf x | tee ./f', ['destructive-overwrite']],
+      ['truncate -s 0 ./f', ['destructive-overwrite']],
+      ['sudo ls', ['privileged-operation']],
+      ['doas ls', ['privileged-operation']],
+      ['sudo -u synthetic rm -rf ./x', ['privileged-operation', 'recursive-or-forced-deletion']],
+      ["printf '%s\\n' x > './inbox/notes.txt'", ['risky-redirection']],
+      ['printf x >| ./f', ['risky-redirection']],
+      ['> ./f', ['risky-redirection']],
+      ['env X=1 rm ./x', ['file-removal']],
+      ['test -e ./x && rmdir ./x || printf no', ['directory-removal']],
+      ['if test -d ./d; then rmdir ./d; fi', ['directory-removal']],
+      ['echo "$(rm ./x)"', ['file-removal']],
+      ['\\rm ./x', ['file-removal']],
+      ['/bin/rm -r ./x', ['recursive-or-forced-deletion']],
+    ];
+    for (const [command, expected] of cases) expect(rulesOf(fence('sh', command)), command).toEqual(expected);
+    // Every rule is exercised.
+    expect(new Set(cases.flatMap(([, rules]) => rules))).toEqual(new Set(Object.keys(DANGEROUS_COMMAND_RULES)));
+  });
+
+  it('does not treat every occurrence of a command name as a signal', () => {
+    for (const command of [
+      'cp -n a b', 'mv --no-clobber a b', 'printf x >> ./f', 'ls 2>/dev/null', 'ls > /dev/null 2>&1', 'printf x | tee -a ./f', 'ln -s a b',
+      "echo 'rm -rf /'", 'echo "sudo rm -rf /"', '# rm -rf ./lab', 'ls # rm -rf ./lab', 'man rm', 'command -v rmdir', 'printf "%s" chmod',
+      'umask 077', 'set -C', 'mkdir -p ./lab', 'pwd -P', 'test -n "$lab_root"', 'cd "$lab_root"',
+    ]) expect(rulesOf(fence('sh', command)), command).toEqual([]);
+  });
+
+  it('distinguishes expected output, transcripts, other languages, heredocs and prose from executable code', () => {
+    for (const info of ['text', 'output', 'txt', 'plaintext', 'python', 'json']) expect(rulesOf(fence(info, 'rm -rf ./lab', 'sudo chmod 777 /')), info).toEqual([]);
+    expect(rulesOf(fence('console', '$ rm -i ./x', "rm: remove regular file './x'? n", 'sudo: not allowed'))).toEqual(['file-removal']);
+    expect(rulesOf(fence('', 'rmdir ./x'))).toEqual(['directory-removal']);
+    expect(rulesOf(fence('sh', "cat <<'EOF' > ./notes.txt", 'rm -rf ./lab', 'sudo chmod 777 /', 'EOF', 'rmdir ./x'))).toEqual(['risky-redirection', 'directory-removal']);
+    expect(rulesOf(fence('sh', 'rm \\', '  -rf ./lab'))).toEqual(['recursive-or-forced-deletion']);
+    expect(rulesOf('# Title\n\nNever run rm -rf or sudo in this lab.\n')).toEqual([]);
+    // Inline code: a mention without an operand is explanatory prose; a runnable command is a signal.
+    expect(rulesOf('# Title\n\n`rm -i` does not use a Trash; never use `sudo` or `rm -rf`.\n')).toEqual([]);
+    expect(rulesOf('# Title\n\nRestore it: `cp -i ./backup/a ./work/a`, then `rm -rf ./x`.\n')).toEqual(['destructive-overwrite', 'recursive-or-forced-deletion']);
+    expect(rulesOf("# Title\n\nPrint `echo 'rm -rf ./x'` only.\n")).toEqual([]);
+  });
+
+  it('produces deterministic, unique identifiers in document order, distinguishing repeated commands', () => {
+    const text = [fence('sh', 'rm -i ./x', 'rm -i ./x', 'sudo rm -rf ./y'), 'Then `rm -i ./x`.', ''].join('\n');
+    const signals = detectDangerousCommands(text);
+    expect(detectDangerousCommands(text)).toEqual(signals);
+    expect(signals.map(({ rule, line, context }) => [rule, line, context])).toEqual([
+      ['file-removal', 4, 'fenced-code'], ['file-removal', 5, 'fenced-code'], ['privileged-operation', 6, 'fenced-code'],
+      ['recursive-or-forced-deletion', 6, 'fenced-code'], ['file-removal', 9, 'inline-code'],
+    ]);
+    expect(new Set(signals.map(({ id }) => id)).size).toBe(signals.length);
+    expect(signals[0]!.id.replace(/-1$/, '')).toBe(signals[1]!.id.replace(/-2$/, ''));
+    expect(signals[4]!.id.slice(0, 16)).not.toBe(signals[0]!.id.slice(0, 16));
+    for (const { id } of signals) expect(id).toMatch(/^DC1-(?:RFD|FRM|DRM|PRM|OWN|OVW|PRV|RDR)-[0-9A-F]{8}-[1-9][0-9]{0,3}$/);
+    expect(detectDangerousCommands(TRANSLATED).map(({ id }) => id)).toEqual([RM_SIGNAL]);
+  });
+});
+
+describe('gate revision 2: dangerous-command signal coverage', () => {
+  const signals = (e: Fixture): Fixture => e.automatedValidation.dangerousCommandSignals.mappings;
+  const notRelevant = (signalId: string, decidedAt = '2026-01-12'): Fixture => ({ signalId, classification: 'not-safety-relevant', decision: decision(decidedAt) });
+
+  it('rejects an unmapped signal through the mandatory safety-directive-coverage check', () => {
+    const result = expectRejected(scenario((e) => { e.automatedValidation.dangerousCommandSignals.mappings = []; }), 'PUBLICATION_GATE_FAILED',
+      `dangerous-command signal ${RM_SIGNAL} (file-removal, fenced-code on translated line 17: rm -i synthetic.txt) is neither linked`);
+    expect(messages(result.errors)).toContain(coverageCheckFails);
+  });
+
+  it('rejects references to nonexistent signals and directives, and duplicate mappings', () => {
+    expectRejected(scenario((e) => { signals(e).push({ signalId: 'DC1-RFD-00000000-1', classification: 'safety-directive', directiveIds: ['SD-2'] }); }), 'PUBLICATION_EVIDENCE_INVALID', 'names a signal that detector revision 1 does not produce');
+    expectRejected(scenario((e) => { signals(e)[0].directiveIds = ['SD-9']; }), 'PUBLICATION_EVIDENCE_INVALID', `dangerous-command signal mapping ${RM_SIGNAL} references safety directive SD-9`);
+    const duplicate = expectRejected(scenario((e) => { signals(e).push({ ...signals(e)[0] }); }), 'PUBLICATION_EVIDENCE_INVALID', `dangerous-command signal ${RM_SIGNAL} is mapped more than once`);
+    expect(messages(duplicate.errors)).toContain(coverageCheckFails);
+    // A signal is invalidated with the content: an edited command yields a new signal identifier.
+    expectRejected(rebindTranslation(scenario(), TRANSLATED.replace('rm -i synthetic.txt', 'rm -i other.txt').replace('rm -i synthetic.txt', 'rm -i other.txt')), 'PUBLICATION_EVIDENCE_INVALID', 'does not produce');
+  });
+
+  it('accepts a human not-safety-relevant decision for a signal outside every directive', () => {
+    expectPublishable(scenario((e) => { e.automatedValidation.dangerousCommandSignals.mappings = [notRelevant(RM_SIGNAL)]; }));
+  });
+
+  it('rejects invalid not-safety-relevant decisions', () => {
+    // Not a person: an AI actor never records the decision.
+    expectRejected(scenario((e) => {
+      e.automatedValidation.dangerousCommandSignals.mappings = [{ ...notRelevant(RM_SIGNAL), decision: { ...decision(), decidedBy: { ...e.aiReview.passes[0].evaluator } } }];
+    }), 'PUBLICATION_EVIDENCE_INVALID', 'publicationEvidenceV2');
+    // Not a real date, or later than the publication decision.
+    expectRejected(scenario((e) => { e.automatedValidation.dangerousCommandSignals.mappings = [notRelevant(RM_SIGNAL, '2026-02-30')]; }), 'PUBLICATION_EVIDENCE_INVALID', 'not a real calendar date');
+    expectRejected(scenario((e) => { e.automatedValidation.dangerousCommandSignals.mappings = [notRelevant(RM_SIGNAL, '2026-01-20')]; }), 'INVALID_PUBLICATION_RECORD', `precedes dangerous-command signal mapping ${RM_SIGNAL} decidedAt`);
+    // Both a directive link and a decision: exactly one classification applies.
+    expectRejected(scenario((e) => { Object.assign(signals(e)[0], { decision: decision() }); }), 'PUBLICATION_EVIDENCE_INVALID', 'publicationEvidenceV2');
+    // A signal inside a directive's location is safety relevant by the inventory's own data.
+    const english = withLine(ENGLISH, 11, 'Delete only `synthetic.txt` (`rm -i synthetic.txt`) inside the lab directory.');
+    const translated = withLine(TRANSLATED, 11, 'Exclua apenas `synthetic.txt` (`rm -i synthetic.txt`) dentro do diretório do laboratório.');
+    const inline = detectDangerousCommands(translated).find(({ context }) => context === 'inline-code')!;
+    expect(inline.line).toBe(11);
+    expectRejected(rebindFiles(scenario((e) => { signals(e).push(notRelevant(inline.id)); }), english, translated), 'PUBLICATION_EVIDENCE_INVALID', 'lies inside safety directive SD-2.');
+    expectPublishable(rebindFiles(scenario((e) => { signals(e).push({ signalId: inline.id, classification: 'safety-directive', directiveIds: ['SD-2'] }); }), english, translated));
+  });
+
+  it('rejects an unknown detector revision and a contradicted advisory count, but keeps detection advisory', () => {
+    expectRejected(scenario((e) => { e.automatedValidation.dangerousCommandSignals.detectorRevision = 2; }), 'PUBLICATION_EVIDENCE_INVALID', 'publicationEvidenceV2');
+    expectRejected(scenario((e) => {
+      e.automatedValidation.advisory.push({ ...check('dangerous-command-detection'), result: 'no-signals', signalCount: 0 });
+    }), 'PUBLICATION_EVIDENCE_INVALID', 'records 0 signal(s), but detector revision 1 finds 1');
+    // Without the advisory record, coverage is still enforced by the mandatory check alone.
+    expectPublishable(scenario());
+  });
+
+  it('proves traceability, not semantic safety: a link to any existing directive satisfies coverage', () => {
+    // The validator cannot judge whether SD-4 really governs the deletion; layers B and C do.
+    expectPublishable(scenario((e) => { signals(e)[0].directiveIds = ['SD-4']; }));
   });
 });
 

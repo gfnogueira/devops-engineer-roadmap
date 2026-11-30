@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { parseMarkdown } from './markdown-references.js';
 import type { LocalizationIssueCode } from './validate-localization.js';
 
@@ -8,7 +9,8 @@ import type { LocalizationIssueCode } from './validate-localization.js';
  * The caller has already checked the record, the evidence file hash and the evidence schema
  * (`#/$defs/publicationEvidenceV2`). This module checks what the schema cannot express:
  * identifiers, references, locations, ordering, recomputed checks, AI independence, the risk
- * baseline, the mandatory human-review set, findings, limitations and AI FAIL resolutions.
+ * baseline, the mandatory human-review set, findings, limitations, AI FAIL resolutions, individual
+ * inline code differences and dangerous-command signals (detector revision 1).
  *
  * It never establishes that a person or model really performed what the evidence records, that a
  * human risk judgment is correct, or that the translation is semantically faithful. It checks that
@@ -62,6 +64,14 @@ interface AutomatedCheck {
   verification: VerificationReference;
   findingIds: string[];
 }
+
+/** An accepted inline code difference: the finding that justifies it and the directives that contain it. */
+interface InlineCodeDifferenceMapping { differenceId: string; findingId: string; directiveIds: string[] }
+
+/** One detected signal: linked to safety directives, or classified not safety relevant by a person. */
+type DangerousCommandSignalMapping =
+  | { signalId: string; classification: 'safety-directive'; directiveIds: string[] }
+  | { signalId: string; classification: 'not-safety-relevant'; decision: HumanDecision };
 
 interface AiDirectiveResult {
   directiveId: string;
@@ -130,6 +140,8 @@ interface FindingV2 {
   summary: string;
   identifiedBy: 'automated-validation' | 'ai-review' | 'human-safety-review' | 'maintainer';
   directiveIds: string[];
+  /** Where the finding applies in the bound files; used to establish its relevance to an inline code difference. */
+  locations?: { source: LineRange[]; translation: LineRange[] };
   origin: { type: 'this-assessment' } | {
     type: 'prior-assessment'; reference: ArtifactReference;
     historicalClassification: { scale: string; label: string };
@@ -161,7 +173,12 @@ export interface PublicationEvidenceV2 {
   sourceHash: string;
   translationHash: string;
   safetyDirectives: SafetyDirectiveV2[];
-  automatedValidation: { mandatory: AutomatedCheck[]; advisory: (AutomatedCheck & { signalCount: number })[] };
+  automatedValidation: {
+    mandatory: AutomatedCheck[];
+    advisory: (AutomatedCheck & { signalCount: number })[];
+    inlineCodeDifferences: InlineCodeDifferenceMapping[];
+    dangerousCommandSignals: { detectorRevision: 1; mappings: DangerousCommandSignalMapping[] };
+  };
   aiReview: {
     passes: AiPass[];
     independence: { claimedLevel: IndependenceLevel; rationale: string; limitationStatement?: string };
@@ -347,15 +364,15 @@ export function checkGateRevision2(input: GateRevision2Input): GateRevision2Resu
   const englishLines = input.englishMarkdown.split('\n');
   const translationLines = input.translationText?.split('\n');
   const checkLocations = !input.stale && translationLines !== undefined;
-  const checkRange = (where: string, label: string, range: LineRange, lines: readonly string[] | undefined): void => {
+  const checkRange = (where: string, label: string, range: LineRange, lines: readonly string[] | undefined, fail = (message: string): void => coverage('PUBLICATION_EVIDENCE_INVALID', message)): void => {
     if (range.startLine > range.endLine) {
-      coverage('PUBLICATION_EVIDENCE_INVALID', `${where} ${label} range starts on line ${range.startLine} after it ends on line ${range.endLine}.`);
+      fail(`${where} ${label} range starts on line ${range.startLine} after it ends on line ${range.endLine}.`);
       return;
     }
     if (!checkLocations || lines === undefined) return;
     const blank = (line: number): boolean => (lines[line - 1] ?? '').trim() === '';
     if (range.endLine > lines.length || blank(range.startLine) || blank(range.endLine)) {
-      coverage('PUBLICATION_EVIDENCE_INVALID', `${where} ${label} lines ${range.startLine}-${range.endLine} are missing or start or end on a blank line of the bound file.`);
+      fail(`${where} ${label} lines ${range.startLine}-${range.endLine} are missing or start or end on a blank line of the bound file.`);
     }
   };
   const sameRange = (a: LineRange, b: LineRange): boolean => a.startLine === b.startLine && a.endLine === b.endLine;
@@ -476,6 +493,8 @@ export function checkGateRevision2(input: GateRevision2Input): GateRevision2Resu
   for (const finding of e.findings) {
     const where = `finding ${finding.id}`;
     for (const id of finding.directiveIds) needDirective(where, id);
+    for (const location of finding.locations?.source ?? []) checkRange(where, 'English location', location, englishLines, invalid);
+    for (const location of finding.locations?.translation ?? []) checkRange(where, 'translated location', location, translationLines, invalid);
     const history = finding.classHistory;
     for (const [index, change] of history.entries()) {
       timestamp(`${where} classHistory ${index + 1} recordedAt`, change.recordedAt);
@@ -678,7 +697,139 @@ export function checkGateRevision2(input: GateRevision2Input): GateRevision2Resu
     }
   }
 
-  // 12. Layer A: every mandatory check present and passing; recomputed checks must agree.
+  // 12. Inline code differences: each one individually justified (ADR 0001, Amendment 3, section 11.1).
+  const within = (range: LineRange, line: number | undefined): boolean => line !== undefined && range.startLine <= line && line <= range.endLine;
+  const directiveContains = (directive: SafetyDirectiveV2, difference: InlineCodeDifference): boolean =>
+    within(directive.sourceLocation, difference.sourceLine) || within(directive.translationLocation, difference.translationLine);
+  const differencePlace = (difference: InlineCodeDifference): string => [
+    ...(difference.sourceLine === undefined ? [] : [`English line ${difference.sourceLine}`]),
+    ...(difference.translationLine === undefined ? [] : [`translated line ${difference.translationLine}`]),
+  ].join(' and ');
+  const differences = input.translatedContent === undefined ? undefined : computeInlineCodeDifferences(input.englishMarkdown, input.translatedContent);
+  let inlineFailed = false;
+  const inlineInvalid = (message: string): void => { inlineFailed = true; invalid(message); };
+  const commandCoverage: { differenceId: string; directiveId: string }[] = [];
+  const mappings = e.automatedValidation.inlineCodeDifferences;
+  unique('inline code difference mapping for', mappings.map(({ differenceId }) => differenceId));
+  if (new Set(mappings.map(({ differenceId }) => differenceId)).size !== mappings.length) inlineFailed = true;
+  if (differences !== undefined) {
+    const byId = new Map(differences.map((difference) => [difference.id, difference]));
+    const mapped = new Set(mappings.map(({ differenceId }) => differenceId));
+    for (const difference of differences) {
+      if (!mapped.has(difference.id)) {
+        inlineInvalid(`inline code difference ${difference.id} (${difference.kind} ${difference.text} at ${differencePlace(difference)}) has no mapping. Every difference needs its own mapping to a relevant finding.`);
+      }
+    }
+    for (const mapping of mappings) {
+      const where = `inline code difference mapping ${mapping.differenceId}`;
+      const difference = byId.get(mapping.differenceId);
+      if (difference === undefined) {
+        inlineInvalid(`${where} names a difference that the bound files do not contain. Extra mappings are rejected.`);
+        continue;
+      }
+      const finding = findings.get(mapping.findingId);
+      if (finding === undefined) {
+        inlineInvalid(`${where} references finding ${mapping.findingId}, which is not in the findings list.`);
+        continue;
+      }
+      for (const id of mapping.directiveIds) {
+        if (!needDirective(where, id)) {
+          inlineFailed = true;
+          continue;
+        }
+        if (!directiveContains(directives.get(id)!, difference)) {
+          inlineInvalid(`${where} names safety directive ${id}, whose locations do not contain the difference (${differencePlace(difference)}).`);
+        }
+        if (!finding.directiveIds.includes(id)) inlineInvalid(`${where} names safety directive ${id}, which finding ${finding.id} does not reference.`);
+      }
+      const locatedByFinding = (finding.locations?.source ?? []).some((range) => within(range, difference.sourceLine))
+        || (finding.locations?.translation ?? []).some((range) => within(range, difference.translationLine));
+      const locatedByDirective = finding.directiveIds.some((id) => directives.has(id) && directiveContains(directives.get(id)!, difference));
+      if (!locatedByFinding && !locatedByDirective) {
+        inlineInvalid(`${where} is justified by finding ${finding.id}, which is unrelated to it: neither the finding's locations nor its safety directives contain ${differencePlace(difference)}. An unrelated finding never justifies a difference.`);
+      }
+      switch (finding.disposition.disposition) {
+        case 'open':
+          inlineInvalid(`${where} is justified by finding ${finding.id}, which is open. An undecided finding never justifies a difference.`);
+          break;
+        case 'fixed':
+          inlineInvalid(`${where} is justified by finding ${finding.id}, which is marked fixed, but the difference is still present in the bound files.`);
+          break;
+        case 'false-positive':
+          inlineInvalid(`${where} is justified by finding ${finding.id}, which is withdrawn as a false positive, but the difference is still present in the bound files.`);
+          break;
+        case 'consumer-resolved':
+          inlineInvalid(`${where} is justified by consumer finding ${finding.id}. A consumer change never justifies a difference in the producer files.`);
+          break;
+        case 'accepted': case 'recorded-as-limitation':
+          if (finding.class === 'test-coverage-limitation') {
+            inlineInvalid(`${where} is justified by test-coverage limitation ${finding.id}, which asserts no defect and cannot justify a content difference.`);
+          }
+          break;
+      }
+      if (difference.commandRelated) {
+        if (!isSafetyImpact(finding.impact)) {
+          inlineInvalid(`${where} is command-related (${difference.text}), but finding ${finding.id} has impact "${finding.impact}". An editorial finding never justifies a command-related difference.`);
+        }
+        if (mapping.directiveIds.length === 0) {
+          inlineInvalid(`${where} is command-related (${difference.text}) and names no safety directive. A command-related difference needs explicit safety coverage by the directives that contain it; a finding reference alone is not proof of safety.`);
+        }
+        for (const directiveId of mapping.directiveIds) commandCoverage.push({ differenceId: mapping.differenceId, directiveId });
+      }
+    }
+  }
+  // Safety coverage of a command-related difference: each covering directive is human-reviewed. The
+  // human PASS itself is required for every member above; it shows traceability, not semantic safety.
+  for (const { differenceId, directiveId } of commandCoverage) {
+    if (directives.has(directiveId) && !members.has(directiveId)) {
+      coverage('PUBLICATION_GATE_FAILED', `command-related inline code difference ${differenceId} is covered by safety directive ${directiveId}, which is not in the human-review set. Explicit safety coverage of a command-related difference requires a human PASS on each covering directive.`);
+    }
+  }
+
+  // 13. Dangerous-command signals (detector revision 1): every signal is traceable (section 11.2).
+  const signalMappings = e.automatedValidation.dangerousCommandSignals.mappings;
+  const signals = input.translatedContent === undefined ? undefined : detectDangerousCommands(input.translatedContent);
+  const signalIds = new Set<string>();
+  for (const mapping of signalMappings) {
+    if (signalIds.has(mapping.signalId)) coverage('PUBLICATION_EVIDENCE_INVALID', `dangerous-command signal ${mapping.signalId} is mapped more than once.`);
+    signalIds.add(mapping.signalId);
+  }
+  if (signals === undefined) {
+    coverage('PUBLICATION_GATE_FAILED', 'dangerous-command signals could not be computed because the translated Markdown could not be read.');
+  } else {
+    const byId = new Map(signals.map((signal) => [signal.id, signal]));
+    if (byId.size !== signals.length) coverage('PUBLICATION_EVIDENCE_INVALID', 'the dangerous-command detector produced duplicate signal identifiers.');
+    for (const mapping of signalMappings) {
+      const where = `dangerous-command signal mapping ${mapping.signalId}`;
+      const signal = byId.get(mapping.signalId);
+      if (signal === undefined) {
+        coverage('PUBLICATION_EVIDENCE_INVALID', `${where} names a signal that detector revision ${DANGEROUS_COMMAND_DETECTOR_REVISION} does not produce for the bound translation.`);
+        continue;
+      }
+      if (mapping.classification === 'safety-directive') {
+        for (const id of mapping.directiveIds) needDirective(where, id);
+        continue;
+      }
+      timestamp(`${where} decidedAt`, mapping.decision.decidedAt);
+      const containing = e.safetyDirectives.filter(({ translationLocation }) => within(translationLocation, signal.line)).map(({ id }) => id);
+      if (containing.length > 0) {
+        coverage('PUBLICATION_EVIDENCE_INVALID', `${where} is classified not safety relevant, but translated line ${signal.line} lies inside safety directive ${containing.join(', ')}. The inventory itself makes it safety relevant.`);
+      }
+    }
+    for (const signal of signals) {
+      if (!signalIds.has(signal.id)) {
+        coverage('PUBLICATION_GATE_FAILED', `dangerous-command signal ${signal.id} (${signal.rule}, ${signal.context} on translated line ${signal.line}: ${signal.command}) is neither linked to a safety directive nor classified not safety relevant by a person.`);
+      }
+    }
+    // The advisory check stays advisory, but a recorded count must agree with the detector.
+    for (const advisory of e.automatedValidation.advisory) {
+      if (advisory.checkId === 'dangerous-command-detection' && advisory.signalCount !== signals.length) {
+        invalid(`the advisory check "dangerous-command-detection" records ${advisory.signalCount} signal(s), but detector revision ${DANGEROUS_COMMAND_DETECTOR_REVISION} finds ${signals.length} in the bound translation.`);
+      }
+    }
+  }
+
+  // 14. Layer A: every mandatory check present and passing; recomputed checks must agree.
   for (const check of [...e.automatedValidation.mandatory, ...e.automatedValidation.advisory]) {
     const where = `automated check ${check.checkId}`;
     bound(where, check);
@@ -697,8 +848,7 @@ export function checkGateRevision2(input: GateRevision2Input): GateRevision2Resu
   }
   const recordConsistent = input.recordConsistent && !lateEvidence;
 
-  const inline = input.translatedContent === undefined ? undefined : inlineCodeDifferences(input.englishMarkdown, input.translatedContent);
-  const recomputation = (checkId: MandatoryCheckId, check: AutomatedCheck): string | undefined => {
+  const recomputation = (checkId: MandatoryCheckId): string | undefined => {
     const structureFailure = (): string | undefined => {
       if (input.structureCodes === undefined) return 'the structural comparison could not run on the current files';
       const failing = [...input.structureCodes].filter((code) => STRUCTURE_CHECKS[code] === checkId);
@@ -711,14 +861,10 @@ export function checkGateRevision2(input: GateRevision2Input): GateRevision2Resu
         return input.translationText === undefined ? 'the translated Markdown is missing or not NFC' : undefined;
       case 'markdown-structure': case 'fenced-code-parity': case 'external-url-parity': case 'producer-in-page-anchors':
         return structureFailure();
-      case 'inline-code-parity': {
-        if (inline === undefined) return 'the translated Markdown could not be read';
-        if (inline.length === 0) return undefined;
-        const resolved = check.findingIds.length > 0
-          && check.findingIds.every((id) => findings.has(id) && findings.get(id)!.disposition.disposition !== 'open');
-        return resolved ? undefined
-          : `inline code spans differ in ${inline.length} section(s) (${inline.slice(0, 3).join('; ')}) and the differences are not linked to dispositioned findings`;
-      }
+      case 'inline-code-parity':
+        if (input.translatedContent === undefined) return 'the translated Markdown could not be read';
+        if (differences === undefined) return 'the heading structure differs, so sections cannot be paired';
+        return inlineFailed ? `${differences.length} inline code difference(s) are not each mapped to a relevant, valid finding (see the other errors)` : undefined;
       case 'safety-directive-coverage':
         return coverageFailed ? 'the inventory, its locations or the human-review set are incomplete or inconsistent (see the other errors)' : undefined;
       case 'evidence-schema':
@@ -746,7 +892,7 @@ export function checkGateRevision2(input: GateRevision2Input): GateRevision2Resu
     } else if (kind === 'repository-stage' && check.verification.type !== 'producer-command') {
       invalid(`the mandatory check "${checkId}" is reproduced by the producer repository validation and must reference a producer command.`);
     }
-    const failure = recomputation(checkId, check);
+    const failure = recomputation(checkId);
     if (failure !== undefined) {
       gateFailed(`the mandatory check "${checkId}" is recorded as pass, but the validator's recomputation fails: ${failure}. A recorded pass is a claim, not proof.`);
     }
@@ -755,32 +901,409 @@ export function checkGateRevision2(input: GateRevision2Input): GateRevision2Resu
   return { issues, independence, requiredHumanReview: [...required.keys()].sort() };
 }
 
+/** Eight upper-case hexadecimal digits of the SHA-256 of the NFC text: a content key, not a security hash. */
+const contentKey = (text: string): string => createHash('sha256').update(text.normalize('NFC'), 'utf8').digest('hex').slice(0, 8).toUpperCase();
+
 /**
- * Inline code parity per section: the ordered inline code spans of each section of the English and
- * translated Markdown, with sections delimited by headings (the heading line belongs to its section).
- * Returns one description per differing section; empty when they match. Parity is syntactic only: it
- * never shows that the prose around a command keeps its meaning.
+ * Assigns 1-based occurrence numbers per key in input order, so equal keys (repeated content, or the
+ * practically impossible collision of two content keys) still receive distinct identifiers.
  */
-export function inlineCodeDifferences(english: string, translated: string): string[] {
+function occurrences(keys: readonly string[]): number[] {
+  const seen = new Map<string, number>();
+  return keys.map((key) => {
+    const next = (seen.get(key) ?? 0) + 1;
+    seen.set(key, next);
+    return next;
+  });
+}
+
+// ---- Inline code differences ----------------------------------------------------------------
+
+export type InlineCodeDifferenceKind = 'MISSING' | 'ADDED' | 'REORDERED';
+
+/**
+ * One inline code span that differs between the English and translated Markdown of a section.
+ * MISSING: in English only. ADDED: in the translation only. REORDERED: in both, at a different
+ * position of the same section. A span moved to another section is MISSING in one and ADDED in the
+ * other, because parity is checked per section.
+ */
+export interface InlineCodeDifference {
+  /**
+   * `IC-S<section>-<kind>-<content key>-<occurrence>`. The section is the heading index (0 before the
+   * first heading); the occurrence counts the spans of that section with the same content key on the
+   * English side (MISSING, REORDERED) or the translated side (ADDED). The identifier depends only on
+   * the two files, never on the order or content of the evidence.
+   */
+  id: string;
+  kind: InlineCodeDifferenceKind;
+  section: number;
+  /** The span exactly as written, backtick delimiters included. */
+  text: string;
+  /** 1-based English line, for MISSING and REORDERED. */
+  sourceLine?: number;
+  /** 1-based translated line, for ADDED and REORDERED. */
+  translationLine?: number;
+  /** True when the dangerous-command detector recognizes a command or redirection in the span, even as a mention. */
+  commandRelated: boolean;
+}
+
+/** Pairs of equal items of a longest common subsequence, with a fixed tie-break, so the result is deterministic. */
+function commonSubsequence(a: readonly string[], b: readonly string[]): [number, number][] {
+  const table = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i -= 1) {
+    for (let j = b.length - 1; j >= 0; j -= 1) {
+      table[i]![j] = a[i] === b[j] ? table[i + 1]![j + 1]! + 1 : Math.max(table[i + 1]![j]!, table[i]![j + 1]!);
+    }
+  }
+  const pairs: [number, number][] = [];
+  let i = 0;
+  let j = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      pairs.push([i, j]);
+      i += 1;
+      j += 1;
+    } else if (table[i + 1]![j]! >= table[i]![j + 1]!) {
+      i += 1;
+    } else {
+      j += 1;
+    }
+  }
+  return pairs;
+}
+
+/** Inline code content without its backtick delimiters, with one CommonMark padding space removed. */
+function inlineCodeContent(span: string): string {
+  const content = span.replace(/^`+/, '').replace(/`+$/, '');
+  return /^ .*\S.* $/.test(content) ? content.slice(1, -1) : content;
+}
+
+/**
+ * Inline code parity per section (sections are delimited by headings; the heading line belongs to
+ * its section). Returns every individual difference, or `undefined` when the heading counts differ
+ * and sections cannot be paired. Repeated, missing, additional and reordered spans are identified
+ * individually. Parity is syntactic only: it never shows that the prose around a command keeps its
+ * meaning.
+ */
+export function computeInlineCodeDifferences(english: string, translated: string): InlineCodeDifference[] | undefined {
   const source = parseMarkdown(english);
   const target = parseMarkdown(translated);
-  if (source.headings.length !== target.headings.length) return ['the heading structure differs, so sections cannot be paired'];
-  const sections = (document: ReturnType<typeof parseMarkdown>): string[][] => {
-    const result: string[][] = Array.from({ length: document.headings.length + 1 }, () => []);
+  if (source.headings.length !== target.headings.length) return undefined;
+  const sections = (document: ReturnType<typeof parseMarkdown>): { text: string; line: number }[][] => {
+    const result: { text: string; line: number }[][] = Array.from({ length: document.headings.length + 1 }, () => []);
     for (const span of document.inlineCode) {
-      const index = document.headings.filter(({ line }) => line <= span.line).length;
-      result[index]!.push(span.text);
+      result[document.headings.filter(({ line }) => line <= span.line).length]!.push(span);
     }
     return result;
   };
-  const a = sections(source);
-  const b = sections(target);
-  const differences: string[] = [];
-  for (const [index, spans] of a.entries()) {
-    if (JSON.stringify(spans) !== JSON.stringify(b[index])) {
-      const heading = index === 0 ? 'before the first heading' : `English heading line ${source.headings[index - 1]!.line}`;
-      differences.push(`section ${index} (${heading}): ${spans.length} span(s) in English, ${b[index]!.length} in the translation`);
+  const englishSections = sections(source);
+  const translatedSections = sections(target);
+  const differences: InlineCodeDifference[] = [];
+  for (const [section, englishSpans] of englishSections.entries()) {
+    const translatedSpans = translatedSections[section]!;
+    const englishOccurrence = occurrences(englishSpans.map(({ text }) => contentKey(text)));
+    const translatedOccurrence = occurrences(translatedSpans.map(({ text }) => contentKey(text)));
+    const pairs = commonSubsequence(englishSpans.map(({ text }) => text), translatedSpans.map(({ text }) => text));
+    const matchedEnglish = new Set(pairs.map(([i]) => i));
+    const matchedTranslated = new Set(pairs.map(([, j]) => j));
+    const added = translatedSpans.map((_, j) => j).filter((j) => !matchedTranslated.has(j));
+    const make = (kind: InlineCodeDifferenceKind, text: string, occurrence: number, lines: Pick<InlineCodeDifference, 'sourceLine' | 'translationLine'>): InlineCodeDifference => ({
+      id: `IC-S${section}-${kind}-${contentKey(text)}-${occurrence}`, kind, section, text, ...lines,
+      commandRelated: analyzeShellText(inlineCodeContent(text), 'mention').length > 0,
+    });
+    for (const [i, span] of englishSpans.entries()) {
+      if (matchedEnglish.has(i)) continue;
+      // The same span unmatched on both sides of one section was moved: one REORDERED difference.
+      const moved = added.findIndex((j) => translatedSpans[j]!.text === span.text);
+      if (moved >= 0) {
+        const [j] = added.splice(moved, 1);
+        differences.push(make('REORDERED', span.text, englishOccurrence[i]!, { sourceLine: span.line, translationLine: translatedSpans[j!]!.line }));
+      } else {
+        differences.push(make('MISSING', span.text, englishOccurrence[i]!, { sourceLine: span.line }));
+      }
+    }
+    for (const j of added) {
+      differences.push(make('ADDED', translatedSpans[j]!.text, translatedOccurrence[j]!, { translationLine: translatedSpans[j]!.line }));
     }
   }
   return differences;
+}
+
+// ---- Dangerous-command detection (detector revision 1) --------------------------------------
+
+/** The detector revision that the evidence's `dangerousCommandSignals.detectorRevision` must name. */
+export const DANGEROUS_COMMAND_DETECTOR_REVISION = 1;
+
+/** Detector revision 1 rules and the code each contributes to a signal identifier. */
+export const DANGEROUS_COMMAND_RULES = {
+  'recursive-or-forced-deletion': 'RFD',
+  'file-removal': 'FRM',
+  'directory-removal': 'DRM',
+  'permission-change': 'PRM',
+  'ownership-change': 'OWN',
+  'destructive-overwrite': 'OVW',
+  'privileged-operation': 'PRV',
+  'risky-redirection': 'RDR',
+} as const;
+export type DangerousCommandRule = keyof typeof DANGEROUS_COMMAND_RULES;
+
+/**
+ * One potentially dangerous operation in an executable context of the translated Markdown. A signal
+ * is advisory: it is neither a violation nor a proof of danger, and mapping it to a directive proves
+ * traceability only, never that the surrounding prose is safe.
+ */
+export interface DangerousCommandSignal {
+  /**
+   * `DC1-<rule code>-<content key>-<occurrence>`: `DC1` is detector revision 1; the content key is
+   * taken from the context and the whitespace-normalized command text; the occurrence counts equal
+   * rule and key pairs in document order.
+   */
+  id: string;
+  rule: DangerousCommandRule;
+  context: 'fenced-code' | 'inline-code';
+  /** 1-based line of the translated Markdown. */
+  line: number;
+  /** The command text, whitespace-normalized. */
+  command: string;
+}
+
+/** Fence info words read as shell scripts. An unlabeled fence is read as shell: unknown content is never assumed safe. */
+const SHELL_FENCES = new Set(['', 'sh', 'bash', 'shell', 'zsh', 'dash', 'ksh', 'posix']);
+/** Fence info words of expected output, never executed. */
+const OUTPUT_FENCES = new Set(['text', 'txt', 'output', 'plaintext', 'plain', 'log']);
+/** Fence info words of terminal transcripts: only lines starting with a `$ ` prompt are commands. */
+const SESSION_FENCES = new Set(['console', 'shell-session', 'terminal']);
+const RESERVED_PREFIXES = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!', '{', 'time']);
+const NOT_A_COMMAND = new Set(['for', 'case', 'in', 'fi', 'done', 'esac', 'select', 'function', '}']);
+const PRIVILEGE_COMMANDS = new Set(['sudo', 'doas', 'su', 'pkexec', 'run0']);
+const HARMLESS_TARGETS = new Set(['/dev/null', '/dev/stdout', '/dev/stderr', '/dev/tty']);
+const REMOVAL_COMMANDS = new Set(['rm', 'rmdir', 'unlink', 'shred']);
+
+/**
+ * Masks quoted text with `_` so that a quoted example (`echo 'rm -rf x'`) never reads as a command,
+ * while a command substitution inside double quotes (`"$(rm x)"`) is still read; drops a trailing
+ * comment. Every kept character stays at its column, so a position in the mask is a position in the text.
+ */
+function maskShell(text: string): string {
+  let out = '';
+  let quote: "'" | '"' | undefined;
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i]!;
+    if (quote === "'") {
+      if (c === "'") quote = undefined;
+      out += c === "'" ? c : '_';
+      continue;
+    }
+    if (c === '\\' && i + 1 < text.length) {
+      // Unquoted, an escaped letter or digit stays itself (`\rm` still runs rm); any other escaped
+      // character, and every escape inside double quotes, is literal text.
+      out += quote === undefined && /[A-Za-z0-9]/.test(text[i + 1]!) ? ` ${text[i + 1]!}` : '__';
+      i += 1;
+      continue;
+    }
+    if (quote === '"') {
+      if (c === '"') {
+        quote = undefined;
+        out += c;
+      } else if (c === '$' && text[i + 1] === '(') {
+        let depth = 0;
+        let end = i + 1;
+        for (; end < text.length; end += 1) {
+          if (text[end] === '(') depth += 1;
+          if (text[end] === ')' && --depth === 0) break;
+        }
+        out += `$(${maskShell(text.slice(i + 2, end))})`;
+        i = end;
+      } else {
+        out += '_';
+      }
+      continue;
+    }
+    if (c === "'" || c === '"') {
+      quote = c;
+      out += c;
+    } else if (c === '#' && (i === 0 || /[\s;&|()]/.test(text[i - 1]!))) {
+      break;
+    } else {
+      out += c;
+    }
+  }
+  return out;
+}
+
+const REDIRECTION = /(?:[0-9]+|&)?(>>|>\||>)(&?)[ \t]*([^\s<>;&|()]*)/g;
+
+/**
+ * The detector rules that one logical shell line triggers. `mode` is `executable` for script code,
+ * `inline` for an inline code span (a span is executable only when its command has an operand, so
+ * `` `rm -i` `` in prose is a mention, not a signal), and `mention` for the command-relatedness of
+ * an inline difference (any recognized command or redirection counts).
+ */
+function analyzeShellText(text: string, mode: 'executable' | 'inline' | 'mention'): DangerousCommandRule[] {
+  const rules: DangerousCommandRule[] = [];
+  const masked = maskShell(text);
+  for (const segment of masked.split(/&&|\|\||(?<!>)\|(?!\|)|(?<![<>])&(?![>&])|[;()`\n]/)) {
+    // Truncating output redirection (`>`, or `>|`, which also overrides noclobber) to a file. Appending
+    // (`>>`), descriptor duplication (`2>&1`) and harmless devices (`/dev/null`) are not signals. As a
+    // mention, the operator alone counts.
+    let redirected = false;
+    const words = segment.replace(REDIRECTION, (_match, operator: string, duplicate: string, targetWord: string) => {
+      const truncating = operator !== '>>' && duplicate === '';
+      if (truncating && (mode === 'mention' || (targetWord !== '' && !HARMLESS_TARGETS.has(targetWord)))) redirected = true;
+      return ' ';
+    }).split(/\s+/).filter((word) => word !== '');
+    let index = 0;
+    const skipOptions = (withArgument: ReadonlySet<string>): void => {
+      while (index < words.length && words[index]!.startsWith('-') && words[index] !== '--') {
+        index += withArgument.has(words[index]!) ? 2 : 1;
+      }
+      if (words[index] === '--') index += 1;
+    };
+    while (index < words.length && RESERVED_PREFIXES.has(words[index]!)) index += 1;
+    if (index < words.length && NOT_A_COMMAND.has(words[index]!)) continue;
+    while (index < words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[index]!)) index += 1;
+    const found: DangerousCommandRule[] = [];
+    // Wrappers run the command that follows them.
+    for (;;) {
+      const word = words[index]?.split('/').pop();
+      if (word === undefined) break;
+      if (PRIVILEGE_COMMANDS.has(word)) {
+        found.push('privileged-operation');
+        index += 1;
+        if (word === 'su') break;
+        skipOptions(new Set(['-u', '-g', '-U', '-C', '-D', '-R', '-h', '-p', '-r', '-t']));
+      } else if (word === 'env') {
+        index += 1;
+        skipOptions(new Set(['-u', '-C', '-S']));
+        while (index < words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[index]!)) index += 1;
+      } else if (word === 'command' || word === 'builtin') {
+        if (words[index + 1] === '-v' || words[index + 1] === '-V') {
+          index = words.length;
+          break;
+        }
+        index += 1;
+      } else if (['exec', 'nohup', 'nice', 'xargs', 'timeout'].includes(word)) {
+        index += 1;
+        skipOptions(new Set(['-n', '-I', '-P', '-L', '-d', '-E', '-s', '-a', '-k', '-c']));
+        if (word === 'timeout' && index < words.length) index += 1;
+      } else {
+        break;
+      }
+    }
+    const command = words[index]?.split('/').pop();
+    const args = words.slice(index + 1);
+    const end = args.indexOf('--');
+    const flags = (end < 0 ? args : args.slice(0, end)).filter((word) => word.startsWith('-') && word !== '-');
+    const short = (letters: string): boolean => flags.some((flag) => /^-[A-Za-z]+$/.test(flag) && [...flag.slice(1)].some((letter) => letters.includes(letter)));
+    const long = (...names: string[]): boolean => flags.some((flag) => names.some((name) => flag === name || flag.startsWith(`${name}=`)));
+    switch (command) {
+      case 'rm':
+        found.push(short('rRf') || long('--recursive', '--force') ? 'recursive-or-forced-deletion' : 'file-removal');
+        break;
+      case 'unlink': case 'shred':
+        found.push('file-removal');
+        break;
+      case 'rmdir':
+        found.push('directory-removal');
+        break;
+      case 'find': {
+        const executes = args.some((word, at) => ['-exec', '-execdir', '-ok', '-okdir'].includes(word) && REMOVAL_COMMANDS.has(args[at + 1]?.split('/').pop() ?? ''));
+        if (args.includes('-delete') || executes) found.push('recursive-or-forced-deletion');
+        break;
+      }
+      case 'rsync':
+        found.push(flags.some((flag) => flag.startsWith('--delete') || flag === '--remove-source-files') ? 'recursive-or-forced-deletion' : 'destructive-overwrite');
+        break;
+      case 'chmod': case 'setfacl': case 'chacl':
+        found.push('permission-change');
+        break;
+      case 'chown': case 'chgrp':
+        found.push('ownership-change');
+        break;
+      case 'cp': case 'mv':
+        if (!short('n') && !long('--no-clobber') && !flags.includes('--update=none')) found.push('destructive-overwrite');
+        break;
+      case 'install': case 'truncate':
+        found.push('destructive-overwrite');
+        break;
+      case 'ln':
+        if (short('f') || long('--force')) found.push('destructive-overwrite');
+        break;
+      case 'dd':
+        if (args.some((word) => word.startsWith('of='))) found.push('destructive-overwrite');
+        break;
+      case 'tee':
+        if (!short('a') && !long('--append')) found.push('destructive-overwrite');
+        break;
+    }
+    if (redirected) found.push('risky-redirection');
+    // An inline span is a runnable command only when the command has an operand; a bare name or a
+    // name with options only is a mention in explanatory prose.
+    if (mode === 'inline' && !redirected && !args.some((word) => !word.startsWith('-'))) continue;
+    rules.push(...found);
+  }
+  return rules;
+}
+
+/**
+ * Dangerous-command detection, revision 1, over the translated Markdown: the text a learner reads and
+ * runs. Fenced code is byte-identical to English (a mandatory check) and inline code differences are
+ * tracked separately, so the translated side covers both files.
+ *
+ * Executable contexts: shell fences (`sh`, `bash`, `shell`, `zsh`, `dash`, `ksh`, `posix` or no info
+ * string), and the `$ ` prompt lines of terminal transcripts (`console`, `shell-session`, `terminal`);
+ * inline code spans whose command has an operand. Not executable: expected-output fences (`text`,
+ * `txt`, `output`, `plaintext`, `plain`, `log`), transcript lines without a prompt, fences in other
+ * languages, heredoc bodies, comments, quoted text and prose. The result is deterministic for the
+ * same text, and identifiers are unique by construction.
+ */
+export function detectDangerousCommands(translated: string): DangerousCommandSignal[] {
+  const document = parseMarkdown(translated);
+  const found: Omit<DangerousCommandSignal, 'id'>[] = [];
+  const add = (context: DangerousCommandSignal['context'], line: number, text: string, mode: 'executable' | 'inline'): void => {
+    const command = text.replace(/\s+/g, ' ').trim();
+    for (const rule of analyzeShellText(text, mode)) found.push({ rule, context, line, command });
+  };
+  // Fences and inline spans are visited in document order, so identifiers follow the document.
+  const events: { line: number; visit: () => void }[] = [];
+  for (const fence of document.fences) {
+    const info = (fence.info.split(/\s+/)[0] ?? '').toLowerCase();
+    if (OUTPUT_FENCES.has(info) || (!SHELL_FENCES.has(info) && !SESSION_FENCES.has(info))) continue;
+    events.push({
+      line: fence.line,
+      visit: () => {
+        const lines = fence.body.split('\n');
+        let heredoc: { delimiter: string } | undefined;
+        for (let index = 0; index < lines.length; index += 1) {
+          const line = fence.line + 1 + index;
+          let text = lines[index]!;
+          if (heredoc !== undefined) {
+            if (text.trim() === heredoc.delimiter) heredoc = undefined;
+            continue;
+          }
+          if (SESSION_FENCES.has(info)) {
+            const prompt = /^\s*\$ (.*)$/.exec(text);
+            if (prompt === null) continue;
+            text = prompt[1]!;
+          }
+          // A trailing backslash continues the command on the next line.
+          while (/(?<!\\)(?:\\\\)*\\$/.test(text) && index + 1 < lines.length) {
+            index += 1;
+            text = `${text.slice(0, -1)} ${lines[index]!}`;
+          }
+          add('fenced-code', line, text, 'executable');
+          // A heredoc body is data, not commands: skip it up to its delimiter. The operator is found
+          // outside quotes in the mask, and the delimiter is read from the text at the same column.
+          const at = maskShell(text).search(/(?<!<)<<(?!<)/);
+          const start = at < 0 ? null : /^<<-?[ \t]*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/.exec(text.slice(at));
+          if (start !== null) heredoc = { delimiter: start[2]! };
+        }
+      },
+    });
+  }
+  for (const span of document.inlineCode) events.push({ line: span.line, visit: () => add('inline-code', span.line, inlineCodeContent(span.text), 'inline') });
+  for (const event of events.sort((a, b) => a.line - b.line)) event.visit();
+  const keys = found.map(({ rule, context, command }) => `${DANGEROUS_COMMAND_RULES[rule]}-${contentKey(`${context}\n${command}`)}`);
+  const numbers = occurrences(keys);
+  return found.map((signal, index) => ({ id: `DC1-${keys[index]}-${numbers[index]}`, ...signal }));
 }

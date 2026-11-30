@@ -1,6 +1,6 @@
 # ADR 0001: Curriculum localization overlays
 
-Status: **Architectural direction approved; MVP 0.4-B infrastructure implemented; module overlay contract added by [Amendment 1](#amendment-1-module-overlays).** The schema, loader, validator, hash and synthetic tests exist (see [Implementation status](#implementation-status)). Reviewed `pt-BR` overlays exist for the three Foundations competencies and the Foundations track (see the curriculum contract). *This record originally stated that no real translation existed; that was true at MVP 0.4-B and has since changed.* **No translated module exists**, and consumer integration, creating real translated modules and Markdown rendering remain **not authorized**. *A bounded publication policy for AI-assisted module translations was approved later and is recorded in [Amendment 2](#amendment-2-bounded-publication-of-ai-assisted-module-translations); its implementation contract is proposed, not implemented.* *A risk-based gate revision 2 was later formalized as governance policy in [Amendment 3](#amendment-3-risk-based-publication-gate-revision-2) and aligned with its evidence schema in its section 10; it is not implemented, and gate revision 1 remains the only supported revision.*
+Status: **Architectural direction approved; MVP 0.4-B infrastructure implemented; module overlay contract added by [Amendment 1](#amendment-1-module-overlays).** The schema, loader, validator, hash and synthetic tests exist (see [Implementation status](#implementation-status)). Reviewed `pt-BR` overlays exist for the three Foundations competencies and the Foundations track (see the curriculum contract). *This record originally stated that no real translation existed; that was true at MVP 0.4-B and has since changed.* **No translated module exists**, and consumer integration, creating real translated modules and Markdown rendering remain **not authorized**. *A bounded publication policy for AI-assisted module translations was approved later and is recorded in [Amendment 2](#amendment-2-bounded-publication-of-ai-assisted-module-translations); its implementation contract is proposed, not implemented.* *A risk-based gate revision 2 was later formalized as governance policy in [Amendment 3](#amendment-3-risk-based-publication-gate-revision-2) and aligned with its evidence schema in its section 10; it is not implemented, and gate revision 1 remains the only supported revision.* *Implementation status update (2026-11-29, task L04-D8D): the preceding sentence describes the state when Amendment 3 was aligned. Since then the gate revision 2 evidence schema and the producer validator have been implemented, and the producer accepts gate revision 2 alongside gate revision 1; the Skill Tree consumer does not implement gate revision 2, no real translation publication is authorized, and gate revision 1 keeps its behavior. See [Amendment 3, section 11](#11-implementation-status-inline-code-differences-and-dangerous-command-signals-task-l04-d8d).*
 
 Numbering is local to this repository. Workspace-level records (for example the curriculum-contract ADR-0002 in the architecture register) are numbered independently.
 
@@ -155,6 +155,8 @@ Added after Amendment 2 (task L04-D7, 2026-11-29). Amendments 1 and 2, their imp
 **Status of this amendment.** The maintainer approved proceeding with the gate revision 2 architecture described here, and this amendment formalizes it as **governance policy**. Gate revision 2 is **not implemented**: the schema, the producer validator, the producer tests and the Skill Tree consumer support gate revision 1 only and reject `gateRevision: 2` as unsupported. Field names given below are **proposed** and are settled only by the implementation task. This amendment authorizes no publication, no publication record, no evidence file, no human-review result, no finding disposition, no content change and no consumer change. It does not establish that the Terminal File Operations (TFO) pilot satisfies gate revision 2, or gate revision 1.
 
 *Implementation note (added later, task L04-D8A): the evidence version 2 **schema** is now defined (`#/$defs/publicationEvidenceV2` and the strict dispatch `#/$defs/publicationEvidenceVersioned` in the localization schema) with synthetic schema tests; the [curriculum contract](../curriculum-contract.md#evidence-version-2-schema) is authoritative for its fields. The validator rules of gate revision 2 are not implemented: the producer validator still accepts evidence version 1 only and rejects `gateRevision: 2`, and the consumer is unchanged. No real version 2 evidence, human result, disposition or publication record exists.*
+
+*Implementation note (added later, task L04-D8D, 2026-11-29): the two notes above record the state at their dates. The current state is in [section 11](#11-implementation-status-inline-code-differences-and-dangerous-command-signals-task-l04-d8d): the gate revision 2 schema and producer validator are implemented; the consumer validator is not; no publication is authorized.*
 
 *Alignment note (added later, task L04-D8A.1, 2026-11-29): section 10 aligns this policy and the evidence version 2 schema after the incompatibilities found when implementing the validator (task L04-D8B, phase 0). It defines objective risk tiers, separates historical finding classifications from normalized impact, adds `not-a-defect` for test-coverage limitations, replaces the computed content-change trigger with whole-file invalidation, and specifies how an AI `FAIL` is resolved. Where section 10 differs from sections 3 to 6, section 10 governs. The validator is still not implemented.*
 
@@ -415,6 +417,48 @@ Rules: the normalized impact equals the finding's impact. On the `gate-revision-
 - **Limited independence** adds every `critical` directive to the human-review set (trigger 6).
 
 **Not changed by this section:** gate revision 1 and its evidence version 1, the producer validator, the Skill Tree, English or translated Markdown, translation metadata, the TFO findings and checklist, publication records and snapshot pins. Producer/consumer impact: the evidence version 2 shape changes before any consumer supports it and before any real version 2 evidence exists, so nothing deployed is affected. The update order of section 8 is unchanged.
+
+### 11. Implementation status, inline code differences and dangerous-command signals (task L04-D8D)
+
+Added 2026-11-29. Sections 1 to 10 and their notes are kept as written; this section records the later implementation state and the two validator rules added by task L04-D8D. It authorizes no evidence, human result, disposition, publication record, content change, consumer change, snapshot re-pin or deployment.
+
+#### 11.0 Implementation status
+
+| Element | Status |
+| --- | --- |
+| Gate revision 2 evidence schema (evidence version 2) | Implemented (tasks L04-D8A, L04-D8A.1, minimal additions in L04-D8D) |
+| Gate revision 2 producer validator | Implemented (task L04-D8B, producer commit `3aae6da`; extended by L04-D8D). The producer accepts `gateRevision: 2` with evidence version 2 and the `technical-gates` basis only. |
+| Gate revision 2 consumer validator (Skill Tree) | **Not implemented.** The consumer still treats `gateRevision: 2` as an unsupported revision (hard error). Until it is implemented and documented in a Skill Tree ADR amendment, no gate revision 2 record can be pinned (section 8, update order step 3). |
+| Gate revision 1 | Unchanged and still supported in both repositories. |
+| Real publication | **None authorized.** No real gate revision 2 evidence, human result, disposition or publication record exists, and the TFO pilot is not authorized for publication. |
+
+Implementing a validator rule is not an approval: passing it is technical eligibility only (layers A to C), never publication authorization (layer D).
+
+#### 11.1 Inline code differences
+
+The `inline-code-parity` check (section 2) previously accepted any difference once any dispositioned finding was listed on the check (finding A1 of the review of the gate revision 2 producer validator). That broad exception is withdrawn. Instead:
+
+- The validator computes each **individual** difference per section: a span missing in the translation, an additional span, or a span reordered within its section; a span moved to another section is one missing and one additional difference. Repeated spans are distinguished by occurrence.
+- Each difference has a deterministic identifier computed from the two bound files only (section, kind, a content key of the span and its occurrence). The evidence never stores the differences, only one mapping per difference.
+- Every difference needs exactly one mapping, to one finding and the safety directives whose locations contain it. Missing, extra and duplicate mappings are rejected.
+- The finding must be **relevant**: one of its recorded locations, or one of its safety directives, contains the difference. An unrelated finding never justifies a difference. Mapped directives must contain the difference and be referenced by the finding.
+- A finding that is open, `fixed` or `false-positive` while the difference is still present, a consumer finding and a test-coverage limitation never justify a difference.
+- A **command-related** difference (the span names a recognized command or a truncating redirection, even as a mention) additionally requires a finding with a safety impact, at least one mapped directive, and every mapped directive in the human-review set, where it needs a human `PASS`. An editorial finding never justifies it, and a finding reference alone is never proof of safety.
+
+Findings may record optional `locations` (line ranges in the whole bound files) for this purpose. They are not a per-paragraph binding and carry no hash: whole-file binding (section 10.4) is unchanged.
+
+#### 11.2 Dangerous-command detection
+
+Detection is a versioned, deterministic detector (revision 1) over the translated Markdown. Its rules are recursive or forced deletion, file removal, directory removal, permission change, ownership change, potentially destructive overwrite, privileged operation and truncating redirection. It reads executable contexts only (shell fences, prompt lines of terminal transcripts, and inline code spans whose command has an operand) and ignores expected-output fences, other languages, heredoc bodies, comments, quoted text and prose. Each signal has a deterministic identifier.
+
+- Detection stays **advisory**: a signal is not a violation and never makes a module publishable. A recorded advisory `signalCount` must agree with the detector.
+- The mandatory `safety-directive-coverage` check now also requires that every signal is either linked to at least one existing inventory directive or classified **not safety relevant** by a person, with a dated rationale. Unmapped signals, references to signals the detector does not produce, references to nonexistent directives, duplicate mappings and invalid decisions are rejected. A not-safety-relevant decision is invalid when it is not a person's decision, has an impossible date or a date after the publication decision, or concerns a signal located inside an inventory directive.
+- A signal-to-directive link proves **traceability, not semantic safety**. Whether the directive's translated prose keeps its meaning remains the subject of layers B and C.
+- A new detector revision changes signal identifiers and is an explicit evidence change: the evidence names `detectorRevision`, and an unsupported revision is rejected.
+
+**Limits.** Both rules are syntactic and line-based, using the producer's Markdown reader. The detector does not parse every shell construct (for example commands built from variables, aliases or `eval`), does not read fences in languages other than shell, and may report a quoted syntax example in inline code that has operands. These limits are disclosed, not hidden: a missed signal is a detector limitation, never evidence that a command is safe.
+
+**Not changed by this section:** gate revision 1 and its evidence version 1, the Skill Tree, English or translated Markdown, translation metadata, the TFO findings, inventory and checklist, publication records and snapshot pins. Producer/consumer impact: evidence version 2 gains two required lists in `automatedValidation` and an optional finding field before any consumer supports gate revision 2 and before any real version 2 evidence exists, so nothing deployed is affected. The consumer implementation must reproduce both rules, including detector revision 1 and its identifiers, with shared synthetic fixtures (section 8).
 
 ## Context
 
