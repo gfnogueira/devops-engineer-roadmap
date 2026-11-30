@@ -7,8 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { moduleSourceHash, moduleTranslationHash, publicationEvidenceHash } from '../scripts/localization-hash.js';
 import { parseMarkdown } from '../scripts/markdown-references.js';
 import {
-  CONSUMER_REPORT_CHECKS, CONSUMER_REPOSITORY, LOCALIZATION_HASH_VECTORS, PRODUCER_REPOSITORY, artifactHash, artifactPathProblem, consumerVerificationCommand,
-  resolvePublicationArtifact, type ConsumerReportCheckId,
+  CONSUMER_REPORT_CHECKS, CONSUMER_REPOSITORY, LOCALIZATION_HASH_VECTORS, PRODUCER_CHECKOUT_VARIABLE, PRODUCER_REPOSITORY, artifactHash, artifactPathProblem,
+  consumerRenderedHeadings, consumerVerificationCommand, resolvePublicationArtifact, type ConsumerReportCheckId,
 } from '../scripts/consumer-verification-report.js';
 import { MAX_SUPERSESSION_DEPTH } from '../scripts/publication-history.js';
 import {
@@ -192,9 +192,10 @@ function overlayV2(): Fixture {
 
 /**
  * A synthetic consumer verification report, as the consumer would produce it for the bound files at
- * PRODUCER_COMMIT. The rendered heading IDs stand in for the consumer's renderer: for this synthetic
- * Markdown they equal the producer's line-based anchors.
+ * PRODUCER_COMMIT. The rendered heading IDs stand in for the consumer's renderer: the lesson body
+ * without the module H1, which the consumer removes, with renderer slug numbering (section 14).
  */
+const renderedIds = (translation: string): string[] => consumerRenderedHeadings(translation).headings.map(({ id }) => id);
 function consumerReport(checkId: string, translation = TRANSLATED, translationHash = TRANSLATION): Fixture {
   return {
     reportVersion: 1, kind: 'consumer-verification-report', checkId,
@@ -207,7 +208,7 @@ function consumerReport(checkId: string, translation = TRANSLATED, translationHa
     hashVectors: LOCALIZATION_HASH_VECTORS.map(({ vectorId, input }) => ({
       vectorId, inputBase64: Buffer.from(input, 'utf8').toString('base64'), hash: moduleTranslationHash(input),
     })),
-    ...(checkId === 'consumer-rendered-anchors' ? { renderedHeadingIds: parseMarkdown(translation).headings.map(({ anchor }) => anchor) } : {}),
+    ...(checkId === 'consumer-rendered-anchors' ? { renderedHeadingIds: renderedIds(translation) } : {}),
   };
 }
 
@@ -1408,14 +1409,15 @@ describe('gate revision 2: consumer verification reports', () => {
     expectRejected(withReport(ANCHORS, (r) => { r.renderedHeadingIds = r.renderedHeadingIds.map((id: string) => id.normalize('NFD').replace(/\p{M}/gu, '')); }),
       'CONSUMER_REPORT_INVALID', 'the anchor target "#critérios-de-conclusão" of the bound translation is not among the rendered heading IDs');
     // The in-page link target of the translation.
-    expectRejected(withReport(ANCHORS, (r) => { r.renderedHeadingIds[1] = 'objetivos'; }), 'CONSUMER_REPORT_INVALID', '"#objetivos-de-aprendizagem"');
-    expectRejected(withReport(ANCHORS, (r) => { r.renderedHeadingIds.pop(); }), 'CONSUMER_REPORT_INVALID', 'but the bound translation has 4 headings');
+    expectRejected(withReport(ANCHORS, (r) => { r.renderedHeadingIds[0] = 'objetivos'; }), 'CONSUMER_REPORT_INVALID', '"#objetivos-de-aprendizagem"');
+    expectRejected(withReport(ANCHORS, (r) => { r.renderedHeadingIds.pop(); }), 'CONSUMER_REPORT_INVALID', 'but the consumer renders 3 headings of the bound translation (4 Markdown headings without the module H1');
     expectRejected(withReport(ANCHORS, (r) => { r.renderedHeadingIds[2] = r.renderedHeadingIds[1]; }), 'CONSUMER_REPORT_INVALID', 'repeated ID');
     // Only the anchors report carries rendered IDs.
     expectRejected(withReport(ANCHORS, (r) => { delete r.renderedHeadingIds; }), 'CONSUMER_REPORT_INVALID', 'consumerVerificationReport');
     expectRejected(withReport(COMPATIBILITY, (r) => { r.renderedHeadingIds = []; }), 'CONSUMER_REPORT_INVALID', 'consumerVerificationReport');
-    // Extra rendered IDs for unlinked headings are fine as long as every required target exists.
-    expectPublishable(withReport(ANCHORS, (r) => { r.renderedHeadingIds[2] = 'passos-renderizados'; }));
+    // A fabricated ID for an unlinked heading is rejected too (section 14): the IDs must be the rendered body.
+    expectRejected(withReport(ANCHORS, (r) => { r.renderedHeadingIds[1] = 'passos-renderizados'; }), 'CONSUMER_REPORT_INVALID',
+      'renderedHeadingIds[1] is "passos-renderizados", but the heading on line 7 renders as "passos"');
   });
 
   it('recomputes every shared hash vector with the producer algorithm', () => {
@@ -1448,6 +1450,120 @@ describe('gate revision 2: consumer verification reports', () => {
     expectRejected(withReport(ANCHORS, (r) => { r.kind = 'module-publication-evidence'; }), 'CONSUMER_REPORT_INVALID', 'consumerVerificationReport');
   });
 });
+
+describe('gate revision 2: consumer-rendered heading IDs (section 14)', () => {
+  const ANCHORS = 'consumer-rendered-anchors';
+  const reportOf = (s: Scenario): Fixture => s.reports[ANCHORS] as Fixture;
+  /** Append the same ordered headings (with a body line each) to both files; earlier lines are unchanged. */
+  const appended = (english: string[], translated: string[], edit: (s: Scenario) => void = () => {}): Scenario => {
+    const add = (text: string, headings: string[]): string => `${text}${headings.flatMap((h) => [h, '', 'Synthetic body.', '']).join('\n')}`;
+    const s = rebindFiles(scenario(), add(ENGLISH, english), add(TRANSLATED, translated));
+    edit(s);
+    return s;
+  };
+  const markdownIds = (translation: string): string[] => parseMarkdown(translation).headings.map(({ anchor }) => anchor);
+
+  it('excludes the Markdown module H1, which the consumer removes, and keeps every other heading in order', () => {
+    const { headings, h1Count } = consumerRenderedHeadings(TRANSLATED);
+    expect(h1Count).toBe(1);
+    expect(headings.map(({ line, level, id }) => [line, level, id])).toEqual([
+      [3, 2, 'objetivos-de-aprendizagem'], [7, 2, 'passos'], [20, 2, 'critérios-de-conclusão'],
+    ]);
+    expect(headings.map(({ id }) => id)).not.toContain('módulo-sintético');
+    expectPublishable(scenario());
+    // The former expectation: one ID per Markdown heading, the removed H1 included.
+    expectRejected(withReportIds(scenario(), markdownIds(TRANSLATED)), 'CONSUMER_REPORT_INVALID',
+      'renderedHeadingIds has 4 entries, but the consumer renders 3 headings of the bound translation (4 Markdown headings without the module H1, which the consumer removes)');
+  });
+
+  it('reproduces the L04-D8E-C mismatch: 30 Markdown headings render as 29 heading IDs', () => {
+    const levels = Array.from({ length: 26 }, (_, i) => '#'.repeat(2 + (i % 3)));
+    const s = appended(levels.map((l, i) => `${l} Synthetic section ${i + 1}`), levels.map((l, i) => `${l} Seção sintética ${i + 1}`));
+    expect(parseMarkdown(s.translation).headings).toHaveLength(30);
+    expect(reportOf(s).renderedHeadingIds).toHaveLength(29);
+    expectPublishable(s);
+    const result = expectRejected(withReportIds(s, markdownIds(s.translation)), 'CONSUMER_REPORT_INVALID',
+      'renderedHeadingIds has 30 entries, but the consumer renders 29 headings of the bound translation (30 Markdown headings without the module H1');
+    expect(messages(result.errors)).toContain('renderedHeadingIds[29] "seção-sintética-26" has no rendered heading of the bound translation');
+  });
+
+  it('requires the exact rendered IDs in order: wrong, reordered, missing and fabricated IDs are rejected', () => {
+    expectRejected(withReportIds(scenario(), ['passos', 'objetivos-de-aprendizagem', 'critérios-de-conclusão']), 'CONSUMER_REPORT_INVALID',
+      'renderedHeadingIds[0] is "passos", but the heading on line 3 renders as "objetivos-de-aprendizagem"');
+    expectRejected(withReportIds(scenario(), ['objetivos-de-aprendizagem', 'critérios-de-conclusão']), 'CONSUMER_REPORT_INVALID',
+      'renderedHeadingIds has no entry 2 for the heading on line 20, which the consumer renders as "critérios-de-conclusão"');
+    expectRejected(withReportIds(scenario(), [...renderedIds(TRANSLATED), 'inventado']), 'CONSUMER_REPORT_INVALID',
+      'renderedHeadingIds[3] "inventado" has no rendered heading of the bound translation; a fabricated ID never satisfies the check');
+    expectRejected(withReportIds(scenario(), ['objetivos-de-aprendizagem', 'objetivos-de-aprendizagem', 'critérios-de-conclusão']), 'CONSUMER_REPORT_INVALID',
+      'contains an empty or repeated ID "objetivos-de-aprendizagem"');
+    expectRejected(withReportIds(scenario(), ['objetivos-de-aprendizagem', '', 'critérios-de-conclusão']), 'CONSUMER_REPORT_INVALID', 'empty or repeated ID ""');
+    // A synthetic ID for the removed H1 is not part of the rendered body.
+    expectRejected(withReportIds(scenario(), ['módulo-sintético', ...renderedIds(TRANSLATED)]), 'CONSUMER_REPORT_INVALID', 'has 4 entries');
+  });
+
+  it('numbers a heading that repeats the removed H1 as the renderer does, without a suffix', () => {
+    const s = rebindTranslation(scenario(), withLine(TRANSLATED, 7, '## Módulo sintético'));
+    expect(reportOf(s).renderedHeadingIds).toEqual(['objetivos-de-aprendizagem', 'módulo-sintético', 'critérios-de-conclusão']);
+    expectPublishable(s);
+    // Numbering that counts the removed H1 is not what the consumer renders.
+    expectRejected(withReportIds(s, ['objetivos-de-aprendizagem', 'módulo-sintético-1', 'critérios-de-conclusão']), 'CONSUMER_REPORT_INVALID',
+      'renderedHeadingIds[1] is "módulo-sintético-1", but the heading on line 7 renders as "módulo-sintético"');
+  });
+
+  it('follows renderer slug collisions and rejects a target that the collision moves to another heading', () => {
+    expect(consumerRenderedHeadings('# T\n\n## A\n\n## A\n\n## A-1\n\n## A\n').headings.map(({ id }) => id)).toEqual(['a', 'a-1', 'a-1-1', 'a-2']);
+    // An unlinked repetition renders with a suffix and is accepted.
+    const repeated = appended(['## Review', '## Review'], ['## Revisão', '## Revisão']);
+    expect(reportOf(repeated).renderedHeadingIds.slice(3)).toEqual(['revisão', 'revisão-1']);
+    expectPublishable(repeated);
+    // "#revisão-1" names the heading "Revisão-1" for the producer, but the renderer gives that ID to the
+    // second "Revisão" and renders "Revisão-1" as "revisão-1-1": the link would land on the wrong heading.
+    const moved = appended(['## Review', '## Review', '## Review-1'], ['## Revisão', '## Revisão', '## Revisão-1'], (s) => {
+      const next = `${s.translation}Veja a [revisão](#revisão-1).\n`;
+      Object.assign(s, rebindFiles(s, s.english, next));
+    });
+    expect(reportOf(moved).renderedHeadingIds.slice(3)).toEqual(['revisão', 'revisão-1', 'revisão-1-1']);
+    expectRejected(moved, 'CONSUMER_REPORT_INVALID',
+      'the anchor target "#revisão-1" identifies the heading on line 31, which the consumer renders as "revisão-1-1" because of a heading-slug collision');
+  });
+
+  it('keeps accented heading IDs and drops tabs as the renderer does', () => {
+    expect(renderedIds(TRANSLATED)).toContain('critérios-de-conclusão');
+    expect(consumerRenderedHeadings('# T\n\n## Ação\tJá\n\n## Ação  Já\n').headings.map(({ id }) => id)).toEqual(['açãojá', 'ação--já']);
+    expectRejected(withReportIds(scenario(), renderedIds(TRANSLATED).map((id) => id.normalize('NFD').replace(/\p{M}/gu, ''))),
+      'CONSUMER_REPORT_INVALID', 'renderedHeadingIds[2] is "criterios-de-conclusao", but the heading on line 20 renders as "critérios-de-conclusão"');
+  });
+
+  it('rejects a required anchor that only the removed H1 or no heading provides', () => {
+    const toH1 = rebindTranslation(scenario(), withLine(TRANSLATED, 22, 'Volte aos [objetivos](#objetivos-de-aprendizagem) ou ao [início](#módulo-sintético).'));
+    expectRejected(toH1, 'CONSUMER_REPORT_INVALID', 'the anchor target "#módulo-sintético" of the bound translation is not among the rendered heading IDs');
+    // Adding the H1 ID to the report does not help: the consumer removes that heading.
+    expectRejected(withReportIds(toH1, ['módulo-sintético', ...renderedIds(TRANSLATED)]), 'CONSUMER_REPORT_INVALID',
+      'the anchor target "#módulo-sintético" identifies the module H1 on line 1, which the consumer removes');
+    // The mapped objectives and completion-criteria anchors are required targets too.
+    expectRejected(withReportIds(scenario(), ['objetivos-de-aprendizagem', 'passos', 'criterios']), 'CONSUMER_REPORT_INVALID',
+      'the anchor target "#critérios-de-conclusão" of the bound translation is not among the rendered heading IDs');
+  });
+
+  it('keeps the local producer checkout out of the command identity', () => {
+    expect(PRODUCER_CHECKOUT_VARIABLE).toBe('PUBLICATION_PRODUCER_CHECKOUT');
+    const prefixed = `${PRODUCER_CHECKOUT_VARIABLE}=/synthetic/checkout ${consumerVerificationCommand('pt-BR', 'a', ANCHORS)}`;
+    const s = scenario((e) => { e.automatedValidation.mandatory.find((c: Fixture) => c.checkId === ANCHORS).verification.command = prefixed; });
+    reportOf(s).command.text = prefixed;
+    const result = expectRejected(s, 'CONSUMER_REPORT_BINDING_MISMATCH', 'An arbitrary command never establishes a consumer check');
+    expect(messages(result.errors)).toContain(`command "${prefixed}" is not the consumer verification command`);
+    // A report records only the producer commit it read; it has no field claiming a snapshot import.
+    const claim = scenario();
+    reportOf(claim).importedIntoSnapshot = true;
+    expectRejected(claim, 'CONSUMER_REPORT_INVALID', 'consumerVerificationReport');
+  });
+});
+
+/** The scenario with the anchors report's rendered heading IDs replaced. */
+function withReportIds(s: Scenario, ids: string[]): Scenario {
+  (s.reports['consumer-rendered-anchors'] as Fixture).renderedHeadingIds = ids;
+  return s;
+}
 
 describe('gate revision 2: publication artifacts on disk', () => {
   const loadArtifacts = async (root: string) => (await import('../scripts/validate-localization.js')).loadPublicationEvidence(root);

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
 import { textHash } from './localization-hash.js';
-import { parseMarkdown } from './markdown-references.js';
+import { headingAnchor, parseMarkdown } from './markdown-references.js';
 
 /**
  * Consumer verification reports and restricted artifact references for gate revision 2 (ADR 0001,
@@ -13,7 +13,8 @@ import { parseMarkdown } from './markdown-references.js';
  * This module reads that report and verifies everything the producer can establish without running
  * the consumer: the artifact path and hash, the report version, the repositories and commits, the
  * module identity, the whole-file hashes (also against the files at the named producer commit), the
- * command, the declared version support, the hash vectors and the rendered anchor targets.
+ * command, the declared version support, the hash vectors, the rendered heading IDs of the lesson
+ * body (the module H1 excluded, section 14) and the rendered anchor targets.
  *
  * It never establishes that the consumer really ran, that the consumer commit exists or contains
  * what the report claims, or that the rendered heading IDs and hashes were computed by the consumer
@@ -36,10 +37,16 @@ export const PUBLICATION_ARTIFACTS_DIRECTORY = 'artifacts';
 export const publicationArtifactsPrefix = (locale: string): string =>
   `curriculum/locales/${locale}/publication/${PUBLICATION_ARTIFACTS_DIRECTORY}/`;
 
+/** Consumer environment variable naming a local producer checkout to verify instead of the pinned snapshot (section 14.4). */
+export const PRODUCER_CHECKOUT_VARIABLE = 'PUBLICATION_PRODUCER_CHECKOUT';
+
 /**
- * The one consumer verification command a report may record, fixed by module and check. It reads
- * the producer content from the consumer's pinned snapshot, so it takes no producer path. An
- * arbitrary command (for example `true`) never satisfies the contract.
+ * The one consumer verification command a report may record, fixed by module and check. An
+ * arbitrary command (for example `true`) never satisfies the contract. The producer content it
+ * reads is execution context, not command identity: by default the consumer's pinned snapshot, or a
+ * local producer checkout named by the environment variable {@link PRODUCER_CHECKOUT_VARIABLE}
+ * (section 14.4). Neither appears in the command text; the report's `producer.commit` names the
+ * commit actually read, and the producer verifies the bound files at that commit.
  */
 export const consumerVerificationCommand = (locale: string, id: string, checkId: ConsumerReportCheckId): string =>
   `npm run verify:publication -- --locale ${locale} --module ${id} --check ${checkId}`;
@@ -181,6 +188,42 @@ interface ConsumerVerificationReport {
   renderedHeadingIds?: string[];
 }
 
+/** One heading of the lesson body as the consumer renders it (ADR 0001, Amendment 3, section 14). */
+export interface ConsumerRenderedHeading {
+  /** 1-based line of the heading in the bound translation. */
+  line: number;
+  level: number;
+  text: string;
+  /** The heading ID the consumer's renderer assigns: base slug plus `-1`, `-2`, ... on a collision. */
+  id: string;
+}
+
+/**
+ * The headings of the consumer-rendered lesson body, recomputed from the bound translation, and the
+ * number of level-1 headings in it. The consumer removes the module's single Markdown H1 before
+ * heading IDs are assigned (its page renders the competency title instead), so the H1 is excluded
+ * and never consumes a slug. Every other heading is kept in document order. IDs follow the
+ * renderer: the base slug is {@link headingAnchor} of the text without tab characters (the renderer
+ * drops tabs, while the producer's line-based anchor turns them into `-`), and a slug already taken
+ * by an earlier rendered heading receives the next free numeric suffix of its base slug. Nothing is
+ * synthesized for the removed H1.
+ */
+export function consumerRenderedHeadings(translated: string): { headings: ConsumerRenderedHeading[]; h1Count: number } {
+  const all = parseMarkdown(translated).headings;
+  const occurrences = new Map<string, number>();
+  const headings = all.filter(({ level }) => level !== 1).map(({ line, level, text }) => {
+    const base = headingAnchor(text.replace(/\t/g, ''));
+    let id = base;
+    while (occurrences.has(id)) {
+      occurrences.set(base, occurrences.get(base)! + 1);
+      id = `${base}-${occurrences.get(base)!}`;
+    }
+    occurrences.set(id, 0);
+    return { line, level, text, id };
+  });
+  return { headings, h1Count: all.length - headings.length };
+}
+
 /**
  * The anchor targets that the consumer's rendered heading IDs must contain, recomputed from the
  * bound translation: every in-page link target and the translated objectives and completion-criteria
@@ -314,22 +357,58 @@ export function checkConsumerReport(input: ConsumerReportInput): ConsumerReportI
     if (vector.hash !== expected) invalid(`hash vector "${vectorId}" reports ${vector.hash}; the producer's canonical algorithm gives ${expected}.`);
   }
 
-  // 7. Rendered anchors: every required target must be a rendered heading ID.
+  // 7. Rendered anchors (section 14): the IDs must be exactly the consumer-rendered lesson body, the
+  // module H1 excluded, and every required target must identify the heading it targets.
   if (checkId === 'consumer-rendered-anchors') {
     const rendered = report.renderedHeadingIds ?? [];
     if (input.translatedContent === undefined) {
       invalid('the bound translation could not be read, so the required anchor targets cannot be recomputed.');
     } else {
-      const headings = parseMarkdown(input.translatedContent).headings.length;
-      if (rendered.length !== headings) invalid(`renderedHeadingIds has ${rendered.length} entries, but the bound translation has ${headings} headings.`);
+      const { headings: expected, h1Count } = consumerRenderedHeadings(input.translatedContent);
+      const markdownHeadings = expected.length + h1Count;
+      if (h1Count !== 1) {
+        invalid(`the bound translation has ${h1Count} level-1 headings; the consumer removes exactly one module H1, so the rendered headings cannot be recomputed.`);
+      }
+      if (rendered.length !== expected.length) {
+        invalid(`renderedHeadingIds has ${rendered.length} entries, but the consumer renders ${expected.length} headings of the bound translation (${markdownHeadings} Markdown headings without the module H1, which the consumer removes).`);
+      }
       const seen = new Set<string>();
       for (const headingId of rendered) {
         if (headingId === '' || seen.has(headingId)) invalid(`renderedHeadingIds contains an empty or repeated ID "${headingId}"; rendered IDs are unique.`);
         seen.add(headingId);
       }
+      for (let index = 0; index < Math.max(rendered.length, expected.length); index += 1) {
+        const actual = rendered[index];
+        const heading = expected[index];
+        if (heading === undefined) {
+          invalid(`renderedHeadingIds[${index}] "${actual}" has no rendered heading of the bound translation; a fabricated ID never satisfies the check.`);
+        } else if (actual === undefined) {
+          invalid(`renderedHeadingIds has no entry ${index} for the heading on line ${heading.line}, which the consumer renders as "${heading.id}".`);
+        } else if (actual !== heading.id) {
+          invalid(`renderedHeadingIds[${index}] is "${actual}", but the heading on line ${heading.line} renders as "${heading.id}".`);
+        }
+      }
       if (input.headingMapping === undefined) invalid('the objectives and completion-criteria headings could not be mapped, so their anchors cannot be verified.');
+      const anchors = parseMarkdown(input.translatedContent).anchors;
+      const idByLine = new Map(expected.map(({ line, id }) => [line, id]));
       for (const target of requiredAnchorTargets(input.translatedContent, input.headingMapping)) {
-        if (!seen.has(target)) invalid(`the anchor target "#${target}" of the bound translation is not among the rendered heading IDs.`);
+        if (!seen.has(target)) {
+          invalid(`the anchor target "#${target}" of the bound translation is not among the rendered heading IDs.`);
+          continue;
+        }
+        // The producer resolves a target to one heading by its line-based anchor; the consumer must
+        // render that same heading with that ID, or the link would land elsewhere or nowhere.
+        const lines = anchors.get(target) ?? [];
+        if (lines.length !== 1) {
+          invalid(`the anchor target "#${target}" identifies ${lines.length} headings of the bound translation, so its rendered heading cannot be determined.`);
+          continue;
+        }
+        const renderedId = idByLine.get(lines[0]!);
+        if (renderedId === undefined) {
+          invalid(`the anchor target "#${target}" identifies the module H1 on line ${lines[0]}, which the consumer removes; no rendered heading has that ID.`);
+        } else if (renderedId !== target) {
+          invalid(`the anchor target "#${target}" identifies the heading on line ${lines[0]}, which the consumer renders as "${renderedId}" because of a heading-slug collision.`);
+        }
       }
     }
   }

@@ -162,6 +162,8 @@ Added after Amendment 2 (task L04-D7, 2026-11-29). Amendments 1 and 2, their imp
 
 *Implementation note (added later, task L04-D8E-B, 2026-11-30): [section 13](#13-historical-findings-and-superseded-evidence-task-l04-d8e-b) adds a hash-bound historical finding register, an explicit `supersedes` reference to earlier evidence, and the producer validation of finding continuity across both. The real TFO historical findings are not transcribed or verified, the consumer side is not implemented, and no publication is authorized.*
 
+*Implementation note (added later, task L04-D8E-C, 2026-11-30): [section 14](#14-consumer-rendered-heading-ids-and-local-producer-checkouts-task-l04-d8e-c) corrects the rendered-heading rule of section 12.4 to the lesson body the consumer actually renders (the module H1 removed, renderer slug numbering) and clarifies that a report may be produced from a local producer checkout. It changes no schema and authorizes nothing.*
+
 *Alignment note (added later, task L04-D8A.1, 2026-11-29): section 10 aligns this policy and the evidence version 2 schema after the incompatibilities found when implementing the validator (task L04-D8B, phase 0). It defines objective risk tiers, separates historical finding classifications from normalized impact, adds `not-a-defect` for test-coverage limitations, replaces the computed content-change trigger with whole-file invalidation, and specifies how an AI `FAIL` is resolved. Where section 10 differs from sections 3 to 6, section 10 governs. The validator is still not implemented.*
 
 **Scope.** `technical-gates` publication of `pt-BR` module translations (Amendment 2). The `human-review` basis, the version 1 `reviewed` path, and competency and track overlays are unchanged.
@@ -621,6 +623,52 @@ A missing, unsupported, malformed, foreign, linked or modified register, source 
 - The consumer must reproduce these rules, including the register schema, the module-scoped artifact paths, the supersession bound and cycle detection, with shared synthetic fixtures, before any gate revision 2 record with history is pinned (section 8). Update order: (1) this producer contract; (2) the consumer work of section 12.7, step (2), extended with these rules and documented in a Skill Tree ADR amendment; (3) a TFO register, if the maintainer requires one, with its human fidelity confirmation; (4) onward as in section 8.
 
 **Not changed by this section:** the Skill Tree, English or translated Markdown, translation metadata, the TFO evidence, findings, inventory and checklist, the human spot-check checklist, publication records, snapshot pins and CI workflows.
+
+### 14. Consumer-rendered heading IDs and local producer checkouts (task L04-D8E-C)
+
+Added 2026-11-30. Sections 1 to 13 are kept as written. This section corrects one rule of section 12.4 and clarifies one point of section 12.1. It authorizes no evidence, report, human result, disposition, publication record, content change, consumer change, snapshot re-pin or deployment. The [curriculum contract](../curriculum-contract.md#consumer-verification-reports) is authoritative for the exact rule.
+
+#### 14.1 Problem
+
+Section 12.4 required `renderedHeadingIds` to have one entry per heading of the bound translation. The consumer never renders one of them: its Markdown guard removes the module's single H1, because the lesson page renders the competency title as its own H1. The TFO translation has 30 Markdown headings and the consumer renders 29, so a faithful report could never pass, and a report that passed would have had to list an ID the consumer does not render.
+
+#### 14.2 Confirmed consumer behavior
+
+Inspected at Skill Tree commit `29b4912e07c47f3e34e44cb60ab2c2436c5f6de6` and confirmed by rendering synthetic Markdown with its lesson renderer:
+
+- The guard (`lessonGuardPlugin`) removes the level-1 heading from the Markdown tree and rejects a second H1. Heading IDs are assigned afterwards, so the removed H1 **never consumes a slug**: after `# Same`, the heading `## Same` renders as `same`, not `same-1`.
+- Every other heading is rendered, in document order, with the renderer's slug: the heading text lowercased, keeping letters (accents included), combining marks, digits, `_`, `-` and spaces, each space becoming `-`, and tab characters dropped. A slug already taken by an earlier rendered heading receives the next free numeric suffix of its base slug (`## A`, `## A`, `## A-1` render as `a`, `a-1`, `a-1-1`).
+- `validateLessonAnchors` checks that each competency anchor and link target is among the rendered IDs.
+
+Subtracting one from the heading count is therefore not sufficient: the numbering of the remaining headings also changes when one of them repeats the H1 text.
+
+#### 14.3 Decision
+
+The producer recomputes the rendered lesson body from the bound translation: every heading except the module H1, in document order, with the renderer's slug and collision numbering. The report must list exactly those IDs, in that order. A missing, extra, reordered, repeated, empty or different ID fails the check, and so does a fabricated ID for an unlinked heading, which section 12.4 had allowed. No ID is synthesized for the removed H1. Each required anchor target (every in-page link target and the translated objectives and completion-criteria anchors) must also be rendered on the heading the producer resolves it to. A target that resolves to the H1, or that a slug collision moves to a different heading, fails. No mandatory anchor rule is weakened. A translation without exactly one H1 cannot be compared and fails closed.
+
+The producer's own line-based anchors (curriculum contract, [Heading anchors](../curriculum-contract.md#heading-anchors)) are unchanged: they still reject a link to a repeated anchor and still generate no numeric suffix. The renderer's numbering is used only to predict the consumer's rendered IDs. If the producer's prediction ever diverges from the renderer, a faithful report fails closed. It is never accepted on the consumer's word.
+
+#### 14.4 Local producer checkout
+
+Section 12.1 already states that a report can be produced from a local producer checkout. This clarifies the execution contract for the consumer command, which is still not implemented:
+
+- The consumer may read the producer content from a local producer checkout named by the environment variable `PUBLICATION_PRODUCER_CHECKOUT` instead of its pinned snapshot. The variable is execution context. It is not part of the command identity: the recorded command stays exactly `npm run verify:publication -- --locale <locale> --module <module-id> --check <checkId>`, and a command that includes the variable does not match.
+- `producer.commit` records the commit actually read. The producer verifies that this commit contains the English and translated files with the bound hashes, as before.
+- The report makes no claim that the content was imported into the published snapshot. It has no such field, and an unknown field is rejected. Producing a report requires no publication approval, no push and no snapshot re-pin.
+
+No schema change was needed.
+
+#### 14.5 Not publication authorization
+
+The corrected rule changes which reports are consistent, not what a report means. A verified report is still layer A evidence for one check only (section 12.6). It does not authorize publication, does not replace layers B to D, and does not satisfy the explicit maintainer decision of section 1.
+
+#### 14.6 Compatibility
+
+- Gate revision 1 and evidence version 1 are unchanged and never read reports.
+- Report version 1 keeps its shape. Only the producer's derived expectation for `renderedHeadingIds` changes. No real report exists, so no stored artifact is invalidated.
+- The consumer command of section 12.7, step (2), must emit the IDs its renderer produced for the lesson body, without the H1, and must not add the checkout path to the command text.
+
+**Not changed by this section:** the schema, the Skill Tree, English or translated Markdown, translation metadata, the TFO evidence, findings, inventory and checklist, publication records, snapshot pins and CI workflows.
 
 ## Context
 

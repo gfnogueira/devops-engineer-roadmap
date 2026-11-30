@@ -919,3 +919,27 @@ describe('gate revision 1 is unaffected by gate revision 2 historical traceabili
     expect(codes(result.errors)).not.toContain('HISTORICAL_FINDING_DISCONTINUITY');
   });
 });
+
+describe('gate revision 1 is unaffected by gate revision 2 rendered-heading verification', () => {
+  it('publishes a gate revision 1 record whose heading repeats the module H1, next to an H1-inclusive report it never reads', () => {
+    for (const basis of ['technical-gates', 'human-review'] as const) {
+      const translation = TRANSLATED.replace('## Passos', '## Módulo sintético');
+      const next = moduleTranslationHash(translation);
+      const s = scenario(basis);
+      s.overlay = JSON.parse(JSON.stringify(s.overlay).replaceAll(TRANSLATION, next));
+      s.evidence = JSON.parse(JSON.stringify(s.evidence).replaceAll(TRANSLATION, next));
+      const text = json(s.evidence);
+      s.overlay.publication.evidence.hash = publicationEvidenceHash(text);
+      // A synthetic report listing the removed H1 and counting it in the slug numbering: revision 1 ignores it.
+      const report = { reportVersion: 1, renderedHeadingIds: ['módulo-sintético', 'objetivos-de-aprendizagem', 'módulo-sintético-1', 'critérios-de-conclusão'] };
+      const result = validateLocalizationOverlays(
+        [overlayFile(s.overlay)], { ...CATALOG, modules: [{ ...CANONICAL, markdown: s.english }] },
+        { strictTranslations: true, readProducerFile: () => undefined }, [translatedFile(translation)],
+        [{ file: EVIDENCE_PATH, locale: 'pt-BR', id: 'a', text }],
+        [{ file: 'curriculum/locales/pt-BR/publication/artifacts/a-consumer-rendered-anchors.json', bytes: new TextEncoder().encode(`${json(report)}`) }],
+      );
+      expect(result.errors).toEqual([]);
+      expect(result.eligibility[0]).toMatchObject({ publishable: true, basis, localizationVersion: 2 });
+    }
+  });
+});
