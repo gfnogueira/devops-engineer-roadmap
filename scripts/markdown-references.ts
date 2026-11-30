@@ -35,9 +35,18 @@ export interface MarkdownFence {
   line: number;
 }
 
+export interface MarkdownInlineCode {
+  /** The code span exactly as written, backtick delimiters included. */
+  text: string;
+  /** 1-based line number. */
+  line: number;
+}
+
 export interface MarkdownDocument {
   /** Every ATX heading outside fenced code, in document order. */
   headings: MarkdownHeading[];
+  /** Every inline code span outside fenced code, in document order. Spans never cross lines. */
+  inlineCode: MarkdownInlineCode[];
   /** Every fenced code block, in document order. An unclosed block runs to the end of the file. */
   fences: MarkdownFence[];
   /** Sorted distinct `http`, `https` and `mailto` destinations found outside fenced code. */
@@ -79,6 +88,7 @@ export function parseMarkdown(source: string): MarkdownDocument {
   const anchors = new Map<string, number[]>();
   const links: MarkdownLink[] = [];
   const headings: MarkdownHeading[] = [];
+  const inlineCode: MarkdownInlineCode[] = [];
   const fences: MarkdownFence[] = [];
   const urls = new Set<string>();
   let fence: string | undefined;
@@ -119,7 +129,10 @@ export function parseMarkdown(source: string): MarkdownDocument {
     }
 
     // Blank out code spans, keeping columns, so example links inside them are not checked.
-    const prose = text.replace(INLINE_CODE, (span) => ' '.repeat(span.length));
+    const prose = text.replace(INLINE_CODE, (span) => {
+      inlineCode.push({ text: span, line });
+      return ' '.repeat(span.length);
+    });
     for (const match of prose.matchAll(INLINE_LINK)) {
       const raw = match[1] ?? '';
       const target = raw.startsWith('<') ? raw.slice(1, -1) : raw;
@@ -131,7 +144,7 @@ export function parseMarkdown(source: string): MarkdownDocument {
   });
   if (fence !== undefined) fences.push({ info: fenceInfo, body: fenceBody.join('\n'), line: fenceLine! });
   return {
-    headings, fences, externalUrls: [...urls].sort(), anchors, links,
+    headings, inlineCode, fences, externalUrls: [...urls].sort(), anchors, links,
     unclosedFence: fence === undefined ? undefined : fenceLine,
   };
 }

@@ -6,6 +6,7 @@ import {
   competencySourceHash, moduleSourceHash, moduleTranslationHash, publicationEvidenceHash, trackSourceHash,
 } from './localization-hash.js';
 import { parseMarkdown, type MarkdownDocument } from './markdown-references.js';
+import { checkGateRevision2, isCalendarDate, type PublicationEvidenceV2 } from './publication-gate-revision-2.js';
 
 /** Locale directory names under `curriculum/locales/` accepted by the localization contract. */
 export const SUPPORTED_LOCALES: readonly string[] = ['pt-BR'];
@@ -44,6 +45,18 @@ export const GATE_REQUIREMENTS: Readonly<Record<number, Readonly<Record<Publicat
     },
     'human-review': { required: ['structuralValidation', 'humanTranslationReview'], forbidden: [] },
   },
+};
+
+/**
+ * Every supported gate revision, the only evidence version it accepts and the bases it is defined
+ * for. Revision 1 keeps its gate table above unchanged. Revision 2 (ADR 0001, Amendment 3) applies
+ * to `technical-gates` only, with evidence version 2; its rules are in publication-gate-revision-2.ts.
+ * Any other revision, a basis a revision does not define and a mismatched evidence version are
+ * rejected; a revision never falls back to another one.
+ */
+export const SUPPORTED_GATE_REVISIONS: Readonly<Record<number, { evidenceVersion: number; bases: readonly PublicationBasis[] }>> = {
+  1: { evidenceVersion: 1, bases: ['technical-gates', 'human-review'] },
+  2: { evidenceVersion: 2, bases: ['technical-gates'] },
 };
 
 export type LocalizationIssueCode =
@@ -240,6 +253,7 @@ const validators: Record<OverlayKind, ValidateFunction> = {
 };
 const moduleV2Validator = ajv.getSchema(`${schemaId}#/$defs/moduleOverlayV2`)!;
 const evidenceValidator = ajv.getSchema(`${schemaId}#/$defs/publicationEvidence`)!;
+const evidenceV2Validator = ajv.getSchema(`${schemaId}#/$defs/publicationEvidenceV2`)!;
 
 interface SchemaProblem { path: string; message: string }
 
@@ -260,12 +274,6 @@ function schemaProblems(data: unknown, version: unknown): SchemaProblem[] {
     return [{ path: '/kind', message: '"kind" must be "competency", "track" or "module"; no other property was checked' }];
   }
   return ajvProblems(kind === 'module' && version === 2 ? moduleV2Validator : validators[kind], data);
-}
-
-/** True for a `YYYY-MM-DD` string that names a real calendar date. */
-function isCalendarDate(value: string): boolean {
-  const date = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
 // ---- Loading -----------------------------------------------------------------------------
@@ -675,6 +683,10 @@ interface PublicationContext {
    * not NFC (already reported).
    */
   translation: string | undefined;
+  /** The translated Markdown as loaded, for gate revision 2 recomputation. */
+  translated: TranslatedMarkdown | undefined;
+  /** Codes `compareModuleStructure` reported for the current files; undefined when it did not run. */
+  structureCodes: ReadonlySet<LocalizationIssueCode> | undefined;
   evidence: ReadonlyMap<string, PublicationEvidenceFile>;
   error: Report;
   /** Error in strict mode, warning in development: used for content that changed after approval. */
@@ -705,10 +717,14 @@ function checkPublication(context: PublicationContext): { valid: boolean; stale:
       ? `${file}: publication.basis "human-review" requires status "reviewed" with a genuine human translation review. An AI-assisted or unreviewed translation must use "technical-gates" and stay "draft".`
       : `${file}: publication.basis "technical-gates" applies only to a "draft" translation. A genuinely human-reviewed translation must be published with basis "human-review".`);
   }
+  const revision = SUPPORTED_GATE_REVISIONS[record.gateRevision];
   const requirements = GATE_REQUIREMENTS[record.gateRevision];
-  if (requirements === undefined) {
-    fail('UNSUPPORTED_GATE_REVISION', `${file}: publication.gateRevision ${record.gateRevision} is not supported. Supported gate revisions: ${Object.keys(GATE_REQUIREMENTS).join(', ')}.`);
+  if (revision === undefined) {
+    fail('UNSUPPORTED_GATE_REVISION', `${file}: publication.gateRevision ${record.gateRevision} is not supported. Supported gate revisions: ${Object.keys(SUPPORTED_GATE_REVISIONS).join(', ')}.`);
+  } else if (!revision.bases.includes(record.basis)) {
+    fail('UNSUPPORTED_GATE_REVISION', `${file}: publication.gateRevision ${record.gateRevision} is defined only for basis ${revision.bases.map((basis) => `"${basis}"`).join(', ')}, not for "${record.basis}".`);
   }
+  const recordConsistent = valid;
 
   // Binding to the current content. Approval never survives an edit of either file.
   let isStale = false;
@@ -723,6 +739,8 @@ function checkPublication(context: PublicationContext): { valid: boolean; stale:
     stale('PUBLICATION_TRANSLATION_STALE', file, `${file}: publication.translationHash no longer matches the translated Markdown (now ${translationHash}). The approval is void; re-run every gate and record a new decision. Never update the hash alone.`);
   }
   if (translationHash === undefined) valid = false;
+  // An unsupported revision is never interpreted under another revision's rules.
+  if (revision === undefined || !revision.bases.includes(record.basis)) return { valid: false, stale: isStale };
 
   // The evidence.
   const expectedPath = publicationEvidencePath(overlay.locale, overlay.id);
@@ -752,6 +770,26 @@ function checkPublication(context: PublicationContext): { valid: boolean; stale:
   } catch (parseError) {
     if (!(parseError instanceof SyntaxError)) throw parseError;
     return invalidEvidence('is not valid JSON.');
+  }
+  if (record.gateRevision === 2) {
+    const evidenceVersion = typeof data === 'object' && data !== null ? (data as { evidenceVersion?: unknown }).evidenceVersion : undefined;
+    if (evidenceVersion !== revision.evidenceVersion) {
+      fail('PUBLICATION_EVIDENCE_BINDING_MISMATCH', `${expectedPath}: evidenceVersion ${JSON.stringify(evidenceVersion)} does not match publication.gateRevision 2, which requires evidence version ${revision.evidenceVersion}. Evidence is never read as, or migrated from, another version.`, expectedPath);
+      return { valid: false, stale: isStale };
+    }
+    const problemsV2 = ajvProblems(evidenceV2Validator, data);
+    if (problemsV2.length > 0) {
+      for (const { message } of problemsV2) fail('PUBLICATION_EVIDENCE_INVALID', `${expectedPath}: ${message}. Satisfy #/$defs/publicationEvidenceV2 in curriculum/schema/localization.schema.json.`, expectedPath);
+      return { valid: false, stale: isStale };
+    }
+    const checked = checkGateRevision2({
+      evidencePath: expectedPath, recordFile: file, evidence: data as PublicationEvidenceV2,
+      record: { ...record, locale: overlay.locale, id: overlay.id }, recordConsistent, stale: isStale,
+      englishMarkdown: english.markdown, translationText: translation, translatedContent: context.translated?.content,
+      structureCodes: context.structureCodes,
+    });
+    for (const issue of checked.issues) fail(issue.code, issue.message, issue.file);
+    return { valid, stale: isStale };
   }
   const problems = ajvProblems(evidenceValidator, data);
   if (problems.length > 0) {
@@ -973,6 +1011,8 @@ export function validateLocalizationOverlays(
     }
 
     let currentTranslation: string | undefined;
+    let currentTranslated: TranslatedMarkdown | undefined;
+    let structureCodes: Set<LocalizationIssueCode> | undefined;
     if (moduleSource !== undefined) {
       const translated = translations.get(`${parsed.locale}/${parsed.id}`);
       const expectedFile = `${DOCUMENT_LOCALES_DIRECTORY}/${parsed.locale}/modules/${parsed.id}.md`;
@@ -982,9 +1022,12 @@ export function validateLocalizationOverlays(
         error('NOT_NFC', translated.file, `${translated.file} is not Unicode NFC normalized. Re-save the text in NFC form.`);
       } else {
         currentTranslation = exactTranslatedText(translated);
+        currentTranslated = translated;
         if (!outdated) {
           // Parity is meaningful only against the English text the translation was made from.
-          for (const [code, message] of compareModuleStructure(moduleSource, translated).problems) error(code, translated.file, message);
+          const { problems: structure } = compareModuleStructure(moduleSource, translated);
+          structureCodes = new Set(structure.map(([code]) => code));
+          for (const [code, message] of structure) error(code, translated.file, message);
         }
       }
     }
@@ -999,7 +1042,7 @@ export function validateLocalizationOverlays(
     } else {
       const checked = checkPublication({
         file, overlay: parsed, record: parsed.publication, english: moduleSource!, translation: currentTranslation,
-        evidence, error, stale,
+        translated: currentTranslated, structureCodes, evidence, error, stale,
       });
       const clean = checked.valid && errors.length === errorsBefore;
       entry = checked.stale

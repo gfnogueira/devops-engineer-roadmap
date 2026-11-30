@@ -410,12 +410,17 @@ describe('publication eligibility: invalid records', () => {
     }
   });
 
-  it('14. rejects an unsupported gate revision', () => {
+  it('14. rejects an unsupported gate revision and gate revision 2 with version 1 evidence', () => {
     const s = scenario();
-    s.overlay.publication.gateRevision = 2;
-    s.evidence.gateRevision = 2;
+    s.overlay.publication.gateRevision = 3;
+    s.evidence.gateRevision = 3;
     const result = expectRejected(s, 'UNSUPPORTED_GATE_REVISION');
-    expect(result.errors.find(({ code }) => code === 'UNSUPPORTED_GATE_REVISION')!.message).toContain('Supported gate revisions: 1');
+    expect(result.errors.find(({ code }) => code === 'UNSUPPORTED_GATE_REVISION')!.message).toContain('Supported gate revisions: 1, 2.');
+    // Gate revision 2 is supported, but never with version 1 evidence: nothing is migrated or inferred.
+    const mismatched = scenario();
+    mismatched.overlay.publication.gateRevision = 2;
+    mismatched.evidence.gateRevision = 2;
+    expectRejected(mismatched, 'PUBLICATION_EVIDENCE_BINDING_MISMATCH');
     const zero = scenario();
     zero.overlay.publication.gateRevision = 0;
     expectRejected(zero, 'INVALID_PUBLICATION_RECORD');

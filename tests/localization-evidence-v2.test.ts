@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 
 // Schema-only tests for publication evidence version 2 (gate revision 2, ADR 0001 Amendment 3).
 // Every value is synthetic: no real module, hash, model session, reviewer or decision is used.
-// These tests check shape; cross-references and recomputation are validator work (not implemented).
+// These tests check shape; cross-references and recomputation are validator rules, tested in
+// tests/localization-publication-v2.test.ts.
 // Includes the L04-D8A.1 alignment: objective risk tiers, historical classification with human
 // normalization, not-a-defect for test-coverage limitations, whole-file binding and AI FAIL resolution.
 /* eslint-disable @typescript-eslint/no-explicit-any */
