@@ -943,3 +943,38 @@ describe('gate revision 1 is unaffected by gate revision 2 rendered-heading veri
     }
   });
 });
+
+describe('gate revision 1 is unaffected by gate revision 2 historical baselines', () => {
+  const BASELINE = 'curriculum/locales/pt-BR/publication/baselines/a.json';
+  const baseline = (applicability: Record<string, unknown>) => json({
+    baselineVersion: 1, kind: 'historical-baseline', module: { locale: 'pt-BR', id: 'a' },
+    decision: { decidedBy: { actorKind: 'human', handle: MAINTAINER }, decidedAt: '2026-01-09', rationale: 'Synthetic rationale.' },
+    applicability, evidenceContinuity: { status: 'first-evidence' }, revision: { type: 'initial' },
+  });
+
+  it('publishes gate revision 1 records without a baseline, and never applies a baseline\'s obligations to them', () => {
+    for (const basis of ['technical-gates', 'human-review'] as const) {
+      for (const baselines of [[], [{ file: BASELINE, locale: 'pt-BR', id: 'a', text: baseline({ status: 'unknown' }) }]]) {
+        const s = scenario(basis);
+        const text = json(s.evidence);
+        s.overlay.publication.evidence.hash = publicationEvidenceHash(text);
+        // Even an "unknown" applicability, which blocks gate revision 2, does not concern revision 1.
+        const result = validateLocalizationOverlays(
+          [overlayFile(s.overlay)], { ...CATALOG, modules: [{ ...CANONICAL, markdown: s.english }] },
+          { strictTranslations: true }, [translatedFile(s.translation)],
+          [{ file: EVIDENCE_PATH, locale: 'pt-BR', id: 'a', text }], [], baselines,
+        );
+        expect(result.errors).toEqual([]);
+        expect(result.eligibility[0]).toMatchObject({ publishable: true, basis });
+      }
+    }
+  });
+
+  it('loads gate revision 1 evidence next to a baselines directory without reporting it', () => {
+    const root = workspace({ [EVIDENCE_PATH]: '{}\n', [BASELINE]: baseline({ status: 'no-historical-findings' }) });
+    const loaded = loadPublicationEvidence(root);
+    expect(loaded.errors).toEqual([]);
+    expect(loaded.files.map(({ file }) => file)).toEqual([EVIDENCE_PATH]);
+    expect(loaded.baselines.map(({ file }) => file)).toEqual([BASELINE]);
+  });
+});

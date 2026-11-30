@@ -11,6 +11,9 @@ import {
 } from './consumer-verification-report.js';
 import { parseMarkdown, type MarkdownDocument } from './markdown-references.js';
 import { checkGateRevision2, isCalendarDate, type PublicationEvidenceV2 } from './publication-gate-revision-2.js';
+import {
+  HISTORICAL_BASELINES_DIRECTORY, checkHistoricalBaseline, historicalBaselinePath,
+} from './publication-history.js';
 
 /** Locale directory names under `curriculum/locales/` accepted by the localization contract. */
 export const SUPPORTED_LOCALES: readonly string[] = ['pt-BR'];
@@ -107,7 +110,12 @@ export type LocalizationIssueCode =
   | 'CONSUMER_REPORT_UNSUPPORTED'
   | 'HISTORICAL_REGISTER_INVALID'
   | 'HISTORICAL_FINDING_DISCONTINUITY'
-  | 'PRIOR_EVIDENCE_INVALID';
+  | 'PRIOR_EVIDENCE_INVALID'
+  // Historical baselines (ADR 0001, Amendment 4).
+  | 'HISTORICAL_BASELINE_MISSING'
+  | 'HISTORICAL_BASELINE_INVALID'
+  | 'HISTORICAL_APPLICABILITY_UNKNOWN'
+  | 'PRIOR_EVIDENCE_DISCONTINUITY';
 
 export interface LocalizationIssue {
   code: LocalizationIssueCode;
@@ -232,6 +240,20 @@ export interface PublicationEvidenceFile {
 }
 
 /**
+ * One historical baseline as found on disk: `curriculum/locales/<locale>/publication/baselines/<id>.json`
+ * (ADR 0001, Amendment 4). It is discovered from a publication record's locale and module, never from
+ * evidence.
+ */
+export interface PublicationBaselineFile {
+  file: string;
+  locale: string;
+  /** File name without `.json`: the module ID. */
+  id: string;
+  /** Exact file text (strict UTF-8), or `null` when the bytes are not valid UTF-8. */
+  text: string | null;
+}
+
+/**
  * One publication artifact as found on disk: a regular file below
  * `curriculum/locales/<locale>/publication/artifacts/`, read as raw bytes and never through a symbolic link.
  */
@@ -283,6 +305,12 @@ const evidenceValidator = ajv.getSchema(`${schemaId}#/$defs/publicationEvidence`
 const evidenceV2Validator = ajv.getSchema(`${schemaId}#/$defs/publicationEvidenceV2`)!;
 const consumerReportValidator = ajv.getSchema(`${schemaId}#/$defs/consumerVerificationReport`)!;
 const historicalRegisterValidator = ajv.getSchema(`${schemaId}#/$defs/historicalFindingRegister`)!;
+const historicalBaselineValidator = ajv.getSchema(`${schemaId}#/$defs/historicalBaseline`)!;
+const historySchemas = {
+  evidenceSchemaProblems: (prior: unknown) => ajvProblems(evidenceV2Validator, prior).map(({ message }) => message),
+  registerSchemaProblems: (register: unknown) => ajvProblems(historicalRegisterValidator, register).map(({ message }) => message),
+  baselineSchemaProblems: (baseline: unknown) => ajvProblems(historicalBaselineValidator, baseline).map(({ message }) => message),
+};
 
 interface SchemaProblem { path: string; message: string }
 
@@ -401,6 +429,8 @@ export interface LoadedPublicationEvidence {
   files: PublicationEvidenceFile[];
   /** Regular files below `publication/artifacts/`, as raw bytes. */
   artifacts: PublicationArtifactFile[];
+  /** Regular `<id>.json` files in `publication/baselines/`, as exact text. */
+  baselines: PublicationBaselineFile[];
   errors: LocalizationIssue[];
 }
 
@@ -414,7 +444,8 @@ export function loadPublicationEvidence(rootDir: string): LoadedPublicationEvide
   const errors: LocalizationIssue[] = [];
   const files: PublicationEvidenceFile[] = [];
   const artifacts: PublicationArtifactFile[] = [];
-  if (entryKind(join(rootDir, LOCALES_DIRECTORY)) !== 'directory') return { files, artifacts, errors };
+  const baselines: PublicationBaselineFile[] = [];
+  if (entryKind(join(rootDir, LOCALES_DIRECTORY)) !== 'directory') return { files, artifacts, baselines, errors };
   const realRoot = realpathSync(rootDir);
   // Artifacts are read as raw bytes, recursively, without following any symbolic link. A file whose
   // real path differs from its repository path (a linked ancestor) is never read.
@@ -445,10 +476,32 @@ export function loadPublicationEvidence(rootDir: string): LoadedPublicationEvide
         readArtifacts(file);
         continue;
       }
+      if (name === HISTORICAL_BASELINES_DIRECTORY && entryKind(join(rootDir, file)) === 'directory') {
+        // Historical baselines: regular <id>.json files only, read as exact text, never through a link.
+        for (const baselineName of readdirSync(join(rootDir, file)).sort(compareText)) {
+          const baselineFile = `${file}/${baselineName}`;
+          if (!baselineName.endsWith('.json') || entryKind(join(rootDir, baselineFile)) !== 'file') {
+            errors.push({
+              code: 'UNEXPECTED_ENTRY', severity: 'error', file: baselineFile,
+              message: `${baselineFile} is not allowed here. ${file} may contain only regular <id>.json historical baseline files; symbolic links are never read.`,
+            });
+            continue;
+          }
+          let baselineText: string | null;
+          try {
+            baselineText = decoder.decode(readFileSync(join(rootDir, baselineFile)));
+          } catch (error) {
+            if (!(error instanceof TypeError)) throw error;
+            baselineText = null;
+          }
+          baselines.push({ file: baselineFile, locale, id: baselineName.slice(0, -'.json'.length), text: baselineText });
+        }
+        continue;
+      }
       if (!name.endsWith('.json') || entryKind(join(rootDir, file)) !== 'file') {
         errors.push({
           code: 'UNEXPECTED_ENTRY', severity: 'error', file,
-          message: `${file} is not allowed here. ${directory} may contain only regular <id>.json evidence files and the ${PUBLICATION_ARTIFACTS_DIRECTORY}/ directory.`,
+          message: `${file} is not allowed here. ${directory} may contain only regular <id>.json evidence files and the ${PUBLICATION_ARTIFACTS_DIRECTORY}/ and ${HISTORICAL_BASELINES_DIRECTORY}/ directories.`,
         });
         continue;
       }
@@ -462,7 +515,7 @@ export function loadPublicationEvidence(rootDir: string): LoadedPublicationEvide
       files.push({ file, locale, id: name.slice(0, -'.json'.length), text });
     }
   }
-  return { files, artifacts, errors };
+  return { files, artifacts, baselines, errors };
 }
 
 /**
@@ -762,6 +815,9 @@ interface PublicationContext {
   headingMapping: HeadingMapping | undefined;
   evidence: ReadonlyMap<string, PublicationEvidenceFile>;
   artifacts: ReadonlyMap<string, Uint8Array>;
+  /** Historical baselines by repository path; a gate revision 2 record adds its module's path to `consumedBaselines`. */
+  baselines: ReadonlyMap<string, PublicationBaselineFile>;
+  consumedBaselines: Set<string>;
   readProducerFile: ProducerFileReader | undefined;
   error: Report;
   /** Error in strict mode, warning in development: used for content that changed after approval. */
@@ -857,16 +913,22 @@ function checkPublication(context: PublicationContext): { valid: boolean; stale:
       for (const { message } of problemsV2) fail('PUBLICATION_EVIDENCE_INVALID', `${expectedPath}: ${message}. Satisfy #/$defs/publicationEvidenceV2 in curriculum/schema/localization.schema.json.`, expectedPath);
       return { valid: false, stale: isStale };
     }
+    // The historical baseline is discovered from the record's locale and module, never from the evidence.
+    const baselinePath = historicalBaselinePath(overlay.locale, overlay.id);
+    const baselineFile = context.baselines.get(baselinePath);
+    context.consumedBaselines.add(baselinePath);
     const checked = checkGateRevision2({
       evidencePath: expectedPath, recordFile: file, evidence: data as PublicationEvidenceV2,
+      baseline: baselineFile === undefined ? undefined : { file: baselineFile.file, text: baselineFile.text },
+      baselineSchemaProblems: historySchemas.baselineSchemaProblems,
       record: { ...record, locale: overlay.locale, id: overlay.id }, recordConsistent, stale: isStale,
       englishMarkdown: english.markdown, translationText: translation, translatedContent: context.translated?.content,
       structureCodes: context.structureCodes, localizationVersion: overlay.localizationVersion,
       englishPath: english.path, translationPath: `${DOCUMENT_LOCALES_DIRECTORY}/${overlay.locale}/modules/${overlay.id}.md`,
       headingMapping: context.headingMapping, artifacts: context.artifacts, readProducerFile: context.readProducerFile,
       reportSchemaProblems: (report) => ajvProblems(consumerReportValidator, report).map(({ message }) => message),
-      evidenceSchemaProblems: (prior) => ajvProblems(evidenceV2Validator, prior).map(({ message }) => message),
-      registerSchemaProblems: (register) => ajvProblems(historicalRegisterValidator, register).map(({ message }) => message),
+      evidenceSchemaProblems: historySchemas.evidenceSchemaProblems,
+      registerSchemaProblems: historySchemas.registerSchemaProblems,
     });
     for (const issue of checked.issues) fail(issue.code, issue.message, issue.file);
     return { valid, stale: isStale };
@@ -968,7 +1030,7 @@ function checkPublication(context: PublicationContext): { valid: boolean; stale:
 export function validateLocalizationOverlays(
   overlays: readonly OverlayFile[], catalog: LocalizationCatalog, options: LocalizationOptions = {},
   translatedMarkdown: readonly TranslatedMarkdown[] = [], publicationEvidence: readonly PublicationEvidenceFile[] = [],
-  publicationArtifacts: readonly PublicationArtifactFile[] = [],
+  publicationArtifacts: readonly PublicationArtifactFile[] = [], historicalBaselines: readonly PublicationBaselineFile[] = [],
 ): LocalizationResult {
   const strict = options.strictTranslations === true;
   const errors: LocalizationIssue[] = [];
@@ -988,6 +1050,8 @@ export function validateLocalizationOverlays(
   const translations = new Map(translatedMarkdown.map((record) => [`${record.locale}/${record.id}`, record]));
   const evidence = new Map(publicationEvidence.map((record) => [record.file, record]));
   const artifacts = new Map(publicationArtifacts.map(({ file, bytes }) => [file, bytes]));
+  const baselines = new Map(historicalBaselines.map((record) => [record.file, record]));
+  const consumedBaselines = new Set<string>();
   const referencedEvidence = new Set<string>();
   const seen = new Map<string, string>();
   const counts = new Map<string, { competency: OverlayCounts; track: OverlayCounts; module: OverlayCounts }>();
@@ -1126,7 +1190,7 @@ export function validateLocalizationOverlays(
     } else {
       const checked = checkPublication({
         file, overlay: parsed, record: parsed.publication, english: moduleSource!, translation: currentTranslation,
-        translated: currentTranslated, structureCodes, headingMapping, evidence, artifacts,
+        translated: currentTranslated, structureCodes, headingMapping, evidence, artifacts, baselines, consumedBaselines,
         readProducerFile: options.readProducerFile, error, stale,
       });
       const clean = checked.valid && errors.length === errorsBefore;
@@ -1156,6 +1220,20 @@ export function validateLocalizationOverlays(
         `${record.file} is not referenced by any publication record. It grants nothing and was not interpreted.`);
     }
   }
+  // A baseline that no gate revision 2 record consumed is still checked on its own: a malformed,
+  // inconsistent or foreign baseline is never left lying in the repository unnoticed.
+  for (const record of historicalBaselines) {
+    if (consumedBaselines.has(record.file)) continue;
+    if (!modules.has(record.id)) {
+      error('HISTORICAL_BASELINE_INVALID', record.file, `${record.file}: names module "${record.id}", which is not a canonical module. A historical baseline belongs to an existing module translation.`);
+      continue;
+    }
+    const checked = checkHistoricalBaseline({ ...record, artifacts, ...historySchemas });
+    for (const issue of checked.issues) error(issue.code, issue.file, issue.message);
+    for (const [label, date] of checked.dates) {
+      if (!isCalendarDate(date)) error('HISTORICAL_BASELINE_INVALID', record.file, `${record.file}: ${label} "${date}" is not a real calendar date.`);
+    }
+  }
 
   const summary: LocalizationSummary = {
     mode: strict ? 'strict' : 'development',
@@ -1181,7 +1259,7 @@ export function validateLocalization(
   };
   const result = validateLocalizationOverlays(
     loaded.overlays, withModules, { readProducerFile: gitProducerFileReader(rootDir), ...options },
-    markdown.files, evidence.files, evidence.artifacts,
+    markdown.files, evidence.files, evidence.artifacts, evidence.baselines,
   );
   return {
     ...result, errors: [...loaded.errors, ...evidence.errors, ...markdown.errors, ...result.errors],

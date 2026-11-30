@@ -658,8 +658,12 @@ Evidence must not contain credentials, tokens, private infrastructure details or
 | `CONSUMER_REPORT_BINDING_MISMATCH` | error | Gate revision 2: a report or its reference names another check, repository, commit, module, hash, command or time, or the producer commit does not contain the bound files. |
 | `CONSUMER_REPORT_UNSUPPORTED` | error | Gate revision 2: an unknown report version, or declared consumer support that lacks a required gate revision, evidence version or localization version. |
 | `HISTORICAL_REGISTER_INVALID` | error | Gate revision 2: a historical finding register is not NFC UTF-8 JSON, has an unsupported version, is not schema-valid, covers another module, repeats an ID, scale or source, has an ambiguous alias, names an undeclared scale or source, or has an unreadable repository source. |
-| `HISTORICAL_FINDING_DISCONTINUITY` | error | Gate revision 2: a historical or superseded finding is missing, relabeled, loses an alias, has a rewritten label, origin, class history or resolution reference, changes class without a recorded reclassification, changes impact silently or loses a safety impact; or a register is missing, dropped or not append-only. |
+| `HISTORICAL_FINDING_DISCONTINUITY` | error | Gate revision 2: a historical or superseded finding is missing, relabeled, loses an alias, has a rewritten label, origin, class history or resolution reference, changes class without a recorded reclassification, changes impact silently or loses a safety impact; a register is missing, dropped or not append-only; or the evidence omits the register or a historical finding its historical baseline requires, or names a register the baseline excludes. |
 | `PRIOR_EVIDENCE_INVALID` | error | Gate revision 2: superseded evidence is not NFC UTF-8 JSON, not evidence version 2, not schema-valid or for another module, its register cannot be read, or the supersession chain is cyclic or longer than the bound. |
+| `HISTORICAL_BASELINE_MISSING` | error | Gate revision 2: no historical baseline exists for the record's locale and module, so historical applicability is unknown. |
+| `HISTORICAL_BASELINE_INVALID` | error | Gate revision 2: a historical baseline is not NFC UTF-8 JSON, has an unsupported version, is not schema-valid, covers another module or a non-canonical module, disagrees with the register it binds, cannot read its register, or weakens, back-dates or cycles through its revision chain, or that chain is longer than the bound. Reported for unconsumed baselines too. |
+| `HISTORICAL_APPLICABILITY_UNKNOWN` | error | Gate revision 2: the historical baseline records applicability `unknown`. |
+| `PRIOR_EVIDENCE_DISCONTINUITY` | error | Gate revision 2: the evidence omits the `supersedes` the baseline requires, supersedes other evidence, or supersedes evidence when the baseline records `first-evidence`. |
 
 #### Responsibilities and limits of the checks
 
@@ -901,6 +905,61 @@ The register is a transcription. **Passing validation does not show that it is f
 No result of superseded evidence is reused, and nothing is recomputed against its content, which no longer exists in the current files. There is no paragraph-level evidence reuse.
 
 **Limits.** The producer verifies paths, hashes, versions, schemas, identities and the continuity rules above. It cannot verify that a transcription is faithful, that a private source exists or contains what the register claims (only that the attributed findings carry its recorded hash), that superseded evidence was valid for its own content, that a register lists every finding an earlier assessment recorded, or that any recorded person acted. Those rest on the human fidelity confirmation, review of the commit that adds the artifacts, and repository access control. Private assessment files such as `.project-evidence` are never read, copied or referenced by path.
+
+*Since task L04-D9C-B1, the evidence no longer decides which of these obligations apply: the module's historical baseline does ([Historical baselines](#historical-baselines)). Leaving `history`, `history.register` or `history.supersedes` out never removes an obligation that the baseline records.*
+
+#### Historical baselines
+
+Added by task L04-D9C-B1 ([ADR 0001, Amendment 4](adr/0001-curriculum-localization-overlays.md#amendment-4-independent-historical-baselines-task-l04-d9c-b1)) to close blocker B2 of audit L04-D9C-A: without it, gate revision 2 evidence could omit `history` while historical findings existed, remove a finding from both a new register and the evidence, or omit `supersedes`, and still be publishable. Gate revision 2 only. **No real baseline exists, and no TFO baseline, register or evidence has been created.**
+
+**Location and discovery.** One file per module translation, `curriculum/locales/<locale>/publication/baselines/<id>.json` (`historicalBaselinePath`). The validator derives the path from the **publication record's** locale and module. Evidence never names a baseline; `history` accepts only `register` and `supersedes`, so a `history.baseline` field is a schema error. The loader reads only regular `<id>.json` files in `baselines/`; a symbolic link, a subdirectory or another file is `UNEXPECTED_ENTRY` and is not read.
+
+**Shape** (`#/$defs/historicalBaseline`, baseline version 1). Unknown fields are rejected at every level.
+
+| Field | Content and validator check |
+| --- | --- |
+| `baselineVersion`, `kind` | `1` and `historical-baseline`. Any other version is `HISTORICAL_BASELINE_INVALID` and is not read further. |
+| `module` | `locale` and `id`; must equal the locale and module of the path. |
+| `decision` | A `humanDecision`: `decidedBy` (a `humanActor`), `decidedAt` (a real date, not after `approvedAt`) and a `rationale`. |
+| `applicability` | Exactly one state, below. |
+| `evidenceContinuity` | `{ status: first-evidence }`, or `{ status: supersedes, evidence }` with a `historicalArtifactReference` to the archived earlier evidence. |
+| `revision` | `{ type: initial }`, or `{ type: revised, previous }` with a `historicalArtifactReference` to the archived earlier baseline. |
+
+**Historical applicability.** Missing and unknown never mean "no history".
+
+| State | Meaning | Gate revision 2 outcome |
+| --- | --- | --- |
+| No baseline file | Applicability is unknown | `HISTORICAL_BASELINE_MISSING`; not publishable |
+| Baseline without `applicability`, or another status | Malformed | `HISTORICAL_BASELINE_INVALID`; not publishable |
+| `unknown` | A person has not yet established whether historical findings exist | `HISTORICAL_APPLICABILITY_UNKNOWN`; not publishable, whatever the evidence records |
+| `no-historical-findings` | A person established that no earlier assessment recorded a finding | No register and no historical finding is required. Evidence that names a register is rejected until the baseline is revised. |
+| `historical-findings` | Earlier assessments recorded findings | `register` (a `historicalArtifactReference`) and `requiredFindings` (at least one `historicalFindingEntry`) are mandatory |
+
+**Register binding** (`historical-findings`). The bound register must resolve to its hash, be a valid register for the module, and list **exactly** the `requiredFindings`: the same IDs, each entry identical in `aliases`, `sourceId` and `historicalClassification`. A missing, extra or different entry, a duplicate ID or an ambiguous alias among `requiredFindings`, and an unreadable register are `HISTORICAL_BASELINE_INVALID`. The fidelity confirmation of the register is required as before when the evidence names it (`PUBLICATION_GATE_FAILED` while `pending`).
+
+**Obligations of the evidence** (`HISTORICAL_FINDING_DISCONTINUITY` unless stated):
+
+- With `historical-findings`, the evidence must name a register. It is the baseline's register (same path and hash) or a register that keeps every finding, source and scale of the baseline's register unchanged and may add entries. Every required finding is present in `findings` with its ID, aliases, `prior-assessment` origin and verbatim label, checked against the evidence's register and, when the evidence names another register or none, directly against `requiredFindings`.
+- With `no-historical-findings`, the evidence names no register.
+- With `first-evidence`, the evidence supersedes nothing (`PRIOR_EVIDENCE_DISCONTINUITY`).
+- With `supersedes`, the evidence's `history.supersedes` equals the required reference, path and hash (`PRIOR_EVIDENCE_DISCONTINUITY` when it is missing or different). The required evidence must itself resolve and be schema-valid evidence version 2 for the module (`PRIOR_EVIDENCE_INVALID`). The supersession rules above then apply unchanged, including the bound, cycle detection, impact downgrade protection and class history.
+
+**Revisions** (`HISTORICAL_BASELINE_INVALID`). A revised baseline names its archived predecessor, which must resolve to its hash below `artifacts/<id>/`, be a valid baseline for the same module, and is checked in turn, for at most `MAX_BASELINE_REVISION_DEPTH` (8) baselines with cycle detection by path and hash. For each pair, the later baseline:
+
+- is not decided before the earlier one;
+- keeps `historical-findings` once recorded, and never returns to `unknown` after `no-historical-findings`;
+- keeps every earlier required finding unchanged and may add findings;
+- keeps the earlier required evidence, or requires evidence whose own `history.supersedes` is exactly the earlier required evidence. Continuity is never reset to `first-evidence`.
+
+**Standalone validation.** A baseline that no gate revision 2 record consumes is still checked on its own (version, schema, module, register binding, required evidence, revisions). A baseline whose module is not a canonical module is `HISTORICAL_BASELINE_INVALID`. Gate revision 1 records never read a baseline and are unaffected by its content.
+
+**No circular binding.** A baseline references a register, earlier evidence and an earlier baseline. None of those references a baseline, and evidence never references one. The record references the evidence by hash, and nothing references the record.
+
+**Trust boundary and limits.** The validator checks that a baseline is consistent and that the evidence meets it. It cannot establish that the baseline is authoritative:
+
+- The baseline is a mutable repository file. Its authority rests on the maintainer's review of the commit that creates or changes it, and on repository access control, never on its content, its hash or its passing validation. `decision.decidedBy` is an identity claim, like `approvedBy`.
+- Deleting the baseline is detected (`HISTORICAL_BASELINE_MISSING`). Rewriting it in place, replacing it with a new `initial` baseline, or rewriting it together with its archived predecessors is **not** detectable by the validator, which reads one working tree and no Git history for baselines. Such a change is visible only in the commit history and its review. A commit that changes a baseline is a governance change and must be reviewed as one, separately from the evidence it enables.
+- `no-historical-findings` and `requiredFindings` are human determinations. The validator cannot verify that no earlier assessment exists or that the required findings are complete.
 
 ### Commands
 

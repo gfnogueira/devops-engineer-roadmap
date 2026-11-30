@@ -810,7 +810,7 @@
     },
     "evidenceHistory": {
       "type": "object",
-      "description": "Gate revision 2 historical traceability (ADR 0001, Amendment 3, section 13). register names the module's historical finding register; supersedes names the evidence this evidence replaces, archived unchanged as an artifact. Both are hash-bound and resolved on disk. The validator requires every register finding and every finding of the superseded evidence to stay represented with its ID, aliases, verbatim historical classification, class history and impact; it never reuses a result of the superseded evidence, which was bound to other content.",
+      "description": "Gate revision 2 historical traceability (ADR 0001, Amendment 3, section 13). register names the module's historical finding register; supersedes names the evidence this evidence replaces, archived unchanged as an artifact. Both are hash-bound and resolved on disk. The validator requires every register finding and every finding of the superseded evidence to stay represented with its ID, aliases, verbatim historical classification, class history and impact; it never reuses a result of the superseded evidence, which was bound to other content. Which register and which superseded evidence are required is established by the module's historical baseline (ADR 0001, Amendment 4), never by this object: leaving a field out never removes an obligation.",
       "additionalProperties": false,
       "minProperties": 1,
       "properties": {
@@ -871,21 +871,7 @@
           }
         },
         "sources": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/historicalSource" } },
-        "findings": {
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["id", "aliases", "sourceId", "historicalClassification"],
-            "properties": {
-              "id": { "$ref": "#/$defs/evidenceItemId" },
-              "aliases": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/evidenceItemId" } },
-              "sourceId": { "$ref": "#/$defs/identifier" },
-              "historicalClassification": { "$ref": "#/$defs/historicalClassification" }
-            }
-          }
-        },
+        "findings": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/historicalFindingEntry" } },
         "transcription": {
           "type": "object",
           "additionalProperties": false,
@@ -915,6 +901,96 @@
               ]
             }
           }
+        }
+      }
+    },
+    "historicalFindingEntry": {
+      "type": "object",
+      "description": "One historical finding as an earlier assessment recorded it: its original ID, its aliases, the source it is transcribed from and its classification label verbatim. Used by historical finding registers and by the requiredFindings of a historical baseline.",
+      "additionalProperties": false,
+      "required": ["id", "aliases", "sourceId", "historicalClassification"],
+      "properties": {
+        "id": { "$ref": "#/$defs/evidenceItemId" },
+        "aliases": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/evidenceItemId" } },
+        "sourceId": { "$ref": "#/$defs/identifier" },
+        "historicalClassification": { "$ref": "#/$defs/historicalClassification" }
+      }
+    },
+    "historicalBaseline": {
+      "type": "object",
+      "description": "Historical baseline version 1 (ADR 0001, Amendment 4): the producer-controlled statement of the historical obligations of one module translation, stored at curriculum/locales/<locale>/publication/baselines/<module-id>.json. The validator discovers it from the publication record's locale and module, never from the evidence, and gate revision 2 evidence never references it. applicability states whether historical findings exist (unknown blocks publication); evidenceContinuity states whether earlier evidence exists that the next evidence must supersede; revision chains a revised baseline to its archived predecessor. It is a mutable repository file: it records a person's decision and is consistent or not, but it never proves authorization by itself. Shape only; module binding, register binding, the required findings, the prior evidence obligation and monotonic revision are validator checks.",
+      "additionalProperties": false,
+      "required": ["baselineVersion", "kind", "module", "decision", "applicability", "evidenceContinuity", "revision"],
+      "properties": {
+        "baselineVersion": { "type": "integer", "const": 1 },
+        "kind": { "const": "historical-baseline" },
+        "module": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["locale", "id"],
+          "properties": { "locale": { "$ref": "#/$defs/locale" }, "id": { "$ref": "#/$defs/identifier" } }
+        },
+        "decision": { "$ref": "#/$defs/humanDecision" },
+        "applicability": {
+          "description": "unknown: whether historical findings exist has not been established; gate revision 2 publication is blocked. no-historical-findings: a person established that no earlier assessment recorded a finding for this module translation; no register and no historical finding is required. historical-findings: earlier assessments recorded findings; register binds the register that transcribes them and requiredFindings repeats exactly its entries.",
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["status"],
+              "properties": { "status": { "const": "unknown" } }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["status"],
+              "properties": { "status": { "const": "no-historical-findings" } }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["status", "register", "requiredFindings"],
+              "properties": {
+                "status": { "const": "historical-findings" },
+                "register": { "$ref": "#/$defs/historicalArtifactReference" },
+                "requiredFindings": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/historicalFindingEntry" } }
+              }
+            }
+          ]
+        },
+        "evidenceContinuity": {
+          "description": "first-evidence: no earlier evidence exists for this module translation; the next evidence supersedes nothing. supersedes: evidence is the archived, hash-bound earlier evidence that the next evidence must name in history.supersedes.",
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["status"],
+              "properties": { "status": { "const": "first-evidence" } }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["status", "evidence"],
+              "properties": { "status": { "const": "supersedes" }, "evidence": { "$ref": "#/$defs/historicalArtifactReference" } }
+            }
+          ]
+        },
+        "revision": {
+          "description": "initial: the first baseline of the module translation. revised: previous is the archived, hash-bound earlier baseline, which this baseline may extend but never weaken.",
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["type"],
+              "properties": { "type": { "const": "initial" } }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["type", "previous"],
+              "properties": { "type": { "const": "revised" }, "previous": { "$ref": "#/$defs/historicalArtifactReference" } }
+            }
+          ]
         }
       }
     },

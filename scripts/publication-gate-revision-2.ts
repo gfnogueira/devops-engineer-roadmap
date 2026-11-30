@@ -3,7 +3,7 @@ import {
   CONSUMER_REPORT_CHECKS, checkConsumerReport, type ConsumerReportCheckId, type ProducerFileReader,
 } from './consumer-verification-report.js';
 import { parseMarkdown } from './markdown-references.js';
-import { checkPublicationHistory } from './publication-history.js';
+import { checkPublicationHistory, type HistoricalBaselineFile } from './publication-history.js';
 import type { LocalizationIssueCode } from './validate-localization.js';
 
 /**
@@ -302,6 +302,13 @@ export interface GateRevision2Input {
   evidenceSchemaProblems: (data: unknown) => string[];
   /** Schema problems of a historical finding register, as messages. */
   registerSchemaProblems: (data: unknown) => string[];
+  /**
+   * The historical baseline of the record's module, discovered by the caller at its fixed path from the
+   * publication record (never from the evidence); undefined when no such file exists.
+   */
+  baseline: HistoricalBaselineFile | undefined;
+  /** Schema problems of a historical baseline, as messages. */
+  baselineSchemaProblems: (data: unknown) => string[];
 }
 
 export interface GateRevision2Issue { code: LocalizationIssueCode; file: string; message: string }
@@ -862,9 +869,11 @@ export function checkGateRevision2(input: GateRevision2Input): GateRevision2Resu
     timestamp(`${where} performedAt`, check.performedAt);
   }
 
-  // 15. Historical findings and superseded evidence (ADR 0001, Amendment 3, section 13).
+  // 15. Historical baseline, historical findings and superseded evidence (ADR 0001, Amendment 3,
+  // section 13, and Amendment 4).
   const history = checkPublicationHistory({
-    evidencePath: at, evidence: e, artifacts: input.artifacts,
+    evidencePath: at, evidence: e, artifacts: input.artifacts, module: { locale: record.locale, id: record.id },
+    baseline: input.baseline, baselineSchemaProblems: input.baselineSchemaProblems,
     evidenceSchemaProblems: input.evidenceSchemaProblems, registerSchemaProblems: input.registerSchemaProblems,
   });
   for (const issue of history.issues) issues.push(issue);

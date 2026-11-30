@@ -164,6 +164,8 @@ Added after Amendment 2 (task L04-D7, 2026-11-29). Amendments 1 and 2, their imp
 
 *Implementation note (added later, task L04-D8E-C, 2026-11-30): [section 14](#14-consumer-rendered-heading-ids-and-local-producer-checkouts-task-l04-d8e-c) corrects the rendered-heading rule of section 12.4 to the lesson body the consumer actually renders (the module H1 removed, renderer slug numbering) and clarifies that a report may be produced from a local producer checkout. It changes no schema and authorizes nothing.*
 
+*Implementation note (added later, task L04-D9C-B1, 2026-11-30): [Amendment 4](#amendment-4-independent-historical-baselines-task-l04-d9c-b1) moves the decision of which historical obligations apply out of the evidence and into a producer-controlled historical baseline per module translation. Gate revision 2 publication now requires that baseline; evidence that omits `history` no longer escapes historical findings or earlier evidence that the baseline records. No real baseline exists, and no publication is authorized.*
+
 *Alignment note (added later, task L04-D8A.1, 2026-11-29): section 10 aligns this policy and the evidence version 2 schema after the incompatibilities found when implementing the validator (task L04-D8B, phase 0). It defines objective risk tiers, separates historical finding classifications from normalized impact, adds `not-a-defect` for test-coverage limitations, replaces the computed content-change trigger with whole-file invalidation, and specifies how an AI `FAIL` is resolved. Where section 10 differs from sections 3 to 6, section 10 governs. The validator is still not implemented.*
 
 **Scope.** `technical-gates` publication of `pt-BR` module translations (Amendment 2). The `human-review` basis, the version 1 `reviewed` path, and competency and track overlays are unchanged.
@@ -669,6 +671,57 @@ The corrected rule changes which reports are consistent, not what a report means
 - The consumer command of section 12.7, step (2), must emit the IDs its renderer produced for the lesson body, without the H1, and must not add the checkout path to the command text.
 
 **Not changed by this section:** the schema, the Skill Tree, English or translated Markdown, translation metadata, the TFO evidence, findings, inventory and checklist, publication records, snapshot pins and CI workflows.
+
+## Amendment 4: independent historical baselines (task L04-D9C-B1)
+
+Added 2026-11-30. Amendments 1 to 3 and their notes are kept as written; where Amendment 3, section 13 says that evidence without `history` keeps its meaning, this amendment governs. It resolves blocker B2 of the cross-repository audit L04-D9C-A. It authorizes no baseline, register, transcription, fidelity confirmation, evidence, human result, disposition, publication record, content change, consumer change, snapshot re-pin or deployment. The [curriculum contract](../curriculum-contract.md#historical-baselines) is authoritative for the exact fields and diagnostics.
+
+### 1. Problem
+
+Section 13 made historical traceability **optional and self-declared**: the candidate evidence chose whether to name a register and whether to supersede earlier evidence. The audit showed, against both validators, that gate revision 2 evidence was accepted when it (1) omitted `history` although historical findings existed, (2) removed a finding from both a new register and the evidence, and (3) omitted `supersedes` to abandon earlier evidence. Making `history.register` mandatory would not close these gaps: evidence that writes its own register still decides what that register contains, and evidence cannot be trusted to state its own obligations.
+
+### 2. Decision
+
+The historical obligations of a module translation are recorded in a **historical baseline**, a producer-controlled file separate from any evidence:
+
+1. **Location and discovery.** `curriculum/locales/<locale>/publication/baselines/<id>.json`. The validator derives the path from the publication record's locale and module. Evidence never names or references a baseline, and its schema has no field for one.
+2. **Historical applicability**, one explicit state: `unknown`, `no-historical-findings` or `historical-findings`. A missing baseline and `unknown` both block gate revision 2 publication; neither is ever read as "no history". `no-historical-findings` requires no register and no fabricated finding or assessment.
+3. **Register binding.** With `historical-findings`, the baseline binds the register by path and raw-byte hash and repeats its entries exactly as `requiredFindings` (ID, aliases, source and verbatim label). The evidence must name that register or an append-only extension of it, and must keep every required finding. A finding removed from a new register and from the evidence is therefore still required by the baseline.
+4. **Evidence continuity.** `first-evidence`, or `supersedes` with a hash-bound reference to archived earlier evidence. The evidence must supersede exactly the required evidence, and must not supersede anything when none is required. Evidence cannot reset continuity by presenting itself as the first evidence. The supersession rules of section 13.4 (the bound of eight files, cycle detection, impact downgrade protection, class history) apply unchanged.
+5. **Revisions.** A changed baseline names its archived predecessor by hash. The validator follows the chain (at most eight baselines, cycle-checked) and rejects a revision that is dated before its predecessor, withdraws historical findings, returns to `unknown`, drops or changes a required finding, resets continuity, or moves the required evidence to evidence that does not directly supersede the earlier requirement.
+6. **Fail closed.** A missing, unsupported, malformed, foreign or inconsistent baseline, an unreadable bound register or required evidence, and every unmet obligation make the translation ineligible. A baseline that no record consumes is still validated on its own.
+
+The design adds no circular hash dependency. A baseline references a register, earlier evidence and an earlier baseline; none of them references a baseline. The record references the evidence, and nothing references the record or the baseline.
+
+### 3. Authority and trust boundary
+
+Technical integrity and maintainer authority are separate, as in Amendment 3, section 1:
+
+- The validator establishes **consistency**: the baseline is well formed, bound to its module, agrees with its register and its required evidence, never weakens its recorded predecessors, and the evidence meets it. It never establishes that the baseline is authoritative.
+- The baseline is a **mutable repository file**. A self-declared hash, a valid schema or a `decision.decidedBy` handle is not authorization; `decidedBy` is an identity claim, like `approvedBy`. Authority rests on an explicit maintainer decision and on the review of the commit that creates or changes the baseline, and on repository access control.
+- **Creation and modification rules.** A baseline is created or changed only by an explicit maintainer decision, in a commit reviewed as a governance change and separate from the evidence it enables. A change is recorded as a revision that archives the predecessor unchanged below `artifacts/<id>/`. `no-historical-findings` and `requiredFindings` are human determinations; an AI may prepare them, but never decides them.
+- **Detection limits.** Deleting the baseline is detected. Rewriting it in place, replacing it with a new `initial` baseline, or rewriting it together with its archived predecessors is **not** detectable by the validator, which reads one working tree and does not consult Git history for baselines. Such a change is visible only in the commit history and its review. The validator cannot verify that `no-historical-findings` is true or that `requiredFindings` is complete.
+- **Human fidelity confirmation** is unchanged: a register still needs a person's `confirmed` fidelity confirmation, and a `pending` confirmation still blocks publication. A baseline decision is not a fidelity confirmation, a translation review or a publication approval.
+
+### 4. Consumer responsibilities (task L04-D9C-B2)
+
+The Skill Tree at commit `4c9cba8697d669750998b23b5f00698de5c97854` declares gate revision 2 support but knows no baseline. Its snapshot import refuses any entry under `publication/` other than `<id>.json` evidence and `artifacts/`, so a snapshot that contains a baseline cannot be imported until the consumer is updated: that failure is closed, not silent. Before any gate revision 2 record is pinned, the consumer must:
+
+1. import `curriculum/locales/<locale>/publication/baselines/<id>.json` as regular files only, refusing links, subdirectories and other files;
+2. discover the baseline from the publication record's locale and module, never from the evidence, and treat a missing baseline and `unknown` as hard errors;
+3. reproduce the baseline schema, the module binding, the exact register binding, the required-findings and register-extension rules, the `first-evidence` and `supersedes` obligations, the revision chain rules with its bound of eight and cycle detection, and standalone validation of unconsumed baselines, with the same diagnostics semantics;
+4. keep every earlier rule of section 13 and gate revision 1 unchanged;
+5. verify these rules with shared synthetic fixtures against this producer revision, and document them in a Skill Tree ADR amendment.
+
+### 5. Compatibility and update order
+
+- Gate revision 1 and evidence version 1 are unchanged and never read a baseline.
+- Gate revision 2 evidence keeps its shape. Gate revision 2 publication now also requires a baseline. No real gate revision 2 evidence, register or baseline exists, so no stored artifact is invalidated.
+- Update order: (1) this producer contract (task L04-D9C-B1); (2) consumer support (task L04-D9C-B2), as in section 4; (3) a TFO baseline, if the maintainer requires one, with its own decision, its own register transcription and human fidelity confirmation; (4) onward as in Amendment 3, section 8.
+
+**The real TFO historical findings have not been transcribed, reviewed or confirmed, and no TFO baseline exists.** The TFO pilot is not authorized for publication.
+
+**Not changed by this amendment:** the Skill Tree, English or translated Markdown, translation metadata, the TFO evidence, findings, inventory and checklist, publication records, snapshot pins and CI workflows.
 
 ## Context
 
