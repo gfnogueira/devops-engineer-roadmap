@@ -501,6 +501,162 @@
       "renderer": {
         "status": "guarded"
       }
+    },
+    {
+      "id": "refused-list-fence-closed-by-container",
+      "markdown": "# T\n\n- item\n  ```\n## Shown\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "shown"
+        ]
+      },
+      "producer": "refuses"
+    },
+    {
+      "id": "refused-list-indented-fence-hides-heading",
+      "markdown": "# T\n\n- item\n\n    ```\n  ## Hidden\n    ```\n\n## After\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "after"
+        ]
+      },
+      "producer": "refuses"
+    },
+    {
+      "id": "refused-list-tilde-fence",
+      "markdown": "# T\n\n1. item\n   ~~~\n## Shown\n~~~\n\n## After\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "shown"
+        ]
+      },
+      "producer": "refuses"
+    },
+    {
+      "id": "refused-list-marker-fence",
+      "markdown": "# T\n\n- ```\n## Shown\n```\n\n## Hidden\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "shown"
+        ]
+      },
+      "producer": "refuses"
+    },
+    {
+      "id": "refused-blockquote-fence",
+      "markdown": "# T\n\n> ```\n## Shown\n```\n\n## Hidden\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "shown"
+        ]
+      },
+      "producer": "refuses"
+    },
+    {
+      "id": "refused-blockquote-tilde-fence",
+      "markdown": "# T\n\n> ~~~\n## Shown\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "shown"
+        ]
+      },
+      "producer": "refuses"
+    },
+    {
+      "id": "refused-nested-container-fence",
+      "markdown": "# T\n\n> - item\n>   ```\n## Shown\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "shown"
+        ]
+      },
+      "producer": "refuses"
+    },
+    {
+      "id": "refused-nested-list-fence",
+      "markdown": "# T\n\n- outer\n  - inner\n    ~~~\n  ## Outer item\n## After\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "outer-item",
+          "after"
+        ]
+      },
+      "producer": "refuses"
+    },
+    {
+      "id": "refused-indented-top-level-fence",
+      "markdown": "# T\n\n  ```\n## Not a heading\n  ```\n\n## After\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "after"
+        ]
+      },
+      "producer": "refuses"
+    },
+    {
+      "id": "refused-tab-indented-fence",
+      "markdown": "# T\n\n- item\n\t```\n## Shown\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "shown"
+        ]
+      },
+      "producer": "refuses"
+    },
+    {
+      "id": "top-level-fences-with-literal-headings",
+      "markdown": "# T\n\n## Before\n\n```md\n## Not a heading\n> ## Quote\n- ## Item\n    ## Indented\n- ```\n```\n\n~~~\n## Tilde code\n```\n## Still code\n~~~\n\n## After\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "before",
+          "after"
+        ]
+      },
+      "producer": "predicts"
+    },
+    {
+      "id": "top-level-fence-after-list",
+      "markdown": "# T\n\n- item\n\n```\n## Not a heading\n```\n\n## After\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "after"
+        ]
+      },
+      "producer": "predicts"
+    },
+    {
+      "id": "top-level-longer-fence",
+      "markdown": "# T\n\n````\n```\n## Not a heading\n```\n````\n\n## After\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "after"
+        ]
+      },
+      "producer": "predicts"
+    },
+    {
+      "id": "top-level-fence-crlf",
+      "markdown": "# T\r\n\r\n```sh\r\n## Not a heading\r\n```\r\n\r\n## After\r\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "after"
+        ]
+      },
+      "producer": "predicts"
     }
   ]
 }

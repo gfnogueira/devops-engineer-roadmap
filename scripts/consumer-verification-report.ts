@@ -389,9 +389,10 @@ export function checkConsumerReport(input: ConsumerReportInput): ConsumerReportI
         'setext-underline': 'a setext underline, which can make the line above it a heading',
         'container-heading': 'a heading inside a block quote or list item',
         'indented-heading': 'an indented heading, which is a heading inside a list item and code elsewhere',
+        'container-fence': 'a code fence that is indented or inside a block quote or list item, which the renderer may close where that container ends (refused by policy)',
       };
       for (const { line, form } of unsupported) {
-        invalid(`line ${line} of the bound translation has ${forms[form]}; the rendered heading set cannot be recomputed. Use a top-level ATX heading or plain text.`);
+        invalid(`line ${line} of the bound translation has ${forms[form]}; the rendered heading set cannot be recomputed. ${form === 'container-fence' ? 'Start the fence in column 0, outside any block quote or list item.' : 'Use a top-level ATX heading or plain text.'}`);
       }
       for (const heading of expected) {
         if (!heading.predictable) {

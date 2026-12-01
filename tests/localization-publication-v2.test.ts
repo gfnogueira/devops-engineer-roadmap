@@ -1675,6 +1675,62 @@ describe('gate revision 2: renderer inline normalization of rendered heading IDs
   });
 });
 
+describe('gate revision 2: container-scoped code fences (L04-D9C-B6-A.1)', () => {
+  const BASE = ['objetivos-de-aprendizagem', 'passos', 'critérios-de-conclusão'];
+  /** Append raw Markdown to both files (rebinding every hash); the appended text starts on line 23 of the translation. */
+  const appendedRaw = (english: string, translated: string): Scenario => rebindFiles(scenario(), `${ENGLISH}${english}`, `${TRANSLATED}${translated}`);
+  const CONTAINER_FENCE = 'of the bound translation has a code fence that is indented or inside a block quote or list item';
+  const CANNOT_RECOMPUTE = 'the rendered heading set cannot be recomputed';
+
+  // `rendered` was observed by running the Skill Tree's lesson renderer (commit 9ccdddd) on each complete translation;
+  // `former` is what the producer at de0cf46 predicted and accepted. Neither is derived from the corrected producer.
+  it.each([
+    ['a fence in a list item, closed where the item ends', '\n- item\n  ```\n## Shown\n', '\n- item\n  ```\n## Mostrado\n',
+      [...BASE, 'mostrado'], BASE, 25],
+    ['an indented fence in a list item that hides a heading', '\n- item\n\n    ```\n  ## Hidden\n    ```\n', '\n- item\n\n    ```\n  ## Oculto\n    ```\n',
+      BASE, [...BASE, 'oculto'], 26],
+    ['a tilde fence in an ordered list item', '\n1. item\n   ~~~\n## Shown\n~~~\n', '\n1. item\n   ~~~\n## Mostrado\n~~~\n',
+      [...BASE, 'mostrado'], BASE, 25],
+    ['a tilde fence in a block quote', '\n> ~~~\n## Shown\n', '\n> ~~~\n## Mostrado\n', [...BASE, 'mostrado'], [...BASE, 'mostrado'], 24],
+    ['a fence in a list item nested in a block quote', '\n> - item\n>   ```\n## Shown\n', '\n> - item\n>   ```\n## Mostrado\n',
+      [...BASE, 'mostrado'], [...BASE, 'mostrado'], 25],
+    ['a tab-indented fence under a list item', '\n- item\n\t```\n## Shown\n', '\n- item\n\t```\n## Mostrado\n',
+      [...BASE, 'mostrado'], [...BASE, 'mostrado'], 25],
+  ])('fails closed on %s: the formerly accepted report and the renderer-observed IDs are both rejected', (_label, english, translated, rendered, former, line) => {
+    const s = appendedRaw(english, translated);
+    for (const reported of [former, rendered]) {
+      const result = expectRejected(withReportIds(structuredClone(s), reported), 'CONSUMER_REPORT_INVALID', `line ${line} ${CONTAINER_FENCE}`);
+      expect(messages(result.errors)).toContain(CANNOT_RECOMPUTE);
+      expect(messages(result.errors)).toContain('Start the fence in column 0, outside any block quote or list item.');
+    }
+  });
+
+  it('refuses an indented top-level fence by policy, even though the former prediction matched the renderer', () => {
+    const s = appendedRaw('\n  ```\n## Not a heading\n  ```\n', '\n  ```\n## Não é título\n  ```\n');
+    expectRejected(withReportIds(s, BASE), 'CONSUMER_REPORT_INVALID', `line 24 ${CONTAINER_FENCE}`);
+  });
+
+  it('keeps top-level fences supported: literal headings inside them are ignored and headings after them are recognized', () => {
+    // Fenced code is not translated (fenced-code parity), so only the heading after the fences differs.
+    const fenced = (after: string): string =>
+      `\n\`\`\`md\n## Not a heading\n> ## Quote\n- ## Item\n    ## Indented\n\`\`\`\n\n~~~\n## Not a heading\n\`\`\`\n~~~\n\n## ${after}\n`;
+    const s = appendedRaw(fenced('After'), fenced('Depois'));
+    expectPublishable(withReportIds(structuredClone(s), [...BASE, 'depois']));
+    expectRejected(withReportIds(structuredClone(s), [...BASE, 'not-a-heading', 'depois']), 'CONSUMER_REPORT_INVALID',
+      'renderedHeadingIds[3] is "not-a-heading", but the heading on line 36 renders as "depois"');
+    expectRejected(withReportIds(s, BASE), 'CONSUMER_REPORT_INVALID', 'renderedHeadingIds has no entry 3 for the heading on line 36');
+  });
+
+  it('confines the refusal to the rendered-anchors report and keeps the canonical anchors unchanged', () => {
+    const s = appendedRaw('\n- item\n  ```\n## Shown\n', '\n- item\n  ```\n## Mostrado\n');
+    const result = expectRejected(withReportIds(s, [...BASE, 'mostrado']), 'CONSUMER_REPORT_INVALID', `line 25 ${CONTAINER_FENCE}`);
+    for (const issue of result.errors.filter(({ message }) => message.includes(CONTAINER_FENCE))) expect(issue.file).toBe(reportPath('consumer-rendered-anchors'));
+    // The canonical line-based reader is unchanged: it still reads the indented marker as a fence and gives the
+    // heading below it no anchor; only the rendered-ID prediction refuses the document.
+    expect([...parseMarkdown(s.translation).anchors.keys()]).toEqual(['módulo-sintético', ...BASE]);
+  });
+});
+
 /** The scenario with the anchors report's rendered heading IDs replaced. */
 function withReportIds(s: Scenario, ids: string[]): Scenario {
   (s.reports['consumer-rendered-anchors'] as Fixture).renderedHeadingIds = ids;

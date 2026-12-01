@@ -52,6 +52,21 @@ describe('heading conformance vectors (version 1)', () => {
     expect(VECTORS.cases.filter(({ renderer }) => renderer.status === 'guarded').length).toBeGreaterThan(0);
   });
 
+  it('cover container-scoped fences (L04-D9C-B6-A.1) and keep top-level fence controls', () => {
+    const byId = new Map(VECTORS.cases.map((vector) => [vector.id, vector]));
+    for (const refused of [
+      'refused-list-fence-closed-by-container', 'refused-list-indented-fence-hides-heading', 'refused-list-tilde-fence', 'refused-list-marker-fence',
+      'refused-blockquote-fence', 'refused-blockquote-tilde-fence', 'refused-nested-container-fence', 'refused-nested-list-fence',
+      'refused-indented-top-level-fence', 'refused-tab-indented-fence',
+    ]) {
+      expect(byId.get(refused)).toMatchObject({ renderer: { status: 'rendered' }, producer: 'refuses' });
+      expect(unsupportedHeadingLines(byId.get(refused)!.markdown).map(({ form }) => form)).toContain('container-fence');
+    }
+    for (const control of ['fenced-code-not-heading', 'top-level-fences-with-literal-headings', 'top-level-fence-after-list', 'top-level-longer-fence', 'top-level-fence-crlf']) {
+      expect(byId.get(control)).toMatchObject({ renderer: { status: 'rendered' }, producer: 'predicts' });
+    }
+  });
+
   it.each(VECTORS.cases.filter(({ producer }) => producer === 'predicts'))('predicts the rendered IDs exactly: $id', ({ markdown, renderer }) => {
     expect(refuses(markdown)).toBe(false);
     expect(ids(markdown)).toEqual((renderer as { headingIds: string[] }).headingIds);
@@ -132,6 +147,13 @@ describe('rendered heading body', () => {
     expect(forms('# T\n\n## A\u2028B\n\n```\nx\u2029y\n```\n')).toEqual([[3, 'line-terminator'], [6, 'line-terminator']]);
     // CRLF line endings, thematic breaks after a blank line or a heading, tables and fenced code are fine.
     expect(forms('# T\r\n\r\n## A\r\n')).toEqual([]);
+    // Container-scoped fences: indented, after list or block quote markers, nested, tab-indented, backtick or tilde.
+    expect(forms('# T\n\n- item\n  ```\n## X\n')).toEqual([[4, 'container-fence']]);
+    expect(forms('# T\n\n- item\n\n    ```\n  ## X\n    ```\n')).toEqual([[5, 'container-fence'], [7, 'container-fence']]);
+    expect(forms('# T\n\n- ~~~\n\n> ```\n\n> - a\n>   ~~~\n\n- a\n\t```\n')).toEqual([[3, 'container-fence'], [5, 'container-fence'], [8, 'container-fence'], [11, 'container-fence']]);
+    expect(forms('# T\r\n\r\n   ```\r\n## X\r\n   ```\r\n')).toEqual([[3, 'container-fence']]);
+    // Inside a top-level fence, indented fence-like lines are code, not container fences.
+    expect(forms('# T\n\n````md\n- ```\n  ~~~\n    ```\n````\n\n## A\n')).toEqual([]);
     expect(forms('# T\n\n---\n\n## A\n---\n\n| a | b |\n| --- | --- |\n\n```md\n> ## x\nText\n---\n    ## y\n```\n\n- item\n')).toEqual([]);
   });
 });
@@ -148,6 +170,14 @@ describe('producer canonical anchors are unchanged', () => {
     const anchors = parseMarkdown('# T\n\n## Ação\n\n## Ação\n').anchors;
     expect(anchors.get('ação')).toEqual([3, 5]);
     expect(anchors.has('ação-1')).toBe(false);
+  });
+
+  it('keeps the canonical line-based fence reading for documents the rendered prediction refuses', () => {
+    // A fence marker indented by up to three spaces still opens a fence for the canonical reader, so the heading
+    // below it has no canonical anchor; the rendered prediction refuses the document instead (container-fence).
+    const markdown = '# T\n\n- item\n  ```\n## X\n';
+    expect([...parseMarkdown(markdown).anchors.keys()]).toEqual(['t']);
+    expect(refuses(markdown)).toBe(true);
   });
 
   it('differs from the rendered ID where the renderer normalizes inline Markdown', () => {

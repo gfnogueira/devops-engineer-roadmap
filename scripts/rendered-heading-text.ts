@@ -246,7 +246,7 @@ export function renderedHeadingText(raw: string): RenderedHeadingText {
 export const renderedSlug = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}_\- ]/gu, '').replace(/ /g, '-');
 
 /** Block forms that make a document's rendered heading set unpredictable for the line-based reader. */
-export type UnsupportedHeadingForm = 'line-terminator' | 'setext-underline' | 'container-heading' | 'indented-heading';
+export type UnsupportedHeadingForm = 'line-terminator' | 'setext-underline' | 'container-heading' | 'indented-heading' | 'container-fence';
 
 export interface UnsupportedHeadingLine {
   /** 1-based line number. */
@@ -260,6 +260,8 @@ const ATX = /^ {0,3}#{1,6}(?:[ \t]|$)/;
 const CONTAINER_MARKER = /^[ \t]*(?:>|(?:[-+*]|[0-9]{1,9}[.)])(?=[ \t]|$))[ \t]?/;
 const SETEXT_UNDERLINE = /^[ \t]*(?:=+|-+)[ \t]*$/;
 const INDENTED_ATX = /^(?: {4,}|[ ]{0,3}\t)[ \t]*#{1,6}(?:[ \t]|$)/;
+/** A fence marker at the start of a line's content, by the same rule as {@link FENCE}, whatever its indentation. */
+const FENCE_CONTENT = /^[ \t]*(?:`{3,}(?!.*`)|~{3,})/;
 
 /** The line without any leading block quote and list markers, and whether it had one. */
 function withoutContainers(text: string): { rest: string; contained: boolean } {
@@ -284,6 +286,13 @@ function withoutContainers(text: string): { rest: string; contained: boolean } {
  * - `container-heading`: an ATX heading after block quote or list markers (`> ## x`, `- ## x`).
  * - `indented-heading`: an ATX heading indented by four or more columns, which is a heading inside a
  *   list item and code elsewhere.
+ * - `container-fence` (policy, task L04-D9C-B6-A.1): a fence marker outside fenced code that is indented
+ *   or follows block quote or list markers (`  ```` ` ````, `- ~~~`, `    ```` ` ````, a tab before the
+ *   fence). The renderer may open that fenced block inside a list item or block quote and close it where
+ *   the container ends, so the following lines (headings, or code that looks like a heading) are read
+ *   differently. Such a document is refused rather than predicted. A fence that starts in column 0 is
+ *   top-level for both readers and is not refused. Same rule as the Skill Tree's `unsupportedHeadingLines`
+ *   (`src/domain/markdown-structure.ts`, ADR 0005, Amendment 12).
  */
 export function unsupportedHeadingLines(source: string): UnsupportedHeadingLine[] {
   const found: UnsupportedHeadingLine[] = [];
@@ -298,12 +307,13 @@ export function unsupportedHeadingLines(source: string): UnsupportedHeadingLine[
       previous = '';
       return;
     }
+    const { rest, contained } = withoutContainers(text);
     if (marker !== undefined) {
+      if (!text.startsWith(marker)) found.push({ line, form: 'container-fence' });
       fence = marker;
       previous = '';
       return;
     }
-    const { rest, contained } = withoutContainers(text);
     const underline = SETEXT_UNDERLINE.test(text) || SETEXT_UNDERLINE.test(rest);
     if (underline && withoutContainers(previous).rest.trim() !== '' && !ATX.test(previous)) {
       found.push({ line, form: 'setext-underline' });
@@ -311,6 +321,8 @@ export function unsupportedHeadingLines(source: string): UnsupportedHeadingLine[
       found.push({ line, form: 'container-heading' });
     } else if (INDENTED_ATX.test(text)) {
       found.push({ line, form: 'indented-heading' });
+    } else if (FENCE_CONTENT.test(rest)) {
+      found.push({ line, form: 'container-fence' });
     }
     previous = text;
   });
