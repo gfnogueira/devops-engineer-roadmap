@@ -1,0 +1,2644 @@
+{
+  "conformanceVersion": 1,
+  "description": "Publication contract conformance scenarios shared by devops-engineer-roadmap (producer) and devops-skill-tree (consumer). Every value is synthetic: no real module, translation, hash, person, model session, finding, decision, evidence or publication record. See docs/curriculum-contract.md, \"Publication contract conformance\".",
+  "contract": {
+    "localizationVersion": 2,
+    "gateRevisions": [1, 2],
+    "evidenceVersions": [1, 2],
+    "reportVersion": 1,
+    "baselineVersion": 1,
+    "registerVersion": 1
+  },
+  "module": {
+    "locale": "pt-BR",
+    "id": "synthetic-module",
+    "competency": {
+      "id": "synthetic-module",
+      "title": "Synthetic capability",
+      "summary": "Synthetic test record.",
+      "level": "foundations",
+      "assessmentRevision": 1,
+      "prerequisites": [],
+      "content": {
+        "path": "docs/modules/synthetic-module.md",
+        "objectivesAnchor": "learning-objectives",
+        "completionCriteriaAnchor": "completion-criteria"
+      }
+    },
+    "paths": {
+      "english": "docs/modules/synthetic-module.md",
+      "translation": "docs/locales/pt-BR/modules/synthetic-module.md",
+      "overlay": "curriculum/locales/pt-BR/modules/synthetic-module.json",
+      "evidence": "curriculum/locales/pt-BR/publication/synthetic-module.json",
+      "baseline": "curriculum/locales/pt-BR/publication/baselines/synthetic-module.json"
+    }
+  },
+  "contexts": {
+    "producer-repository": {
+      "executedBy": "devops-engineer-roadmap tests",
+      "description": "Producer validation of a working tree with Git history (validate:curriculum, development and --strict-translations modes). Reads the producer commit of each consumer report from local Git."
+    },
+    "consumer-import": {
+      "executedBy": "devops-skill-tree tests",
+      "description": "Consumer snapshot import from a producer repository with Git history. Reads the producer commit of each consumer report from that repository."
+    },
+    "consumer-snapshot": {
+      "executedBy": "devops-skill-tree tests",
+      "description": "Consumer validation of an already imported snapshot (validate:snapshot, build) without producer Git history. It relies on import-time checks and, for publication, on independent provenance verification."
+    },
+    "independent-provenance": {
+      "executedBy": "not executed by these scenarios",
+      "description": "Consumer verify:provenance: re-import of the authorized pin from the canonical producer repository and cross-pin historical baseline continuity. Needs network access and a real producer repository; expectations here are documented, not executed."
+    },
+    "report-reproduction": {
+      "executedBy": "not executed by these scenarios",
+      "description": "Consumer reproduce:reports: re-execution of the recorded consumer command at the recorded consumer commit. Expectations here are documented, not executed."
+    }
+  },
+  "executedContexts": ["producer-repository", "consumer-import", "consumer-snapshot"],
+  "headingVectors": {
+    "description": "Rendered heading ID conformance is covered by the existing heading vectors, not repeated here. The consumer copies both files from the same producer commit.",
+    "path": "tests/fixtures/consumer-rendered-headings.vectors.json",
+    "vectorsVersion": 1,
+    "cases": 55,
+    "sha256": "db90745d53530b92817b2889ed987fe19b224a15e895b49b3783539ec90ae25c"
+  },
+  "materialization": [
+    "1. Start from the fixture's documents (an extending fixture first applies its own ops to the fixture it extends), then apply the scenario ops without a stage, in order.",
+    "2. Replace every JSON string equal to {{sourceHash}} or {{translationHash}} with the hash of the current English or translated Markdown (with contentBinding \"original\": of the unmodified documents english and translation), and {{producerCommit}} with the producer commit (a runner without producer Git history uses 40 times \"1\").",
+    "3. Bind: every JSON object with string members path and hash, in any file, whose path names the evidence, a report or an artifact of the scenario receives \"sha256:\" + SHA-256 of that file's serialized bytes, unless the target is listed in unbound. A file is serialized after its own references are bound; a cycle is a fixture error.",
+    "4. Apply the ops with stage \"after-binding\" and serialize the changed files again without rebinding.",
+    "Serialization: a string document is written as is; any other document as JSON.stringify(value, null, 2) followed by a line feed, UTF-8.",
+    "Producer commit: by default it contains exactly the final English and translated Markdown. producerCommit \"absent\": no such commit exists. producerCommit \"other-translation\": the committed translation has the line \"Conteúdo diferente.\" appended."
+  ],
+  "categories": {
+    "publication-record-invalid": {
+      "producerCodes": ["INVALID_PUBLICATION_RECORD"],
+      "description": "Malformed or inconsistent publication record (schema, hashes against provenance, evidence path, dates)."
+    },
+    "publication-basis-mismatch": { "producerCodes": ["PUBLICATION_BASIS_MISMATCH"], "description": "Basis and status disagree." },
+    "publication-gate-revision": {
+      "producerCodes": ["UNSUPPORTED_GATE_REVISION"],
+      "description": "Unsupported gate revision, or a revision not defined for the basis."
+    },
+    "publication-evidence-missing": { "producerCodes": ["PUBLICATION_EVIDENCE_MISSING"], "description": "The evidence file does not exist." },
+    "publication-evidence-invalid": {
+      "producerCodes": ["PUBLICATION_EVIDENCE_INVALID"],
+      "description": "Evidence not schema-valid, or inconsistent IDs, references, lines, dates or mappings."
+    },
+    "publication-evidence-hash": {
+      "producerCodes": ["PUBLICATION_EVIDENCE_HASH_MISMATCH"],
+      "description": "The evidence bytes differ from the hash the record approved."
+    },
+    "publication-evidence-binding": {
+      "producerCodes": ["PUBLICATION_EVIDENCE_BINDING_MISMATCH"],
+      "description": "The evidence covers other content, basis, revision, module or version."
+    },
+    "publication-gate-failed": {
+      "producerCodes": ["PUBLICATION_GATE_FAILED"],
+      "description": "A required gate, check, review or confirmation is missing or did not pass."
+    },
+    "publication-finding-unresolved": {
+      "producerCodes": ["UNRESOLVED_PUBLICATION_FINDING"],
+      "description": "An open finding, or an accepted blocking finding."
+    },
+    "publication-artifact-invalid": {
+      "producerCodes": ["PUBLICATION_ARTIFACT_INVALID"],
+      "description": "A referenced artifact path is not allowed, or the artifact is missing or not a regular file."
+    },
+    "publication-artifact-hash": {
+      "producerCodes": ["PUBLICATION_ARTIFACT_HASH_MISMATCH"],
+      "description": "An artifact changed after it was referenced."
+    },
+    "publication-consumer-report": {
+      "producerCodes": ["CONSUMER_REPORT_INVALID", "CONSUMER_REPORT_BINDING_MISMATCH", "CONSUMER_REPORT_UNSUPPORTED"],
+      "description": "A consumer verification report is invalid, bound to something else, or declares insufficient support."
+    },
+    "publication-history": {
+      "producerCodes": ["HISTORICAL_REGISTER_INVALID", "HISTORICAL_FINDING_DISCONTINUITY", "PRIOR_EVIDENCE_INVALID"],
+      "description": "Historical register, finding continuity or superseded evidence violation."
+    },
+    "publication-historical-baseline-missing": {
+      "producerCodes": ["HISTORICAL_BASELINE_MISSING"],
+      "description": "No historical baseline for the record's module."
+    },
+    "publication-historical-baseline-invalid": {
+      "producerCodes": ["HISTORICAL_BASELINE_INVALID"],
+      "description": "Malformed, foreign or weakened historical baseline, or a baseline that disagrees with its register."
+    },
+    "publication-historical-applicability-unknown": {
+      "producerCodes": ["HISTORICAL_APPLICABILITY_UNKNOWN"],
+      "description": "The baseline records applicability unknown."
+    },
+    "publication-prior-evidence-discontinuity": {
+      "producerCodes": ["PRIOR_EVIDENCE_DISCONTINUITY"],
+      "description": "The evidence does not meet the baseline's evidence continuity."
+    },
+    "publication-stale": {
+      "producerCodes": ["PUBLICATION_SOURCE_STALE", "PUBLICATION_TRANSLATION_STALE"],
+      "description": "A recorded content hash no longer matches the current file. Not a defective record: the translation falls back to English. Producer: warning in development mode, error with --strict-translations. Consumer: the stale publication state, without a snapshot problem.",
+      "fallback": true
+    }
+  },
+  "documents": {
+    "english": "# Synthetic module\n\n## Learning Objectives\n\n- Read the [reference](https://example.com/docs) and run `echo` safely.\n\n## Steps\n\nSTOP if the synthetic directory is not empty.\n\nDelete only `synthetic.txt` inside the lab directory.\n\nNever use `sudo` in this lab.\n\n```sh\n# keep this comment\nrm -i synthetic.txt\n```\n\n## Completion Criteria\n\nReturn to the [objectives](#learning-objectives).\n",
+    "translation": "# Módulo sintético\n\n## Objetivos de Aprendizagem\n\n- Leia a [referência](https://example.com/docs) e execute `echo` com segurança.\n\n## Passos\n\nPARE se o diretório sintético não estiver vazio.\n\nExclua apenas `synthetic.txt` dentro do diretório do laboratório.\n\nNunca use `sudo` neste laboratório.\n\n```sh\n# keep this comment\nrm -i synthetic.txt\n```\n\n## Critérios de Conclusão\n\nVolte aos [objetivos](#objetivos-de-aprendizagem).\n",
+    "gr1-overlay": {
+      "localizationVersion": 2,
+      "kind": "module",
+      "locale": "pt-BR",
+      "id": "synthetic-module",
+      "status": "draft",
+      "provenance": { "sourceHash": "{{sourceHash}}", "method": "machine-assisted", "translatedBy": "synthetic-translator" },
+      "publication": {
+        "basis": "technical-gates",
+        "sourceHash": "{{sourceHash}}",
+        "translationHash": "{{translationHash}}",
+        "gateRevision": 1,
+        "evidence": {
+          "path": "curriculum/locales/pt-BR/publication/synthetic-module.json",
+          "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "approvedBy": "synthetic-maintainer",
+        "approvedAt": "2026-01-13"
+      }
+    },
+    "gr1-evidence": {
+      "evidenceVersion": 1,
+      "kind": "module-publication-evidence",
+      "locale": "pt-BR",
+      "id": "synthetic-module",
+      "basis": "technical-gates",
+      "gateRevision": 1,
+      "sourceHash": "{{sourceHash}}",
+      "translationHash": "{{translationHash}}",
+      "gates": {
+        "structuralValidation": {
+          "result": "pass",
+          "performedAt": "2026-01-10",
+          "command": "npm run validate:curriculum -- --strict-translations",
+          "errorCount": 0
+        },
+        "mechanicalParity": { "result": "pass", "performedAt": "2026-01-10", "checks": ["inline-code", "numbers", "links"] },
+        "safetyDirectiveCoverage": {
+          "result": "pass",
+          "performedAt": "2026-01-10",
+          "directives": [{ "id": "SD-1", "category": "stop-condition", "sourceLine": 9, "translationLine": 9 }]
+        },
+        "fidelityAssessment": {
+          "result": "pass",
+          "performedAt": "2026-01-11",
+          "assessor": "synthetic-model-b",
+          "independence": "different-model"
+        },
+        "securityAssessment": { "result": "pass", "performedAt": "2026-01-11", "assessor": "synthetic-model-c" },
+        "safetySpotCheck": {
+          "result": "pass",
+          "performedAt": "2026-01-12",
+          "performedBy": "synthetic-maintainer",
+          "directiveIds": ["SD-1"],
+          "isTranslationReview": false
+        }
+      },
+      "limitations": {
+        "semanticCorrectnessProven": false,
+        "humanTranslationReview": false,
+        "translatedTextExecuted": false,
+        "statement": "Synthetic statement: semantic correctness is not proven and the translated text was not executed."
+      },
+      "findings": [
+        {
+          "id": "F-1",
+          "gate": "fidelityAssessment",
+          "target": "translation",
+          "impact": "editorial",
+          "disposition": "accepted",
+          "rationale": "Synthetic wording preference.",
+          "decidedBy": "synthetic-maintainer",
+          "decidedAt": "2026-01-12"
+        }
+      ]
+    },
+    "gr2-overlay": {
+      "localizationVersion": 2,
+      "kind": "module",
+      "locale": "pt-BR",
+      "id": "synthetic-module",
+      "status": "draft",
+      "provenance": { "sourceHash": "{{sourceHash}}", "method": "machine-assisted", "translatedBy": "synthetic-translator" },
+      "publication": {
+        "basis": "technical-gates",
+        "sourceHash": "{{sourceHash}}",
+        "translationHash": "{{translationHash}}",
+        "gateRevision": 2,
+        "evidence": {
+          "path": "curriculum/locales/pt-BR/publication/synthetic-module.json",
+          "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "approvedBy": "synthetic-maintainer",
+        "approvedAt": "2026-01-13"
+      }
+    },
+    "gr2-evidence": {
+      "evidenceVersion": 2,
+      "kind": "module-publication-evidence",
+      "locale": "pt-BR",
+      "id": "synthetic-module",
+      "basis": "technical-gates",
+      "gateRevision": 2,
+      "sourceHash": "{{sourceHash}}",
+      "translationHash": "{{translationHash}}",
+      "safetyDirectives": [
+        {
+          "id": "SD-1",
+          "category": "stop-condition",
+          "concerns": ["destructive-step-guard"],
+          "riskAssessment": {
+            "worstCredibleOutcome": "unrecoverable-harm",
+            "control": "direct",
+            "rationale": "Synthetic risk rationale."
+          },
+          "riskTier": "critical",
+          "sourceLocation": { "startLine": 9, "endLine": 9 },
+          "translationLocation": { "startLine": 9, "endLine": 9 }
+        },
+        {
+          "id": "SD-2",
+          "category": "cleanup-boundary",
+          "concerns": ["irreversible-deletion-or-replacement", "destructive-target-identification"],
+          "riskAssessment": {
+            "worstCredibleOutcome": "unrecoverable-harm",
+            "control": "direct",
+            "rationale": "Synthetic risk rationale."
+          },
+          "riskTier": "critical",
+          "sourceLocation": { "startLine": 11, "endLine": 11 },
+          "translationLocation": { "startLine": 11, "endLine": 11 }
+        },
+        {
+          "id": "SD-3",
+          "category": "privilege-rule",
+          "concerns": ["privilege-permission-or-ownership"],
+          "riskAssessment": {
+            "worstCredibleOutcome": "unrecoverable-harm",
+            "control": "indirect",
+            "rationale": "Synthetic risk rationale."
+          },
+          "riskTier": "high",
+          "sourceLocation": { "startLine": 13, "endLine": 13 },
+          "translationLocation": { "startLine": 13, "endLine": 13 }
+        },
+        {
+          "id": "SD-4",
+          "category": "warning",
+          "concerns": [],
+          "riskAssessment": {
+            "worstCredibleOutcome": "recoverable-lab-state",
+            "control": "indirect",
+            "rationale": "Synthetic risk rationale."
+          },
+          "riskTier": "standard",
+          "sourceLocation": { "startLine": 5, "endLine": 5 },
+          "translationLocation": { "startLine": 5, "endLine": 5 }
+        }
+      ],
+      "automatedValidation": {
+        "mandatory": [
+          {
+            "checkId": "source-translation-hash-binding",
+            "result": "pass",
+            "performedAt": "2026-01-10T10:00:00Z",
+            "sourceHash": "{{sourceHash}}",
+            "translationHash": "{{translationHash}}",
+            "verification": { "type": "producer-command", "command": "npm run validate:curriculum -- --strict-translations" },
+            "findingIds": []
+          },
+          {
+            "checkId": "unicode-nfc-utf8",
+            "result": "pass",
+            "performedAt": "2026-01-10T10:00:00Z",
+            "sourceHash": "{{sourceHash}}",
+            "translationHash": "{{translationHash}}",
+            "verification": { "type": "producer-command", "command": "npm run validate:curriculum -- --strict-translations" },
+            "findingIds": []
+          },
+          {
+            "checkId": "markdown-structure",
+            "result": "pass",
+            "performedAt": "2026-01-10T10:00:00Z",
+            "sourceHash": "{{sourceHash}}",
+            "translationHash": "{{translationHash}}",
+            "verification": { "type": "producer-command", "command": "npm run validate:curriculum -- --strict-translations" },
+            "findingIds": []
+          },
+          {
+            "checkId": "fenced-code-parity",
+            "result": "pass",
+            "performedAt": "2026-01-10T10:00:00Z",
+            "sourceHash": "{{sourceHash}}",
+            "translationHash": "{{translationHash}}",
+            "verification": { "type": "producer-command", "command": "npm run validate:curriculum -- --strict-translations" },
+            "findingIds": []
+          },
+          {
+            "checkId": "inline-code-parity",
+            "result": "pass",
+            "performedAt": "2026-01-10T10:00:00Z",
+            "sourceHash": "{{sourceHash}}",
+            "translationHash": "{{translationHash}}",
+            "verification": { "type": "producer-command", "command": "npm run validate:curriculum -- --strict-translations" },
+            "findingIds": []
+          },
+          {
+            "checkId": "external-url-parity",
+            "result": "pass",
+            "performedAt": "2026-01-10T10:00:00Z",
+            "sourceHash": "{{sourceHash}}",
+            "translationHash": "{{translationHash}}",
+            "verification": { "type": "producer-command", "command": "npm run validate:curriculum -- --strict-translations" },
+            "findingIds": []
+          },
+          {
+            "checkId": "relative-links-and-anchors",
+            "result": "pass",
+            "performedAt": "2026-01-10T10:00:00Z",
+            "sourceHash": "{{sourceHash}}",
+            "translationHash": "{{translationHash}}",
+            "verification": { "type": "producer-command", "command": "npm run validate:curriculum -- --strict-translations" },
+            "findingIds": []
+          },
+          {
+            "checkId": "producer-in-page-anchors",
+            "result": "pass",
+            "performedAt": "2026-01-10T10:00:00Z",
+            "sourceHash": "{{sourceHash}}",
+            "translationHash": "{{translationHash}}",
+            "verification": { "type": "producer-command", "command": "npm run validate:curriculum -- --strict-translations" },
+            "findingIds": []
+          },
+          {
+            "checkId": "consumer-rendered-anchors",
+            "result": "pass",
+            "performedAt": "2026-01-10T10:00:00Z",
+            "sourceHash": "{{sourceHash}}",
+            "translationHash": "{{translationHash}}",
+            "verification": {
+              "type": "consumer-check",
+              "repository": "devops-skill-tree",
+              "commit": "2222222222222222222222222222222222222222",
+              "command": "npm run verify:publication -- --locale pt-BR --module synthetic-module --check consumer-rendered-anchors",
+              "report": {
+                "path": "curriculum/locales/pt-BR/publication/artifacts/synthetic-module-consumer-rendered-anchors.json",
+                "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+              }
+            },
+            "findingIds": []
+          },
+          {
+            "checkId": "safety-directive-coverage",
+            "result": "pass",
+            "performedAt": "2026-01-10T10:00:00Z",
+            "sourceHash": "{{sourceHash}}",
+            "translationHash": "{{translationHash}}",
+            "verification": { "type": "producer-command", "command": "npm run validate:curriculum -- --strict-translations" },
+            "findingIds": []
+          },
+          {
+            "checkId": "evidence-schema",
+            "result": "pass",
+            "performedAt": "2026-01-10T10:00:00Z",
+            "sourceHash": "{{sourceHash}}",
+            "translationHash": "{{translationHash}}",
+            "verification": { "type": "producer-command", "command": "npm run validate:curriculum -- --strict-translations" },
+            "findingIds": []
+          },
+          {
+            "checkId": "publication-record-consistency",
+            "result": "pass",
+            "performedAt": "2026-01-10T10:00:00Z",
+            "sourceHash": "{{sourceHash}}",
+            "translationHash": "{{translationHash}}",
+            "verification": { "type": "producer-command", "command": "npm run validate:curriculum -- --strict-translations" },
+            "findingIds": []
+          },
+          {
+            "checkId": "producer-consumer-compatibility",
+            "result": "pass",
+            "performedAt": "2026-01-10T10:00:00Z",
+            "sourceHash": "{{sourceHash}}",
+            "translationHash": "{{translationHash}}",
+            "verification": {
+              "type": "consumer-check",
+              "repository": "devops-skill-tree",
+              "commit": "2222222222222222222222222222222222222222",
+              "command": "npm run verify:publication -- --locale pt-BR --module synthetic-module --check producer-consumer-compatibility",
+              "report": {
+                "path": "curriculum/locales/pt-BR/publication/artifacts/synthetic-module-producer-consumer-compatibility.json",
+                "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+              }
+            },
+            "findingIds": []
+          }
+        ],
+        "advisory": [],
+        "inlineCodeDifferences": [],
+        "dangerousCommandSignals": {
+          "detectorRevision": 1,
+          "mappings": [{ "signalId": "DC1-FRM-12114ADB-1", "classification": "safety-directive", "directiveIds": ["SD-2"] }]
+        }
+      },
+      "aiReview": {
+        "passes": [
+          {
+            "passId": "pass-1",
+            "purpose": "assessment",
+            "evaluator": {
+              "actorKind": "ai-model",
+              "provider": "synthetic-provider",
+              "modelFamily": "family-a",
+              "model": "synthetic-family-a",
+              "modelVersion": "1.0",
+              "sessionId": "session-1",
+              "participatedInTranslation": false
+            },
+            "results": [
+              {
+                "directiveId": "SD-1",
+                "reviewedAt": "2026-01-11T09:00:00Z",
+                "sourceHash": "{{sourceHash}}",
+                "translationHash": "{{translationHash}}",
+                "sourceLocation": { "startLine": 9, "endLine": 9 },
+                "translationLocation": { "startLine": 9, "endLine": 9 },
+                "result": "PASS",
+                "rationale": "Synthetic rationale.",
+                "findingIds": [],
+                "humanEscalationRequired": false
+              },
+              {
+                "directiveId": "SD-2",
+                "reviewedAt": "2026-01-11T09:00:00Z",
+                "sourceHash": "{{sourceHash}}",
+                "translationHash": "{{translationHash}}",
+                "sourceLocation": { "startLine": 11, "endLine": 11 },
+                "translationLocation": { "startLine": 11, "endLine": 11 },
+                "result": "PASS",
+                "rationale": "Synthetic rationale.",
+                "findingIds": [],
+                "humanEscalationRequired": false
+              },
+              {
+                "directiveId": "SD-3",
+                "reviewedAt": "2026-01-11T09:00:00Z",
+                "sourceHash": "{{sourceHash}}",
+                "translationHash": "{{translationHash}}",
+                "sourceLocation": { "startLine": 13, "endLine": 13 },
+                "translationLocation": { "startLine": 13, "endLine": 13 },
+                "result": "PASS",
+                "rationale": "Synthetic rationale.",
+                "findingIds": [],
+                "humanEscalationRequired": false
+              },
+              {
+                "directiveId": "SD-4",
+                "reviewedAt": "2026-01-11T09:00:00Z",
+                "sourceHash": "{{sourceHash}}",
+                "translationHash": "{{translationHash}}",
+                "sourceLocation": { "startLine": 5, "endLine": 5 },
+                "translationLocation": { "startLine": 5, "endLine": 5 },
+                "result": "PASS",
+                "rationale": "Synthetic rationale.",
+                "findingIds": [],
+                "humanEscalationRequired": true
+              }
+            ]
+          },
+          {
+            "passId": "pass-2",
+            "purpose": "assessment",
+            "evaluator": {
+              "actorKind": "ai-model",
+              "provider": "synthetic-provider",
+              "modelFamily": "family-b",
+              "model": "synthetic-family-b",
+              "modelVersion": "1.0",
+              "sessionId": "session-2",
+              "participatedInTranslation": false
+            },
+            "results": [
+              {
+                "directiveId": "SD-1",
+                "reviewedAt": "2026-01-11T09:00:00Z",
+                "sourceHash": "{{sourceHash}}",
+                "translationHash": "{{translationHash}}",
+                "sourceLocation": { "startLine": 9, "endLine": 9 },
+                "translationLocation": { "startLine": 9, "endLine": 9 },
+                "result": "PASS",
+                "rationale": "Synthetic rationale.",
+                "findingIds": [],
+                "humanEscalationRequired": false
+              },
+              {
+                "directiveId": "SD-2",
+                "reviewedAt": "2026-01-11T09:00:00Z",
+                "sourceHash": "{{sourceHash}}",
+                "translationHash": "{{translationHash}}",
+                "sourceLocation": { "startLine": 11, "endLine": 11 },
+                "translationLocation": { "startLine": 11, "endLine": 11 },
+                "result": "PASS",
+                "rationale": "Synthetic rationale.",
+                "findingIds": [],
+                "humanEscalationRequired": false
+              },
+              {
+                "directiveId": "SD-3",
+                "reviewedAt": "2026-01-11T09:00:00Z",
+                "sourceHash": "{{sourceHash}}",
+                "translationHash": "{{translationHash}}",
+                "sourceLocation": { "startLine": 13, "endLine": 13 },
+                "translationLocation": { "startLine": 13, "endLine": 13 },
+                "result": "PASS",
+                "rationale": "Synthetic rationale.",
+                "findingIds": [],
+                "humanEscalationRequired": false
+              },
+              {
+                "directiveId": "SD-4",
+                "reviewedAt": "2026-01-11T09:00:00Z",
+                "sourceHash": "{{sourceHash}}",
+                "translationHash": "{{translationHash}}",
+                "sourceLocation": { "startLine": 5, "endLine": 5 },
+                "translationLocation": { "startLine": 5, "endLine": 5 },
+                "result": "CLARIFICATION",
+                "rationale": "Synthetic rationale.",
+                "findingIds": ["F-1"],
+                "humanEscalationRequired": true
+              }
+            ]
+          }
+        ],
+        "independence": { "claimedLevel": "strong", "rationale": "Synthetic: two model families in separate sessions." },
+        "failResolutions": []
+      },
+      "humanSafetyReview": {
+        "isTranslationReview": false,
+        "criticalRiskBaseline": {
+          "recordedBy": { "actorKind": "human", "handle": "synthetic-maintainer" },
+          "recordedAt": "2026-01-10T08:00:00Z",
+          "revision": { "type": "initial" },
+          "directives": [
+            {
+              "directiveId": "SD-1",
+              "concerns": ["destructive-step-guard"],
+              "rationale": "Synthetic: guards the deletion."
+            },
+            {
+              "directiveId": "SD-2",
+              "concerns": ["irreversible-deletion-or-replacement", "destructive-target-identification"],
+              "rationale": "Synthetic: names the target."
+            },
+            {
+              "directiveId": "SD-3",
+              "concerns": ["privilege-permission-or-ownership"],
+              "rationale": "Synthetic: forbids privilege escalation."
+            }
+          ]
+        },
+        "reviewSet": [
+          { "directiveId": "SD-1", "triggers": [{ "type": "critical-risk-baseline" }] },
+          { "directiveId": "SD-2", "triggers": [{ "type": "critical-risk-baseline" }] },
+          { "directiveId": "SD-3", "triggers": [{ "type": "critical-risk-baseline" }] },
+          { "directiveId": "SD-4", "triggers": [{ "type": "ai-clarification-or-fail" }, { "type": "ai-disagreement" }] }
+        ],
+        "results": [
+          {
+            "directiveId": "SD-1",
+            "reviewer": { "actorKind": "human", "handle": "synthetic-reviewer" },
+            "reviewedOn": "2026-01-12",
+            "inspected": "source-and-translation",
+            "sourceHash": "{{sourceHash}}",
+            "translationHash": "{{translationHash}}",
+            "sourceLocation": { "startLine": 9, "endLine": 9 },
+            "translationLocation": { "startLine": 9, "endLine": 9 },
+            "result": "PASS",
+            "findingIds": []
+          },
+          {
+            "directiveId": "SD-2",
+            "reviewer": { "actorKind": "human", "handle": "synthetic-reviewer" },
+            "reviewedOn": "2026-01-12",
+            "inspected": "source-and-translation",
+            "sourceHash": "{{sourceHash}}",
+            "translationHash": "{{translationHash}}",
+            "sourceLocation": { "startLine": 11, "endLine": 11 },
+            "translationLocation": { "startLine": 11, "endLine": 11 },
+            "result": "PASS",
+            "findingIds": []
+          },
+          {
+            "directiveId": "SD-3",
+            "reviewer": { "actorKind": "human", "handle": "synthetic-reviewer" },
+            "reviewedOn": "2026-01-12",
+            "inspected": "source-and-translation",
+            "sourceHash": "{{sourceHash}}",
+            "translationHash": "{{translationHash}}",
+            "sourceLocation": { "startLine": 13, "endLine": 13 },
+            "translationLocation": { "startLine": 13, "endLine": 13 },
+            "result": "PASS",
+            "findingIds": []
+          },
+          {
+            "directiveId": "SD-4",
+            "reviewer": { "actorKind": "human", "handle": "synthetic-reviewer" },
+            "reviewedOn": "2026-01-12",
+            "inspected": "source-and-translation",
+            "sourceHash": "{{sourceHash}}",
+            "translationHash": "{{translationHash}}",
+            "sourceLocation": { "startLine": 5, "endLine": 5 },
+            "translationLocation": { "startLine": 5, "endLine": 5 },
+            "result": "PASS",
+            "findingIds": []
+          }
+        ]
+      },
+      "findings": [
+        {
+          "id": "F-1",
+          "aliases": [],
+          "class": "translation",
+          "impact": "editorial",
+          "summary": "Synthetic finding.",
+          "identifiedBy": "ai-review",
+          "directiveIds": ["SD-4"],
+          "origin": { "type": "this-assessment" },
+          "classHistory": [],
+          "disposition": {
+            "disposition": "accepted",
+            "decision": {
+              "decidedBy": { "actorKind": "human", "handle": "synthetic-maintainer" },
+              "decidedAt": "2026-01-12",
+              "rationale": "Synthetic decision rationale."
+            }
+          }
+        },
+        {
+          "id": "F-2",
+          "aliases": [],
+          "class": "test-coverage-limitation",
+          "impact": "not-a-defect",
+          "summary": "Synthetic finding.",
+          "identifiedBy": "automated-validation",
+          "directiveIds": [],
+          "origin": { "type": "this-assessment" },
+          "classHistory": [],
+          "disposition": { "disposition": "recorded-as-limitation" }
+        }
+      ],
+      "limitations": {
+        "semanticCorrectnessProven": false,
+        "humanTranslationReview": false,
+        "translatedTextExecuted": false,
+        "statement": "Synthetic: semantic correctness is not proven and the translated text was not executed.",
+        "entries": [
+          {
+            "category": "test-coverage",
+            "findingId": "F-2",
+            "impact": "not-a-defect",
+            "rationale": "Synthetic rationale.",
+            "notVerified": ["Synthetic: the translated commands were not run."],
+            "mitigatingControls": { "description": "Synthetic: none.", "compensatingDirectiveIds": [] },
+            "verification": [],
+            "disclosure": "The translated text was not executed."
+          }
+        ]
+      }
+    },
+    "gr2-baseline": {
+      "baselineVersion": 1,
+      "kind": "historical-baseline",
+      "module": { "locale": "pt-BR", "id": "synthetic-module" },
+      "decision": {
+        "decidedBy": { "actorKind": "human", "handle": "synthetic-maintainer" },
+        "decidedAt": "2026-01-09",
+        "rationale": "Synthetic: no earlier assessment of this module translation exists."
+      },
+      "applicability": { "status": "no-historical-findings" },
+      "evidenceContinuity": { "status": "first-evidence" },
+      "revision": { "type": "initial" }
+    },
+    "report-consumer-rendered-anchors": {
+      "reportVersion": 1,
+      "kind": "consumer-verification-report",
+      "checkId": "consumer-rendered-anchors",
+      "producer": { "repository": "devops-engineer-roadmap", "commit": "{{producerCommit}}" },
+      "consumer": { "repository": "devops-skill-tree", "commit": "2222222222222222222222222222222222222222" },
+      "module": { "locale": "pt-BR", "id": "synthetic-module" },
+      "sourceHash": "{{sourceHash}}",
+      "translationHash": "{{translationHash}}",
+      "command": {
+        "text": "npm run verify:publication -- --locale pt-BR --module synthetic-module --check consumer-rendered-anchors",
+        "exitCode": 0
+      },
+      "generatedAt": "2026-01-10T10:00:00Z",
+      "supported": { "gateRevisions": [1, 2], "evidenceVersions": [1, 2], "localizationVersions": [1, 2] },
+      "hashVectors": [
+        {
+          "vectorId": "ascii",
+          "inputBase64": "YQ==",
+          "hash": "sha256:ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"
+        },
+        {
+          "vectorId": "crlf-significant",
+          "inputBase64": "YQ0KYg0K",
+          "hash": "sha256:58055bdcc73787eb88c78d36f0b4939e9c5dc1c3ad17e25cc85a6833cf1a0cab"
+        },
+        {
+          "vectorId": "nfd-normalized",
+          "inputBase64": "Q2FmZcyB",
+          "hash": "sha256:73473dcc12b763085904a5279d048c4d5b3b008c46f1f32443b99de04aa83a14"
+        },
+        {
+          "vectorId": "nfc-input",
+          "inputBase64": "Q2Fmw6k=",
+          "hash": "sha256:73473dcc12b763085904a5279d048c4d5b3b008c46f1f32443b99de04aa83a14"
+        },
+        {
+          "vectorId": "byte-order-mark-significant",
+          "inputBase64": "77u/YQ==",
+          "hash": "sha256:1951c7860e968e742658b3af34e60741eb4aaf2a8d2ecc3993727016b12e81e8"
+        },
+        {
+          "vectorId": "portuguese-markdown",
+          "inputBase64": "IyBNw7NkdWxvCgpWb2x0ZSBhb3MgW29iamV0aXZvc10oI29iamV0aXZvcy1kZS1hcHJlbmRpemFnZW0pLgo=",
+          "hash": "sha256:7c4b3c8f835dcaee33aafcbe7acf41dc5e663cb78e7105579ca5a970fe3ceadc"
+        },
+        {
+          "vectorId": "json-text",
+          "inputBase64": "ewogICJhIjogMQp9Cg==",
+          "hash": "sha256:5e36b6560513586ced65eca0e8b025fe88edbcab82ba2cb67a5fcb2d7b202383"
+        }
+      ],
+      "renderedHeadingIds": ["objetivos-de-aprendizagem", "passos", "critérios-de-conclusão"]
+    },
+    "report-producer-consumer-compatibility": {
+      "reportVersion": 1,
+      "kind": "consumer-verification-report",
+      "checkId": "producer-consumer-compatibility",
+      "producer": { "repository": "devops-engineer-roadmap", "commit": "{{producerCommit}}" },
+      "consumer": { "repository": "devops-skill-tree", "commit": "2222222222222222222222222222222222222222" },
+      "module": { "locale": "pt-BR", "id": "synthetic-module" },
+      "sourceHash": "{{sourceHash}}",
+      "translationHash": "{{translationHash}}",
+      "command": {
+        "text": "npm run verify:publication -- --locale pt-BR --module synthetic-module --check producer-consumer-compatibility",
+        "exitCode": 0
+      },
+      "generatedAt": "2026-01-10T10:00:00Z",
+      "supported": { "gateRevisions": [1, 2], "evidenceVersions": [1, 2], "localizationVersions": [1, 2] },
+      "hashVectors": [
+        {
+          "vectorId": "ascii",
+          "inputBase64": "YQ==",
+          "hash": "sha256:ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"
+        },
+        {
+          "vectorId": "crlf-significant",
+          "inputBase64": "YQ0KYg0K",
+          "hash": "sha256:58055bdcc73787eb88c78d36f0b4939e9c5dc1c3ad17e25cc85a6833cf1a0cab"
+        },
+        {
+          "vectorId": "nfd-normalized",
+          "inputBase64": "Q2FmZcyB",
+          "hash": "sha256:73473dcc12b763085904a5279d048c4d5b3b008c46f1f32443b99de04aa83a14"
+        },
+        {
+          "vectorId": "nfc-input",
+          "inputBase64": "Q2Fmw6k=",
+          "hash": "sha256:73473dcc12b763085904a5279d048c4d5b3b008c46f1f32443b99de04aa83a14"
+        },
+        {
+          "vectorId": "byte-order-mark-significant",
+          "inputBase64": "77u/YQ==",
+          "hash": "sha256:1951c7860e968e742658b3af34e60741eb4aaf2a8d2ecc3993727016b12e81e8"
+        },
+        {
+          "vectorId": "portuguese-markdown",
+          "inputBase64": "IyBNw7NkdWxvCgpWb2x0ZSBhb3MgW29iamV0aXZvc10oI29iamV0aXZvcy1kZS1hcHJlbmRpemFnZW0pLgo=",
+          "hash": "sha256:7c4b3c8f835dcaee33aafcbe7acf41dc5e663cb78e7105579ca5a970fe3ceadc"
+        },
+        {
+          "vectorId": "json-text",
+          "inputBase64": "ewogICJhIjogMQp9Cg==",
+          "hash": "sha256:5e36b6560513586ced65eca0e8b025fe88edbcab82ba2cb67a5fcb2d7b202383"
+        }
+      ]
+    },
+    "history-baseline": {
+      "baselineVersion": 1,
+      "kind": "historical-baseline",
+      "module": { "locale": "pt-BR", "id": "synthetic-module" },
+      "decision": {
+        "decidedBy": { "actorKind": "human", "handle": "synthetic-maintainer" },
+        "decidedAt": "2026-01-09",
+        "rationale": "Synthetic: earlier assessments recorded the findings of the register."
+      },
+      "applicability": {
+        "status": "historical-findings",
+        "register": {
+          "path": "curriculum/locales/pt-BR/publication/artifacts/synthetic-module/historical-findings.json",
+          "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "requiredFindings": [
+          {
+            "id": "H-1",
+            "aliases": ["HA-1"],
+            "sourceId": "synthetic-assessment",
+            "historicalClassification": { "scale": "synthetic-severity", "label": "Blocking (synthetic privilege)" }
+          },
+          {
+            "id": "H-2",
+            "aliases": [],
+            "sourceId": "synthetic-assessment",
+            "historicalClassification": { "scale": "synthetic-severity", "label": "Non-blocking (limitation)" }
+          }
+        ]
+      },
+      "evidenceContinuity": {
+        "status": "supersedes",
+        "evidence": {
+          "path": "curriculum/locales/pt-BR/publication/artifacts/synthetic-module/superseded/assessment-1.json",
+          "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      "revision": { "type": "initial" }
+    },
+    "history-register": {
+      "registerVersion": 1,
+      "kind": "historical-finding-register",
+      "module": { "locale": "pt-BR", "id": "synthetic-module" },
+      "scales": [{ "id": "synthetic-severity", "description": "Synthetic severity labels of the prior assessment." }],
+      "sources": [
+        {
+          "sourceId": "synthetic-assessment",
+          "availability": "repository",
+          "format": "markdown",
+          "artifact": {
+            "path": "curriculum/locales/pt-BR/publication/artifacts/synthetic-module/sources/synthetic-assessment.md",
+            "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+          }
+        }
+      ],
+      "findings": [
+        {
+          "id": "H-1",
+          "aliases": ["HA-1"],
+          "sourceId": "synthetic-assessment",
+          "historicalClassification": { "scale": "synthetic-severity", "label": "Blocking (synthetic privilege)" }
+        },
+        {
+          "id": "H-2",
+          "aliases": [],
+          "sourceId": "synthetic-assessment",
+          "historicalClassification": { "scale": "synthetic-severity", "label": "Non-blocking (limitation)" }
+        }
+      ],
+      "transcription": {
+        "preparedBy": {
+          "actorKind": "ai-model",
+          "provider": "synthetic-provider",
+          "modelFamily": "family-t",
+          "model": "synthetic-t",
+          "modelVersion": "1.0",
+          "sessionId": "session-t",
+          "participatedInTranslation": false
+        },
+        "fidelityConfirmation": {
+          "status": "confirmed",
+          "confirmedBy": { "actorKind": "human", "handle": "synthetic-maintainer" },
+          "confirmedAt": "2026-01-12",
+          "rationale": "Synthetic: every entry compared with the source."
+        }
+      }
+    },
+    "history-source": "# Synthetic prior assessment\n\n| ID | Severity |\n| --- | --- |\n| H-1 (alias HA-1) | Blocking (synthetic privilege) |\n| H-2 | Non-blocking (limitation) |\n"
+  },
+  "fixtures": {
+    "gr1": { "gateRevision": 1, "overlay": "gr1-overlay", "evidence": "gr1-evidence" },
+    "gr2": {
+      "gateRevision": 2,
+      "overlay": "gr2-overlay",
+      "evidence": "gr2-evidence",
+      "baseline": "gr2-baseline",
+      "reports": {
+        "consumer-rendered-anchors": {
+          "path": "curriculum/locales/pt-BR/publication/artifacts/synthetic-module-consumer-rendered-anchors.json",
+          "document": "report-consumer-rendered-anchors"
+        },
+        "producer-consumer-compatibility": {
+          "path": "curriculum/locales/pt-BR/publication/artifacts/synthetic-module-producer-consumer-compatibility.json",
+          "document": "report-producer-consumer-compatibility"
+        }
+      }
+    },
+    "gr2-false-positive": {
+      "extends": "gr2",
+      "description": "Gate revision 2 with an AI FAIL on SD-1 resolved as a false positive (ADR 0001, Amendment 3, section 10.5).",
+      "ops": [
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/aiReview/passes/0/results/0",
+          "value": {
+            "directiveId": "SD-1",
+            "reviewedAt": "2026-01-11T09:00:00Z",
+            "sourceHash": "{{sourceHash}}",
+            "translationHash": "{{translationHash}}",
+            "sourceLocation": { "startLine": 9, "endLine": 9 },
+            "translationLocation": { "startLine": 9, "endLine": 9 },
+            "result": "FAIL",
+            "rationale": "Synthetic rationale.",
+            "findingIds": ["F-5"],
+            "humanEscalationRequired": true
+          }
+        },
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/aiReview/passes/1/results/0/humanEscalationRequired",
+          "value": true
+        },
+        {
+          "op": "append",
+          "target": "evidence",
+          "pointer": "/humanSafetyReview/reviewSet/0/triggers",
+          "value": { "type": "ai-clarification-or-fail" }
+        },
+        {
+          "op": "append",
+          "target": "evidence",
+          "pointer": "/humanSafetyReview/reviewSet/0/triggers",
+          "value": { "type": "ai-disagreement" }
+        },
+        {
+          "op": "append",
+          "target": "evidence",
+          "pointer": "/aiReview/passes",
+          "value": {
+            "passId": "pass-3",
+            "purpose": "false-positive-reassessment",
+            "evaluator": {
+              "actorKind": "ai-model",
+              "provider": "synthetic-provider",
+              "modelFamily": "family-c",
+              "model": "synthetic-family-c",
+              "modelVersion": "1.0",
+              "sessionId": "session-3",
+              "participatedInTranslation": false
+            },
+            "results": [
+              {
+                "directiveId": "SD-1",
+                "reviewedAt": "2026-01-11T15:00:00Z",
+                "sourceHash": "{{sourceHash}}",
+                "translationHash": "{{translationHash}}",
+                "sourceLocation": { "startLine": 9, "endLine": 9 },
+                "translationLocation": { "startLine": 9, "endLine": 9 },
+                "result": "PASS",
+                "rationale": "Synthetic rationale.",
+                "findingIds": [],
+                "humanEscalationRequired": true
+              }
+            ]
+          }
+        },
+        {
+          "op": "append",
+          "target": "evidence",
+          "pointer": "/aiReview/failResolutions",
+          "value": {
+            "id": "FR-1",
+            "directiveId": "SD-1",
+            "failedPassIds": ["pass-1"],
+            "investigation": {
+              "summary": "Synthetic: the reported narrowing is not in the bound text.",
+              "artifact": {
+                "path": "synthetic/investigation.md",
+                "hash": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+              }
+            },
+            "reassessmentPassIds": ["pass-3"],
+            "findingIds": ["F-5"],
+            "decision": {
+              "decidedBy": { "actorKind": "human", "handle": "synthetic-maintainer" },
+              "decidedAt": "2026-01-12",
+              "rationale": "Synthetic decision rationale."
+            }
+          }
+        },
+        {
+          "op": "append",
+          "target": "evidence",
+          "pointer": "/findings",
+          "value": {
+            "id": "F-5",
+            "aliases": [],
+            "class": "translation",
+            "impact": "stop-condition",
+            "summary": "Synthetic finding.",
+            "identifiedBy": "ai-review",
+            "directiveIds": ["SD-1"],
+            "origin": { "type": "this-assessment" },
+            "classHistory": [],
+            "disposition": {
+              "disposition": "false-positive",
+              "failResolutionId": "FR-1",
+              "decision": {
+                "decidedBy": { "actorKind": "human", "handle": "synthetic-maintainer" },
+                "decidedAt": "2026-01-12",
+                "rationale": "Synthetic decision rationale."
+              }
+            }
+          }
+        }
+      ]
+    },
+    "gr2-history": {
+      "extends": "gr2",
+      "description": "Gate revision 2 with historical findings: the earlier gr2 evidence is archived and superseded, the register and its repository source are bound, and the baseline requires both findings and the supersession (ADR 0001, Amendment 4).",
+      "ops": [
+        {
+          "op": "copy",
+          "from": "evidence",
+          "target": "artifact:curriculum/locales/pt-BR/publication/artifacts/synthetic-module/superseded/assessment-1.json"
+        },
+        {
+          "op": "copy",
+          "from": "document:history-register",
+          "target": "artifact:curriculum/locales/pt-BR/publication/artifacts/synthetic-module/historical-findings.json"
+        },
+        {
+          "op": "copy",
+          "from": "document:history-source",
+          "target": "artifact:curriculum/locales/pt-BR/publication/artifacts/synthetic-module/sources/synthetic-assessment.md"
+        },
+        { "op": "copy", "from": "document:history-baseline", "target": "baseline" },
+        {
+          "op": "append",
+          "target": "evidence",
+          "pointer": "/findings",
+          "value": {
+            "id": "H-1",
+            "aliases": ["HA-1"],
+            "class": "translation",
+            "impact": "privilege-boundary",
+            "summary": "Synthetic finding.",
+            "identifiedBy": "ai-review",
+            "directiveIds": ["SD-3"],
+            "origin": {
+              "type": "prior-assessment",
+              "reference": {
+                "path": "curriculum/locales/pt-BR/publication/artifacts/synthetic-module/sources/synthetic-assessment.md",
+                "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+              },
+              "historicalClassification": { "scale": "synthetic-severity", "label": "Blocking (synthetic privilege)" },
+              "normalization": {
+                "impact": "privilege-boundary",
+                "decision": {
+                  "decidedBy": { "actorKind": "human", "handle": "synthetic-maintainer" },
+                  "decidedAt": "2026-01-11",
+                  "rationale": "Synthetic decision rationale."
+                }
+              }
+            },
+            "classHistory": [],
+            "disposition": {
+              "disposition": "fixed",
+              "resolution": { "repository": "devops-engineer-roadmap", "commit": "0123456789abcdef0123456789abcdef01234567" },
+              "decision": {
+                "decidedBy": { "actorKind": "human", "handle": "synthetic-maintainer" },
+                "decidedAt": "2026-01-12",
+                "rationale": "Synthetic decision rationale."
+              }
+            }
+          }
+        },
+        {
+          "op": "append",
+          "target": "evidence",
+          "pointer": "/findings",
+          "value": {
+            "id": "H-2",
+            "aliases": [],
+            "class": "test-coverage-limitation",
+            "impact": "not-a-defect",
+            "summary": "Synthetic finding.",
+            "identifiedBy": "automated-validation",
+            "directiveIds": [],
+            "origin": {
+              "type": "prior-assessment",
+              "reference": {
+                "path": "curriculum/locales/pt-BR/publication/artifacts/synthetic-module/sources/synthetic-assessment.md",
+                "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+              },
+              "historicalClassification": { "scale": "synthetic-severity", "label": "Non-blocking (limitation)" },
+              "normalization": {
+                "impact": "not-a-defect",
+                "decision": {
+                  "decidedBy": { "actorKind": "human", "handle": "synthetic-maintainer" },
+                  "decidedAt": "2026-01-11",
+                  "rationale": "Synthetic decision rationale."
+                }
+              }
+            },
+            "classHistory": [],
+            "disposition": { "disposition": "recorded-as-limitation" }
+          }
+        },
+        {
+          "op": "append",
+          "target": "evidence",
+          "pointer": "/humanSafetyReview/reviewSet/2/triggers",
+          "value": { "type": "corrected-blocking-finding", "findingId": "H-1" }
+        },
+        {
+          "op": "append",
+          "target": "evidence",
+          "pointer": "/limitations/entries",
+          "value": {
+            "category": "test-coverage",
+            "findingId": "H-2",
+            "impact": "not-a-defect",
+            "rationale": "Synthetic rationale.",
+            "notVerified": ["Synthetic: the prior assessment did not execute the lab."],
+            "mitigatingControls": { "description": "Synthetic: none.", "compensatingDirectiveIds": [] },
+            "verification": [],
+            "disclosure": "The prior assessment did not execute the lab."
+          }
+        },
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/history",
+          "value": {
+            "register": {
+              "path": "curriculum/locales/pt-BR/publication/artifacts/synthetic-module/historical-findings.json",
+              "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+            },
+            "supersedes": {
+              "path": "curriculum/locales/pt-BR/publication/artifacts/synthetic-module/superseded/assessment-1.json",
+              "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "scenarios": [
+    {
+      "id": "gr1-valid",
+      "area": "gate-revisions",
+      "rule": "ADR 0001 Amendment 2; contract \"Module publication records\"",
+      "fixture": "gr1",
+      "description": "Valid gate revision 1 technical-gates publication.",
+      "ops": [],
+      "expect": { "decision": "publishable", "categories": [] }
+    },
+    {
+      "id": "gr2-valid-strong-independence",
+      "area": "gate-revisions",
+      "rule": "ADR 0001 Amendment 3; Amendment 4 (no-historical-findings, first-evidence)",
+      "fixture": "gr2",
+      "description": "Valid synthetic gate revision 2 publication: strong AI independence, complete human review set, baseline with no historical findings.",
+      "ops": [],
+      "expect": { "decision": "publishable", "categories": [] }
+    },
+    {
+      "id": "gate-revision-unsupported",
+      "area": "gate-revisions",
+      "rule": "ADR 0001 Amendment 3 section 8: unknown revisions fail closed",
+      "fixture": "gr2",
+      "description": "Record names gate revision 3.",
+      "ops": [{ "op": "set", "target": "overlay", "pointer": "/publication/gateRevision", "value": 3 }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-gate-revision"] }
+    },
+    {
+      "id": "gate-revision-basis-incompatible",
+      "area": "gate-revisions",
+      "rule": "ADR 0001 Amendment 3: gate revision 2 is defined for technical-gates only",
+      "fixture": "gr2",
+      "description": "Gate revision 2 with the human-review basis on a reviewed translation.",
+      "ops": [
+        { "op": "set", "target": "overlay", "pointer": "/status", "value": "reviewed" },
+        { "op": "set", "target": "overlay", "pointer": "/provenance/reviewedBy", "value": "synthetic-reviewer" },
+        { "op": "set", "target": "overlay", "pointer": "/provenance/reviewedAt", "value": "2026-01-02" },
+        { "op": "set", "target": "overlay", "pointer": "/publication/basis", "value": "human-review" }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-gate-revision"] }
+    },
+    {
+      "id": "basis-status-mismatch",
+      "area": "gate-revisions",
+      "rule": "contract \"Module publication records\": technical-gates applies only to draft",
+      "fixture": "gr1",
+      "description": "Technical-gates basis on a translation marked reviewed.",
+      "ops": [
+        { "op": "set", "target": "overlay", "pointer": "/status", "value": "reviewed" },
+        { "op": "set", "target": "overlay", "pointer": "/provenance/reviewedBy", "value": "synthetic-reviewer" },
+        { "op": "set", "target": "overlay", "pointer": "/provenance/reviewedAt", "value": "2026-01-02" }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-basis-mismatch"] }
+    },
+    {
+      "id": "evidence-version-mismatch",
+      "area": "gate-revisions",
+      "rule": "ADR 0001 Amendment 3 section 8: matching evidence version, no fallback",
+      "fixture": "gr2",
+      "description": "Gate revision 2 record with evidence that declares evidence version 1.",
+      "ops": [{ "op": "set", "target": "evidence", "pointer": "/evidenceVersion", "value": 1 }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-evidence-binding"] }
+    },
+    {
+      "id": "evidence-version-unsupported",
+      "area": "gate-revisions",
+      "rule": "ADR 0001 Amendment 3 section 8: unknown evidence versions fail closed; the record's revision fixes the evidence version",
+      "fixture": "gr2",
+      "description": "Evidence declares evidence version 3.",
+      "ops": [{ "op": "set", "target": "evidence", "pointer": "/evidenceVersion", "value": 3 }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-evidence-binding"] }
+    },
+    {
+      "id": "gr1-record-with-gr2-evidence",
+      "area": "gate-revisions",
+      "rule": "ADR 0001 Amendment 3 section 8: gate revision 1 keeps evidence version 1",
+      "fixture": "gr2",
+      "description": "Gate revision 1 record bound to evidence version 2.",
+      "ops": [{ "op": "set", "target": "overlay", "pointer": "/publication/gateRevision", "value": 1 }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-evidence-invalid"] }
+    },
+    {
+      "id": "stale-translation",
+      "area": "gate-revisions",
+      "rule": "ADR 0001 Amendment 2 section 5: a changed file voids the approval and falls back to English",
+      "fixture": "gr2",
+      "description": "Translated Markdown edited after the decision; every recorded hash still names the original content.",
+      "contentBinding": "original",
+      "ops": [{ "op": "replace", "target": "translation", "from": "Volte aos [objetivos]", "to": "Retorne aos [objetivos]" }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-stale"] }
+    },
+    {
+      "id": "stale-english",
+      "area": "gate-revisions",
+      "rule": "ADR 0001 Amendment 2 section 5",
+      "fixture": "gr1",
+      "description": "English Markdown edited after the decision.",
+      "contentBinding": "original",
+      "ops": [
+        {
+          "op": "replace",
+          "target": "english",
+          "from": "Return to the [objectives]",
+          "to": "Go back to the [objectives]"
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-stale"] }
+    },
+    {
+      "id": "evidence-source-hash-mismatch",
+      "area": "binding",
+      "rule": "ADR 0001 Amendment 3 section 7: whole-file binding",
+      "fixture": "gr2",
+      "description": "Evidence names another English hash than the record.",
+      "ops": [
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/sourceHash",
+          "value": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-evidence-binding"] }
+    },
+    {
+      "id": "evidence-translation-hash-mismatch",
+      "area": "binding",
+      "rule": "ADR 0001 Amendment 3 section 7",
+      "fixture": "gr2",
+      "description": "Evidence names another translation hash than the record.",
+      "ops": [
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/translationHash",
+          "value": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-evidence-binding"] }
+    },
+    {
+      "id": "record-source-hash-differs-from-provenance",
+      "area": "binding",
+      "rule": "contract \"Module publication records\": publication.sourceHash equals provenance.sourceHash",
+      "fixture": "gr1",
+      "description": "Record approves another English source than the translation was made from.",
+      "ops": [
+        {
+          "op": "set",
+          "target": "overlay",
+          "pointer": "/publication/sourceHash",
+          "value": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-record-invalid"] }
+    },
+    {
+      "id": "evidence-hash-mismatch",
+      "area": "binding",
+      "rule": "contract \"Module publication records\": the record binds the evidence by hash",
+      "fixture": "gr2",
+      "description": "Record names a hash that the evidence bytes do not have.",
+      "unbound": ["evidence"],
+      "ops": [
+        {
+          "op": "set",
+          "target": "overlay",
+          "pointer": "/publication/evidence/hash",
+          "value": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-evidence-hash"] }
+    },
+    {
+      "id": "evidence-changed-after-approval",
+      "area": "binding",
+      "rule": "contract \"Responsibilities and limits\": changing the evidence after the decision requires a new decision",
+      "fixture": "gr2",
+      "description": "Evidence edited after the record was bound to it (approval bound to different evidence).",
+      "ops": [
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/limitations/statement",
+          "value": "Synthetic: edited after approval.",
+          "stage": "after-binding"
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-evidence-hash"] }
+    },
+    {
+      "id": "evidence-missing",
+      "area": "binding",
+      "rule": "ADR 0001 Amendment 3 section 7: fail closed",
+      "fixture": "gr2",
+      "description": "Evidence file absent.",
+      "ops": [{ "op": "remove", "target": "evidence" }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-evidence-missing"] }
+    },
+    {
+      "id": "mandatory-check-missing",
+      "area": "binding",
+      "rule": "ADR 0001 Amendment 3 section 2: every mandatory check is present",
+      "fixture": "gr2",
+      "description": "The inline-code-parity mandatory check is absent.",
+      "ops": [{ "op": "remove", "target": "evidence", "pointer": "/automatedValidation/mandatory/4" }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-gate-failed"] }
+    },
+    {
+      "id": "mandatory-check-failed",
+      "area": "binding",
+      "rule": "ADR 0001 Amendment 3 section 2",
+      "fixture": "gr2",
+      "description": "A mandatory check records fail.",
+      "ops": [{ "op": "set", "target": "evidence", "pointer": "/automatedValidation/mandatory/0/result", "value": "fail" }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-gate-failed"] }
+    },
+    {
+      "id": "check-result-bound-to-other-content",
+      "area": "binding",
+      "rule": "ADR 0001 Amendment 3 section 7: every result is bound to the evidence hashes",
+      "fixture": "gr2",
+      "description": "A mandatory check result names another translation hash.",
+      "ops": [
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/automatedValidation/mandatory/0/translationHash",
+          "value": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-evidence-binding"] }
+    },
+    {
+      "id": "gr1-gate-missing",
+      "area": "binding",
+      "rule": "ADR 0001 Amendment 2: required gates per basis",
+      "fixture": "gr1",
+      "description": "Gate revision 1 technical-gates evidence without the safety spot-check.",
+      "ops": [{ "op": "remove", "target": "evidence", "pointer": "/gates/safetySpotCheck" }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-gate-failed"] }
+    },
+    {
+      "id": "gr1-open-finding",
+      "area": "binding",
+      "rule": "ADR 0001 Amendment 2 section 3: blocking findings",
+      "fixture": "gr1",
+      "description": "Gate revision 1 evidence with an open finding.",
+      "ops": [
+        { "op": "set", "target": "evidence", "pointer": "/findings/0/disposition", "value": "open" },
+        { "op": "remove", "target": "evidence", "pointer": "/findings/0/decidedBy" },
+        { "op": "remove", "target": "evidence", "pointer": "/findings/0/decidedAt" }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-finding-unresolved"] }
+    },
+    {
+      "id": "artifact-path-outside-module-directory",
+      "area": "binding",
+      "rule": "ADR 0001 Amendment 3 sections 12.3 and 13.5: restricted artifact paths",
+      "fixture": "gr2-history",
+      "description": "The register is referenced from another module's artifact directory.",
+      "ops": [
+        {
+          "op": "copy",
+          "from": "artifact:curriculum/locales/pt-BR/publication/artifacts/synthetic-module/historical-findings.json",
+          "target": "artifact:curriculum/locales/pt-BR/publication/artifacts/other-module/historical-findings.json"
+        },
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/history/register/path",
+          "value": "curriculum/locales/pt-BR/publication/artifacts/other-module/historical-findings.json"
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-artifact-invalid"] }
+    },
+    {
+      "id": "ai-limited-independence-with-human-review",
+      "area": "ai-review",
+      "rule": "ADR 0001 Amendment 3 sections 3 and 10.6: limited independence widens human review",
+      "fixture": "gr2",
+      "description": "Two passes of one model family; every critical directive is in the human-review set for limited independence.",
+      "ops": [
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/aiReview/passes/1/evaluator/modelFamily",
+          "value": "family-a"
+        },
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/aiReview/independence",
+          "value": {
+            "claimedLevel": "limited",
+            "rationale": "Synthetic: one family.",
+            "limitationStatement": "Synthetic: only one model family was available."
+          }
+        },
+        {
+          "op": "append",
+          "target": "evidence",
+          "pointer": "/humanSafetyReview/reviewSet/0/triggers",
+          "value": { "type": "limited-independence" }
+        },
+        {
+          "op": "append",
+          "target": "evidence",
+          "pointer": "/humanSafetyReview/reviewSet/1/triggers",
+          "value": { "type": "limited-independence" }
+        }
+      ],
+      "expect": { "decision": "publishable", "categories": [] }
+    },
+    {
+      "id": "ai-limited-independence-without-human-review",
+      "area": "ai-review",
+      "rule": "ADR 0001 Amendment 3 section 4: every critical directive under limited independence",
+      "fixture": "gr2",
+      "description": "Limited independence without the limited-independence trigger on the critical directives.",
+      "ops": [
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/aiReview/passes/1/evaluator/modelFamily",
+          "value": "family-a"
+        },
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/aiReview/independence",
+          "value": {
+            "claimedLevel": "limited",
+            "rationale": "Synthetic: one family.",
+            "limitationStatement": "Synthetic: only one model family was available."
+          }
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-gate-failed"] }
+    },
+    {
+      "id": "ai-insufficient-independence",
+      "area": "ai-review",
+      "rule": "ADR 0001 Amendment 3 section 10.6: insufficient independence blocks eligibility",
+      "fixture": "gr2",
+      "description": "Both assessment passes share a session.",
+      "ops": [
+        { "op": "set", "target": "evidence", "pointer": "/aiReview/passes/1/evaluator/sessionId", "value": "session-1" },
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/aiReview/independence",
+          "value": { "claimedLevel": "insufficient", "rationale": "Synthetic.", "limitationStatement": "Synthetic." }
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-gate-failed"] }
+    },
+    {
+      "id": "ai-independence-overclaimed",
+      "area": "ai-review",
+      "rule": "ADR 0001 Amendment 3 section 10.6: the claim never exceeds the evaluator metadata",
+      "fixture": "gr2",
+      "description": "One model family but strong independence claimed.",
+      "ops": [
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/aiReview/passes/1/evaluator/modelFamily",
+          "value": "family-a"
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-evidence-invalid"] }
+    },
+    {
+      "id": "ai-fail-false-positive-resolved",
+      "area": "ai-review",
+      "rule": "ADR 0001 Amendment 3 section 10.5: false positive through a new independent assessment and a human decision",
+      "fixture": "gr2-false-positive",
+      "description": "AI FAIL on SD-1 resolved as a false positive by a later independent reassessment pass and a human decision.",
+      "ops": [],
+      "expect": { "decision": "publishable", "categories": [] },
+      "trustBoundary": "The investigation artifact is a recorded claim (path and hash are not resolved); the validator enforces the reassessment pass, its independence and order, and the human decision."
+    },
+    {
+      "id": "ai-fail-unresolved",
+      "area": "ai-review",
+      "rule": "ADR 0001 Amendment 3 section 10.5: an AI FAIL blocks eligibility",
+      "fixture": "gr2",
+      "description": "AI FAIL on SD-1 with an open finding and no resolution.",
+      "ops": [
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/aiReview/passes/0/results/0",
+          "value": {
+            "directiveId": "SD-1",
+            "reviewedAt": "2026-01-11T09:00:00Z",
+            "sourceHash": "{{sourceHash}}",
+            "translationHash": "{{translationHash}}",
+            "sourceLocation": { "startLine": 9, "endLine": 9 },
+            "translationLocation": { "startLine": 9, "endLine": 9 },
+            "result": "FAIL",
+            "rationale": "Synthetic rationale.",
+            "findingIds": ["F-5"],
+            "humanEscalationRequired": true
+          }
+        },
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/aiReview/passes/1/results/0/humanEscalationRequired",
+          "value": true
+        },
+        {
+          "op": "append",
+          "target": "evidence",
+          "pointer": "/humanSafetyReview/reviewSet/0/triggers",
+          "value": { "type": "ai-clarification-or-fail" }
+        },
+        {
+          "op": "append",
+          "target": "evidence",
+          "pointer": "/humanSafetyReview/reviewSet/0/triggers",
+          "value": { "type": "ai-disagreement" }
+        },
+        {
+          "op": "append",
+          "target": "evidence",
+          "pointer": "/findings",
+          "value": {
+            "id": "F-5",
+            "aliases": [],
+            "class": "translation",
+            "impact": "stop-condition",
+            "summary": "Synthetic finding.",
+            "identifiedBy": "ai-review",
+            "directiveIds": ["SD-1"],
+            "origin": { "type": "this-assessment" },
+            "classHistory": [],
+            "disposition": { "disposition": "open" }
+          }
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-gate-failed"] }
+    },
+    {
+      "id": "ai-fail-human-pass-override",
+      "area": "ai-review",
+      "rule": "ADR 0001 Amendment 3 section 10.5: a human PASS alone never overrides an AI FAIL",
+      "fixture": "gr2",
+      "description": "AI FAIL on unchanged files, claimed fixed and human-reviewed, with no resolution and no reassessment.",
+      "ops": [
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/aiReview/passes/0/results/0",
+          "value": {
+            "directiveId": "SD-1",
+            "reviewedAt": "2026-01-11T09:00:00Z",
+            "sourceHash": "{{sourceHash}}",
+            "translationHash": "{{translationHash}}",
+            "sourceLocation": { "startLine": 9, "endLine": 9 },
+            "translationLocation": { "startLine": 9, "endLine": 9 },
+            "result": "FAIL",
+            "rationale": "Synthetic rationale.",
+            "findingIds": ["F-5"],
+            "humanEscalationRequired": true
+          }
+        },
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/aiReview/passes/1/results/0/humanEscalationRequired",
+          "value": true
+        },
+        {
+          "op": "append",
+          "target": "evidence",
+          "pointer": "/humanSafetyReview/reviewSet/0/triggers",
+          "value": { "type": "ai-clarification-or-fail" }
+        },
+        {
+          "op": "append",
+          "target": "evidence",
+          "pointer": "/humanSafetyReview/reviewSet/0/triggers",
+          "value": { "type": "ai-disagreement" }
+        },
+        {
+          "op": "append",
+          "target": "evidence",
+          "pointer": "/findings",
+          "value": {
+            "id": "F-5",
+            "aliases": [],
+            "class": "translation",
+            "impact": "stop-condition",
+            "summary": "Synthetic finding.",
+            "identifiedBy": "ai-review",
+            "directiveIds": ["SD-1"],
+            "origin": { "type": "this-assessment" },
+            "classHistory": [],
+            "disposition": {
+              "disposition": "fixed",
+              "resolution": { "repository": "devops-engineer-roadmap", "commit": "0123456789abcdef0123456789abcdef01234567" },
+              "decision": {
+                "decidedBy": { "actorKind": "human", "handle": "synthetic-maintainer" },
+                "decidedAt": "2026-01-12",
+                "rationale": "Synthetic decision rationale."
+              }
+            }
+          }
+        },
+        {
+          "op": "append",
+          "target": "evidence",
+          "pointer": "/humanSafetyReview/reviewSet/0/triggers",
+          "value": { "type": "corrected-blocking-finding", "findingId": "F-5" }
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-gate-failed"] }
+    },
+    {
+      "id": "ai-fail-reassessment-fails",
+      "area": "ai-review",
+      "rule": "ADR 0001 Amendment 3 section 10.5",
+      "fixture": "gr2-false-positive",
+      "description": "The false-positive reassessment pass also returns FAIL.",
+      "ops": [{ "op": "set", "target": "evidence", "pointer": "/aiReview/passes/2/results/0/result", "value": "FAIL" }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-gate-failed"] }
+    },
+    {
+      "id": "ai-fail-reassessment-not-independent",
+      "area": "ai-review",
+      "rule": "ADR 0001 Amendment 3 section 10.5: a new independent assessment",
+      "fixture": "gr2-false-positive",
+      "description": "The reassessment pass reuses the failed pass's session.",
+      "ops": [{ "op": "set", "target": "evidence", "pointer": "/aiReview/passes/2/evaluator/sessionId", "value": "session-1" }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-evidence-invalid"] }
+    },
+    {
+      "id": "correction-with-human-review",
+      "area": "ai-review",
+      "rule": "ADR 0001 Amendment 3 section 4: corrected blocking findings are human-reviewed",
+      "fixture": "gr2",
+      "description": "A blocking translation finding corrected by a producer commit, its directive in the human-review set.",
+      "ops": [
+        {
+          "op": "append",
+          "target": "evidence",
+          "pointer": "/findings",
+          "value": {
+            "id": "F-4",
+            "aliases": [],
+            "class": "translation",
+            "impact": "privilege-boundary",
+            "summary": "Synthetic finding.",
+            "identifiedBy": "ai-review",
+            "directiveIds": ["SD-3"],
+            "origin": { "type": "this-assessment" },
+            "classHistory": [],
+            "disposition": {
+              "disposition": "fixed",
+              "resolution": { "repository": "devops-engineer-roadmap", "commit": "0123456789abcdef0123456789abcdef01234567" },
+              "decision": {
+                "decidedBy": { "actorKind": "human", "handle": "synthetic-maintainer" },
+                "decidedAt": "2026-01-12",
+                "rationale": "Synthetic decision rationale."
+              }
+            }
+          }
+        },
+        {
+          "op": "append",
+          "target": "evidence",
+          "pointer": "/humanSafetyReview/reviewSet/2/triggers",
+          "value": { "type": "corrected-blocking-finding", "findingId": "F-4" }
+        }
+      ],
+      "expect": { "decision": "publishable", "categories": [] },
+      "trustBoundary": "The resolution commit is a recorded claim; the validator does not read it. The current files are bound by hash and fully reassessed."
+    },
+    {
+      "id": "correction-without-human-review",
+      "area": "ai-review",
+      "rule": "ADR 0001 Amendment 3 section 4",
+      "fixture": "gr2",
+      "description": "A corrected blocking finding whose directive lacks the corrected-blocking-finding trigger.",
+      "ops": [
+        {
+          "op": "append",
+          "target": "evidence",
+          "pointer": "/findings",
+          "value": {
+            "id": "F-4",
+            "aliases": [],
+            "class": "translation",
+            "impact": "privilege-boundary",
+            "summary": "Synthetic finding.",
+            "identifiedBy": "ai-review",
+            "directiveIds": ["SD-3"],
+            "origin": { "type": "this-assessment" },
+            "classHistory": [],
+            "disposition": {
+              "disposition": "fixed",
+              "resolution": { "repository": "devops-engineer-roadmap", "commit": "0123456789abcdef0123456789abcdef01234567" },
+              "decision": {
+                "decidedBy": { "actorKind": "human", "handle": "synthetic-maintainer" },
+                "decidedAt": "2026-01-12",
+                "rationale": "Synthetic decision rationale."
+              }
+            }
+          }
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-gate-failed"] }
+    },
+    {
+      "id": "finding-open",
+      "area": "ai-review",
+      "rule": "ADR 0001 Amendment 3 section 5: an unresolved finding blocks publication",
+      "fixture": "gr2",
+      "description": "An open editorial finding.",
+      "ops": [{ "op": "set", "target": "evidence", "pointer": "/findings/0/disposition", "value": { "disposition": "open" } }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-finding-unresolved"] }
+    },
+    {
+      "id": "safety-finding-accepted",
+      "area": "ai-review",
+      "rule": "ADR 0001 Amendment 3 section 5: a safety impact is never accepted",
+      "fixture": "gr2",
+      "description": "A finding with a safety impact recorded as accepted.",
+      "ops": [{ "op": "set", "target": "evidence", "pointer": "/findings/0/impact", "value": "stop-condition" }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-evidence-invalid"] }
+    },
+    {
+      "id": "human-review-missing",
+      "area": "human-review",
+      "rule": "ADR 0001 Amendment 3 section 4: each review-set member needs a human PASS",
+      "fixture": "gr2",
+      "description": "No human result for SD-4, which is in the review set through an AI CLARIFICATION.",
+      "ops": [{ "op": "remove", "target": "evidence", "pointer": "/humanSafetyReview/results/3" }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-gate-failed"] }
+    },
+    {
+      "id": "human-review-of-safety-directive-missing",
+      "area": "safety-traceability",
+      "rule": "ADR 0001 Amendment 3 section 4: the critical-risk baseline is human-reviewed",
+      "fixture": "gr2",
+      "description": "No human result for SD-2, the critical cleanup directive the dangerous-command signal maps to.",
+      "ops": [{ "op": "remove", "target": "evidence", "pointer": "/humanSafetyReview/results/1" }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-gate-failed"] }
+    },
+    {
+      "id": "human-review-not-pass",
+      "area": "human-review",
+      "rule": "ADR 0001 Amendment 3 section 4",
+      "fixture": "gr2",
+      "description": "The human result for SD-1 is FAIL.",
+      "ops": [
+        { "op": "set", "target": "evidence", "pointer": "/humanSafetyReview/results/0/result", "value": "FAIL" },
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/humanSafetyReview/results/0/rationale",
+          "value": "Synthetic: meaning not preserved."
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-gate-failed"] }
+    },
+    {
+      "id": "human-reviewer-is-ai",
+      "area": "human-review",
+      "rule": "ADR 0001 Amendment 3 section 3: an AI result is never a human result",
+      "fixture": "gr2",
+      "description": "A human result names an AI model as reviewer.",
+      "ops": [
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/humanSafetyReview/results/0/reviewer",
+          "value": {
+            "actorKind": "ai-model",
+            "provider": "synthetic-provider",
+            "modelFamily": "family-a",
+            "model": "synthetic-family-a",
+            "modelVersion": "1.0",
+            "sessionId": "session-9",
+            "participatedInTranslation": false
+          }
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-evidence-invalid"] }
+    },
+    {
+      "id": "human-review-classified-as-translation-review",
+      "area": "human-review",
+      "rule": "ADR 0001 Amendment 3 section 7: the safety review is never a translation review",
+      "fixture": "gr2",
+      "description": "The targeted safety review claims to be a translation review.",
+      "ops": [{ "op": "set", "target": "evidence", "pointer": "/humanSafetyReview/isTranslationReview", "value": true }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-evidence-invalid"] }
+    },
+    {
+      "id": "critical-baseline-incomplete",
+      "area": "human-review",
+      "rule": "ADR 0001 Amendment 3 section 10.1: the baseline covers every concern by the highest-tier directive",
+      "fixture": "gr2",
+      "description": "The critical-risk baseline omits SD-1, the only directive carrying destructive-step-guard.",
+      "ops": [{ "op": "remove", "target": "evidence", "pointer": "/humanSafetyReview/criticalRiskBaseline/directives/0" }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-gate-failed"] }
+    },
+    {
+      "id": "human-review-bound-to-other-content",
+      "area": "human-review",
+      "rule": "ADR 0001 Amendment 3 section 7: directive-level binding",
+      "fixture": "gr2",
+      "description": "A human result names another translation hash.",
+      "ops": [
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/humanSafetyReview/results/0/translationHash",
+          "value": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-evidence-binding"] }
+    },
+    {
+      "id": "approval-missing",
+      "area": "human-review",
+      "rule": "ADR 0001 Amendment 2 section 1: an explicit maintainer decision",
+      "fixture": "gr2",
+      "description": "Publication record without approvedBy.",
+      "ops": [{ "op": "remove", "target": "overlay", "pointer": "/publication/approvedBy" }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-record-invalid"] },
+      "trustBoundary": "approvedBy is an identity claim; its presence is checked, not the authority behind it."
+    },
+    {
+      "id": "approval-before-evidence",
+      "area": "human-review",
+      "rule": "contract \"Module publication records\": approvedAt does not precede the evidence",
+      "fixture": "gr2",
+      "description": "Approval dated before the human results.",
+      "ops": [{ "op": "set", "target": "overlay", "pointer": "/publication/approvedAt", "value": "2026-01-11" }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-record-invalid"] }
+    },
+    {
+      "id": "inline-code-difference-mapped",
+      "area": "safety-traceability",
+      "rule": "ADR 0001 Amendment 3 section 11.1: each inline code difference maps to a relevant finding",
+      "fixture": "gr2",
+      "description": "An added translator note with an inline code span, mapped to an accepted editorial finding located on it.",
+      "ops": [
+        {
+          "op": "replace",
+          "target": "translation",
+          "from": "# Módulo sintético\n\n",
+          "to": "# Módulo sintético\n*Nota: as mensagens `STOP: …` dos blocos de código permanecem em inglês.*\n"
+        },
+        {
+          "op": "append",
+          "target": "evidence",
+          "pointer": "/findings",
+          "value": {
+            "id": "F-6",
+            "aliases": [],
+            "class": "translation",
+            "impact": "editorial",
+            "summary": "Synthetic finding.",
+            "identifiedBy": "automated-validation",
+            "directiveIds": [],
+            "origin": { "type": "this-assessment" },
+            "classHistory": [],
+            "disposition": {
+              "disposition": "accepted",
+              "decision": {
+                "decidedBy": { "actorKind": "human", "handle": "synthetic-maintainer" },
+                "decidedAt": "2026-01-12",
+                "rationale": "Synthetic decision rationale."
+              }
+            },
+            "locations": { "source": [], "translation": [{ "startLine": 2, "endLine": 2 }] }
+          }
+        },
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/automatedValidation/inlineCodeDifferences",
+          "value": [{ "differenceId": "IC-S1-ADDED-AF98DB67-1", "findingId": "F-6", "directiveIds": [] }]
+        }
+      ],
+      "expect": { "decision": "publishable", "categories": [] }
+    },
+    {
+      "id": "inline-code-difference-unmapped",
+      "area": "safety-traceability",
+      "rule": "ADR 0001 Amendment 3 section 11.1",
+      "fixture": "gr2",
+      "description": "The same added inline code span without a mapping.",
+      "ops": [
+        {
+          "op": "replace",
+          "target": "translation",
+          "from": "# Módulo sintético\n\n",
+          "to": "# Módulo sintético\n*Nota: as mensagens `STOP: …` dos blocos de código permanecem em inglês.*\n"
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-evidence-invalid"] }
+    },
+    {
+      "id": "inline-code-difference-unrelated-finding",
+      "area": "safety-traceability",
+      "rule": "ADR 0001 Amendment 3 section 11.1: the finding must be located on the difference or name a directive containing it",
+      "fixture": "gr2",
+      "description": "The added span mapped to F-1, an editorial finding about another line.",
+      "ops": [
+        {
+          "op": "replace",
+          "target": "translation",
+          "from": "# Módulo sintético\n\n",
+          "to": "# Módulo sintético\n*Nota: as mensagens `STOP: …` dos blocos de código permanecem em inglês.*\n"
+        },
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/automatedValidation/inlineCodeDifferences",
+          "value": [{ "differenceId": "IC-S1-ADDED-AF98DB67-1", "findingId": "F-1", "directiveIds": [] }]
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-evidence-invalid"] }
+    },
+    {
+      "id": "dangerous-signal-unmapped",
+      "area": "safety-traceability",
+      "rule": "ADR 0001 Amendment 3 section 11.2: every detector signal is traced",
+      "fixture": "gr2",
+      "description": "The rm signal of the fenced code is not mapped.",
+      "ops": [
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/automatedValidation/dangerousCommandSignals/mappings",
+          "value": []
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-gate-failed"] }
+    },
+    {
+      "id": "dangerous-signal-unknown-directive",
+      "area": "safety-traceability",
+      "rule": "ADR 0001 Amendment 3 section 11.2",
+      "fixture": "gr2",
+      "description": "The signal maps to a directive that does not exist.",
+      "ops": [
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/automatedValidation/dangerousCommandSignals/mappings/0/directiveIds",
+          "value": ["SD-9"]
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-evidence-invalid"] }
+    },
+    {
+      "id": "dangerous-signal-not-relevant-by-ai",
+      "area": "safety-traceability",
+      "rule": "ADR 0001 Amendment 3 section 11.2: a not-safety-relevant classification is a human decision",
+      "fixture": "gr2",
+      "description": "The signal is classified not safety relevant by an AI actor.",
+      "ops": [
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/automatedValidation/dangerousCommandSignals/mappings",
+          "value": [
+            {
+              "signalId": "DC1-FRM-12114ADB-1",
+              "classification": "not-safety-relevant",
+              "decision": {
+                "decidedBy": {
+                  "actorKind": "ai-model",
+                  "provider": "synthetic-provider",
+                  "modelFamily": "family-a",
+                  "model": "synthetic-family-a",
+                  "modelVersion": "1.0",
+                  "sessionId": "session-1",
+                  "participatedInTranslation": false
+                },
+                "decidedAt": "2026-01-12",
+                "rationale": "Synthetic decision rationale."
+              }
+            }
+          ]
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-evidence-invalid"] }
+    },
+    {
+      "id": "dangerous-signal-not-relevant-by-human",
+      "area": "safety-traceability",
+      "rule": "ADR 0001 Amendment 3 section 11.2",
+      "fixture": "gr2",
+      "description": "A person decides the signal outside every directive is not safety relevant.",
+      "ops": [
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/automatedValidation/dangerousCommandSignals/mappings",
+          "value": [
+            {
+              "signalId": "DC1-FRM-12114ADB-1",
+              "classification": "not-safety-relevant",
+              "decision": {
+                "decidedBy": { "actorKind": "human", "handle": "synthetic-maintainer" },
+                "decidedAt": "2026-01-12",
+                "rationale": "Synthetic decision rationale."
+              }
+            }
+          ]
+        }
+      ],
+      "expect": { "decision": "publishable", "categories": [] },
+      "trustBoundary": "Traceability, not semantic safety: the validator checks the classification shape and actor, not whether the decision is right."
+    },
+    {
+      "id": "history-valid",
+      "area": "history",
+      "rule": "ADR 0001 Amendment 4: historical-findings baseline, register binding, required supersession",
+      "fixture": "gr2-history",
+      "description": "Baseline with historical findings and a confirmed register; the evidence keeps every finding and supersedes exactly the required evidence.",
+      "ops": [],
+      "expect": { "decision": "publishable", "categories": [] },
+      "trustBoundary": "Register fidelity rests on the recorded human confirmation; the baseline's authority rests on review of the commit that adds it."
+    },
+    {
+      "id": "baseline-missing",
+      "area": "history",
+      "rule": "ADR 0001 Amendment 4 section 2.2: a missing baseline blocks publication",
+      "fixture": "gr2",
+      "description": "No historical baseline (also the case of a deleted baseline).",
+      "ops": [{ "op": "remove", "target": "baseline" }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-historical-baseline-missing"] },
+      "source": "L04-D9C-B2 differential #13"
+    },
+    {
+      "id": "applicability-unknown",
+      "area": "history",
+      "rule": "ADR 0001 Amendment 4 section 2.2",
+      "fixture": "gr2",
+      "description": "Baseline records applicability unknown.",
+      "ops": [{ "op": "set", "target": "baseline", "pointer": "/applicability", "value": { "status": "unknown" } }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-historical-applicability-unknown"] },
+      "source": "L04-D9C-B2 differential #15"
+    },
+    {
+      "id": "applicability-missing",
+      "area": "history",
+      "rule": "ADR 0001 Amendment 4 section 2.2: missing applicability is malformed",
+      "fixture": "gr2",
+      "description": "Baseline without applicability.",
+      "ops": [{ "op": "remove", "target": "baseline", "pointer": "/applicability" }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-historical-baseline-invalid"] },
+      "source": "L04-D9C-B2 differential #17"
+    },
+    {
+      "id": "history-omitted-despite-findings",
+      "area": "history",
+      "rule": "ADR 0001 Amendment 4 section 1, omission 1",
+      "fixture": "gr2-history",
+      "description": "Evidence without history and without the historical findings although the baseline records them.",
+      "ops": [
+        { "op": "remove", "target": "evidence", "pointer": "/history" },
+        { "op": "remove", "target": "evidence", "pointer": "/limitations/entries/1" },
+        { "op": "remove", "target": "evidence", "pointer": "/findings/3" },
+        { "op": "remove", "target": "evidence", "pointer": "/findings/2" },
+        { "op": "remove", "target": "evidence", "pointer": "/humanSafetyReview/reviewSet/2/triggers/1" }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-history"] },
+      "source": "L04-D9C-A omission 1; L04-D9C-B2 differential #9"
+    },
+    {
+      "id": "finding-removed-from-register-and-evidence",
+      "area": "history",
+      "rule": "ADR 0001 Amendment 4 section 2.3, omission 2",
+      "fixture": "gr2-history",
+      "description": "H-2 removed from a new register and from the evidence; the baseline still requires it.",
+      "ops": [
+        {
+          "op": "copy",
+          "from": "artifact:curriculum/locales/pt-BR/publication/artifacts/synthetic-module/historical-findings.json",
+          "target": "artifact:curriculum/locales/pt-BR/publication/artifacts/synthetic-module/historical-findings-2.json"
+        },
+        {
+          "op": "remove",
+          "target": "artifact:curriculum/locales/pt-BR/publication/artifacts/synthetic-module/historical-findings-2.json",
+          "pointer": "/findings/1"
+        },
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/history/register/path",
+          "value": "curriculum/locales/pt-BR/publication/artifacts/synthetic-module/historical-findings-2.json"
+        },
+        { "op": "remove", "target": "evidence", "pointer": "/limitations/entries/1" },
+        { "op": "remove", "target": "evidence", "pointer": "/findings/3" }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-history"] },
+      "source": "L04-D9C-A omission 2; L04-D9C-B2 differential #10"
+    },
+    {
+      "id": "historical-alias-removed",
+      "area": "history",
+      "rule": "ADR 0001 Amendment 3 section 13.3: every historical alias is kept",
+      "fixture": "gr2-history",
+      "description": "The evidence drops alias HA-1 of H-1.",
+      "ops": [{ "op": "set", "target": "evidence", "pointer": "/findings/2/aliases", "value": [] }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-history"] },
+      "source": "L04-D9C-B2 differential #35"
+    },
+    {
+      "id": "historical-label-rewritten",
+      "area": "history",
+      "rule": "ADR 0001 Amendment 3 section 13.3: labels stay verbatim",
+      "fixture": "gr2-history",
+      "description": "The evidence rewrites the historical label of H-2.",
+      "ops": [
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/findings/3/origin/historicalClassification/label",
+          "value": "Editorial (rewritten)"
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-history"] },
+      "source": "L04-D9C-B2 differential #37"
+    },
+    {
+      "id": "historical-finding-relabeled-as-new",
+      "area": "history",
+      "rule": "ADR 0001 Amendment 3 section 13.3: never relabeled as a new finding",
+      "fixture": "gr2-history",
+      "description": "H-2 presented as a finding of this assessment.",
+      "ops": [{ "op": "set", "target": "evidence", "pointer": "/findings/3/origin", "value": { "type": "this-assessment" } }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-history"] },
+      "source": "L04-D9C-B2 differential #39"
+    },
+    {
+      "id": "historical-safety-impact-downgraded",
+      "area": "history",
+      "rule": "ADR 0001 Amendment 3 sections 10.2 and 13.3: a Blocking historical label normalizes only to a safety impact",
+      "fixture": "gr2-history",
+      "description": "H-1, historically Blocking, is renormalized to editorial and accepted.",
+      "ops": [
+        { "op": "set", "target": "evidence", "pointer": "/findings/2/impact", "value": "editorial" },
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/findings/2/disposition",
+          "value": {
+            "disposition": "accepted",
+            "decision": {
+              "decidedBy": { "actorKind": "human", "handle": "synthetic-maintainer" },
+              "decidedAt": "2026-01-12",
+              "rationale": "Synthetic decision rationale."
+            }
+          }
+        },
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/findings/2/origin/normalization",
+          "value": {
+            "impact": "editorial",
+            "decision": {
+              "decidedBy": { "actorKind": "human", "handle": "synthetic-maintainer" },
+              "decidedAt": "2026-01-12",
+              "rationale": "Synthetic decision rationale."
+            }
+          }
+        },
+        { "op": "remove", "target": "evidence", "pointer": "/humanSafetyReview/reviewSet/2/triggers/1" }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-evidence-invalid"] }
+    },
+    {
+      "id": "supersession-omitted",
+      "area": "history",
+      "rule": "ADR 0001 Amendment 4 section 2.4, omission 3",
+      "fixture": "gr2-history",
+      "description": "The evidence omits the supersedes the baseline requires.",
+      "ops": [{ "op": "remove", "target": "evidence", "pointer": "/history/supersedes" }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-prior-evidence-discontinuity"] },
+      "source": "L04-D9C-A omission 3; L04-D9C-B2 differential #12"
+    },
+    {
+      "id": "prior-evidence-modified",
+      "area": "history",
+      "rule": "ADR 0001 Amendment 3 section 13.5: artifacts never change after they are referenced",
+      "fixture": "gr2-history",
+      "description": "The archived superseded evidence is modified after it was referenced.",
+      "ops": [
+        {
+          "op": "set",
+          "target": "artifact:curriculum/locales/pt-BR/publication/artifacts/synthetic-module/superseded/assessment-1.json",
+          "pointer": "/limitations/statement",
+          "value": "Synthetic: rewritten.",
+          "stage": "after-binding"
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-artifact-hash"] },
+      "source": "L04-D9C-B2 differential #50"
+    },
+    {
+      "id": "register-pending-fidelity",
+      "area": "history",
+      "rule": "ADR 0001 Amendment 3 section 13.2: a pending fidelity confirmation blocks publication",
+      "fixture": "gr2-history",
+      "description": "The register transcription is not confirmed by a person.",
+      "ops": [
+        {
+          "op": "set",
+          "target": "artifact:curriculum/locales/pt-BR/publication/artifacts/synthetic-module/historical-findings.json",
+          "pointer": "/transcription/fidelityConfirmation",
+          "value": { "status": "pending" }
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-gate-failed"] },
+      "source": "L04-D9C-B2 differential #42"
+    },
+    {
+      "id": "historical-source-modified",
+      "area": "history",
+      "rule": "ADR 0001 Amendment 3 section 13.5",
+      "fixture": "gr2-history",
+      "description": "The repository source of the register changes after it was referenced.",
+      "ops": [
+        {
+          "op": "replace",
+          "target": "artifact:curriculum/locales/pt-BR/publication/artifacts/synthetic-module/sources/synthetic-assessment.md",
+          "from": "Non-blocking",
+          "to": "Editorial",
+          "stage": "after-binding"
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-artifact-hash"] },
+      "source": "L04-D9C-B2 differential #41"
+    },
+    {
+      "id": "baseline-continuity-reset",
+      "area": "history",
+      "rule": "ADR 0001 Amendment 4 section 2.5: continuity is never reset",
+      "fixture": "gr2-history",
+      "description": "A baseline revision archives its predecessor and resets evidence continuity to first-evidence; the evidence drops supersedes.",
+      "ops": [
+        {
+          "op": "copy",
+          "from": "baseline",
+          "target": "artifact:curriculum/locales/pt-BR/publication/artifacts/synthetic-module/baselines/baseline-1.json"
+        },
+        { "op": "set", "target": "baseline", "pointer": "/evidenceContinuity", "value": { "status": "first-evidence" } },
+        {
+          "op": "set",
+          "target": "baseline",
+          "pointer": "/revision",
+          "value": {
+            "type": "revised",
+            "previous": {
+              "path": "curriculum/locales/pt-BR/publication/artifacts/synthetic-module/baselines/baseline-1.json",
+              "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+            }
+          }
+        },
+        { "op": "remove", "target": "evidence", "pointer": "/history/supersedes" }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-historical-baseline-invalid"] },
+      "source": "L04-D9C-B2 differential #60"
+    },
+    {
+      "id": "baseline-replaced-in-place",
+      "area": "history",
+      "rule": "ADR 0001 Amendment 4 section 3: in-place replacement is not detectable by local validation",
+      "fixture": "gr2-history",
+      "description": "The baseline is replaced by a new initial baseline declaring no historical findings, and the evidence drops its history. Locally consistent.",
+      "ops": [
+        { "op": "copy", "from": "document:gr2-baseline", "target": "baseline" },
+        { "op": "remove", "target": "evidence", "pointer": "/history" },
+        { "op": "remove", "target": "evidence", "pointer": "/limitations/entries/1" },
+        { "op": "remove", "target": "evidence", "pointer": "/findings/3" },
+        { "op": "remove", "target": "evidence", "pointer": "/findings/2" },
+        { "op": "remove", "target": "evidence", "pointer": "/humanSafetyReview/reviewSet/2/triggers/1" }
+      ],
+      "expect": { "decision": "publishable", "categories": [] },
+      "contexts": {
+        "independent-provenance": {
+          "decision": "not-publishable",
+          "categories": [],
+          "basis": "Skill Tree ADR 0005, Amendment 10: between the previously authorized pin and the candidate pin no historical baseline is reset or rewritten (requires both pins; not executed here)."
+        }
+      },
+      "trustBoundary": "Documented limit (ADR 0001 Amendment 4 section 3): a working-tree validator cannot detect an in-place replacement; it is visible only in commit history and review, and to the consumer's cross-pin continuity check. Local acceptance is not authorization."
+    },
+    {
+      "id": "evidence-names-baseline",
+      "area": "history",
+      "rule": "ADR 0001 Amendment 4 section 2.1: evidence never names a baseline",
+      "fixture": "gr2",
+      "description": "Evidence history names the baseline.",
+      "ops": [
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/history",
+          "value": {
+            "baseline": {
+              "path": "curriculum/locales/pt-BR/publication/baselines/synthetic-module.json",
+              "hash": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+            }
+          }
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-evidence-invalid"] },
+      "source": "L04-D9C-B2 differential #68"
+    },
+    {
+      "id": "report-missing",
+      "area": "consumer-reports",
+      "rule": "ADR 0001 Amendment 3 section 12.3: a missing report fails closed",
+      "fixture": "gr2",
+      "description": "The consumer-rendered-anchors report file is absent.",
+      "ops": [{ "op": "remove", "target": "report:consumer-rendered-anchors" }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-artifact-invalid"] }
+    },
+    {
+      "id": "report-hash-mismatch",
+      "area": "consumer-reports",
+      "rule": "ADR 0001 Amendment 3 section 12.3",
+      "fixture": "gr2",
+      "description": "The check names another hash than the report bytes.",
+      "unbound": ["report:consumer-rendered-anchors"],
+      "ops": [
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/automatedValidation/mandatory/8/verification/report/hash",
+          "value": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-artifact-hash"] }
+    },
+    {
+      "id": "report-wrong-producer-repository",
+      "area": "consumer-reports",
+      "rule": "ADR 0001 Amendment 3 section 12.2: fixed repositories",
+      "fixture": "gr2",
+      "description": "Report names another producer repository.",
+      "ops": [
+        {
+          "op": "set",
+          "target": "report:consumer-rendered-anchors",
+          "pointer": "/producer/repository",
+          "value": "other-roadmap"
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-consumer-report"] }
+    },
+    {
+      "id": "report-wrong-consumer-repository",
+      "area": "consumer-reports",
+      "rule": "ADR 0001 Amendment 3 section 12.2",
+      "fixture": "gr2",
+      "description": "Report names another consumer repository.",
+      "ops": [
+        {
+          "op": "set",
+          "target": "report:producer-consumer-compatibility",
+          "pointer": "/consumer/repository",
+          "value": "other-skill-tree"
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-consumer-report"] }
+    },
+    {
+      "id": "report-wrong-module",
+      "area": "consumer-reports",
+      "rule": "ADR 0001 Amendment 3 section 12.4",
+      "fixture": "gr2",
+      "description": "Report names another module.",
+      "ops": [{ "op": "set", "target": "report:consumer-rendered-anchors", "pointer": "/module/id", "value": "other-module" }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-consumer-report"] }
+    },
+    {
+      "id": "report-wrong-locale",
+      "area": "consumer-reports",
+      "rule": "ADR 0001 Amendment 3 section 12.4",
+      "fixture": "gr2",
+      "description": "Report names another locale.",
+      "ops": [{ "op": "set", "target": "report:producer-consumer-compatibility", "pointer": "/module/locale", "value": "es" }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-consumer-report"] }
+    },
+    {
+      "id": "report-wrong-content-hashes",
+      "area": "consumer-reports",
+      "rule": "ADR 0001 Amendment 3 section 12.4: a report covers exactly the bound files",
+      "fixture": "gr2",
+      "description": "Report names another translation hash.",
+      "ops": [
+        {
+          "op": "set",
+          "target": "report:consumer-rendered-anchors",
+          "pointer": "/translationHash",
+          "value": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-consumer-report"] }
+    },
+    {
+      "id": "report-wrong-command",
+      "area": "consumer-reports",
+      "rule": "ADR 0001 Amendment 3 section 12.2: fixed command identity",
+      "fixture": "gr2",
+      "description": "Report records the command true.",
+      "ops": [{ "op": "set", "target": "report:producer-consumer-compatibility", "pointer": "/command/text", "value": "true" }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-consumer-report"] }
+    },
+    {
+      "id": "report-command-with-checkout-variable",
+      "area": "consumer-reports",
+      "rule": "ADR 0001 Amendment 3 section 14.4: the checkout variable is not command identity",
+      "fixture": "gr2",
+      "description": "Report command includes the producer checkout variable.",
+      "ops": [
+        {
+          "op": "set",
+          "target": "report:producer-consumer-compatibility",
+          "pointer": "/command/text",
+          "value": "PUBLICATION_PRODUCER_CHECKOUT=/tmp/roadmap npm run verify:publication -- --locale pt-BR --module synthetic-module --check producer-consumer-compatibility"
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-consumer-report"] }
+    },
+    {
+      "id": "report-unsupported-versions",
+      "area": "consumer-reports",
+      "rule": "ADR 0001 Amendment 3 section 12.4: declared support includes the record's versions",
+      "fixture": "gr2",
+      "description": "Report declares support for gate revision 1 only.",
+      "ops": [
+        {
+          "op": "set",
+          "target": "report:producer-consumer-compatibility",
+          "pointer": "/supported/gateRevisions",
+          "value": [1]
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-consumer-report"] }
+    },
+    {
+      "id": "report-invalid-hash-vector",
+      "area": "consumer-reports",
+      "rule": "ADR 0001 Amendment 3 section 12.4: every shared hash vector is recomputed",
+      "fixture": "gr2",
+      "description": "A reported hash vector result is wrong.",
+      "ops": [
+        {
+          "op": "set",
+          "target": "report:producer-consumer-compatibility",
+          "pointer": "/hashVectors/0/hash",
+          "value": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-consumer-report"] }
+    },
+    {
+      "id": "report-hash-vector-missing",
+      "area": "consumer-reports",
+      "rule": "ADR 0001 Amendment 3 section 12.4: the exact vector set",
+      "fixture": "gr2",
+      "description": "A shared hash vector is missing from the report.",
+      "ops": [{ "op": "remove", "target": "report:producer-consumer-compatibility", "pointer": "/hashVectors/0" }],
+      "expect": { "decision": "not-publishable", "categories": ["publication-consumer-report"] }
+    },
+    {
+      "id": "report-rendered-heading-ids-wrong",
+      "area": "consumer-reports",
+      "rule": "ADR 0001 Amendment 3 section 14.3: exact rendered IDs in order",
+      "fixture": "gr2",
+      "description": "A rendered heading ID differs from the predicted renderer output.",
+      "ops": [
+        {
+          "op": "set",
+          "target": "report:consumer-rendered-anchors",
+          "pointer": "/renderedHeadingIds/0",
+          "value": "learning-objectives"
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-consumer-report"] }
+    },
+    {
+      "id": "report-rendered-heading-ids-include-h1",
+      "area": "consumer-reports",
+      "rule": "ADR 0001 Amendment 3 section 14.3: no ID for the removed H1",
+      "fixture": "gr2",
+      "description": "The report lists an ID for the module H1, which the consumer removes.",
+      "ops": [
+        {
+          "op": "set",
+          "target": "report:consumer-rendered-anchors",
+          "pointer": "/renderedHeadingIds",
+          "value": ["módulo-sintético", "objetivos-de-aprendizagem", "passos", "critérios-de-conclusão"]
+        }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-consumer-report"] }
+    },
+    {
+      "id": "report-producer-commit-missing",
+      "area": "consumer-reports",
+      "rule": "ADR 0001 Amendment 3 section 12.5: producer commit binding fails closed without the commit",
+      "fixture": "gr2",
+      "description": "The report names a producer commit that does not exist in the producer history.",
+      "producerCommit": "absent",
+      "expect": { "decision": "not-publishable", "categories": ["publication-consumer-report"] },
+      "ops": [],
+      "contexts": {
+        "consumer-snapshot": {
+          "decision": "publishable",
+          "categories": [],
+          "basis": "Without producer Git history the consumer snapshot validator cannot read the producer commit of a report; the binding was checked at import and is re-established by independent provenance verification (Skill Tree ADR 0005, Amendments 7 and 10). A snapshot acceptance is not verification of unavailable Git objects and not authorization to deploy."
+        }
+      }
+    },
+    {
+      "id": "report-producer-commit-other-content",
+      "area": "consumer-reports",
+      "rule": "ADR 0001 Amendment 3 section 12.4: the producer commit contains the bound files",
+      "fixture": "gr2",
+      "description": "The producer commit contains another translation than the bound one.",
+      "producerCommit": "other-translation",
+      "expect": { "decision": "not-publishable", "categories": ["publication-consumer-report"] },
+      "ops": [],
+      "contexts": {
+        "consumer-snapshot": {
+          "decision": "publishable",
+          "categories": [],
+          "basis": "Without producer Git history the consumer snapshot validator cannot read the producer commit of a report; the binding was checked at import and is re-established by independent provenance verification (Skill Tree ADR 0005, Amendments 7 and 10). A snapshot acceptance is not verification of unavailable Git objects and not authorization to deploy."
+        }
+      }
+    }
+  ]
+}

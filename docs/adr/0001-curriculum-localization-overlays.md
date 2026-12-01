@@ -1,6 +1,6 @@
 # ADR 0001: Curriculum localization overlays
 
-Status: **Architectural direction approved; MVP 0.4-B infrastructure implemented; module overlay contract added by [Amendment 1](#amendment-1-module-overlays).** The schema, loader, validator, hash and synthetic tests exist (see [Implementation status](#implementation-status)). Reviewed `pt-BR` overlays exist for the three Foundations competencies and the Foundations track (see the curriculum contract). *This record originally stated that no real translation existed; that was true at MVP 0.4-B and has since changed.* **No translated module exists**, and consumer integration, creating real translated modules and Markdown rendering remain **not authorized**. *A bounded publication policy for AI-assisted module translations was approved later and is recorded in [Amendment 2](#amendment-2-bounded-publication-of-ai-assisted-module-translations); its implementation contract is proposed, not implemented.* *A risk-based gate revision 2 was later formalized as governance policy in [Amendment 3](#amendment-3-risk-based-publication-gate-revision-2) and aligned with its evidence schema in its section 10; it is not implemented, and gate revision 1 remains the only supported revision.* *Implementation status update (2026-11-29, task L04-D8D): the preceding sentence describes the state when Amendment 3 was aligned. Since then the gate revision 2 evidence schema and the producer validator have been implemented, and the producer accepts gate revision 2 alongside gate revision 1; the Skill Tree consumer does not implement gate revision 2, no real translation publication is authorized, and gate revision 1 keeps its behavior. See [Amendment 3, section 11](#11-implementation-status-inline-code-differences-and-dangerous-command-signals-task-l04-d8d).*
+Status: **Architectural direction approved; MVP 0.4-B infrastructure implemented; module overlay contract added by [Amendment 1](#amendment-1-module-overlays).** The schema, loader, validator, hash and synthetic tests exist (see [Implementation status](#implementation-status)). Reviewed `pt-BR` overlays exist for the three Foundations competencies and the Foundations track (see the curriculum contract). *This record originally stated that no real translation existed; that was true at MVP 0.4-B and has since changed.* **No translated module exists**, and consumer integration, creating real translated modules and Markdown rendering remain **not authorized**. *A bounded publication policy for AI-assisted module translations was approved later and is recorded in [Amendment 2](#amendment-2-bounded-publication-of-ai-assisted-module-translations); its implementation contract is proposed, not implemented.* *A risk-based gate revision 2 was later formalized as governance policy in [Amendment 3](#amendment-3-risk-based-publication-gate-revision-2) and aligned with its evidence schema in its section 10; it is not implemented, and gate revision 1 remains the only supported revision.* *Implementation status update (2026-11-29, task L04-D8D): the preceding sentence describes the state when Amendment 3 was aligned. Since then the gate revision 2 evidence schema and the producer validator have been implemented, and the producer accepts gate revision 2 alongside gate revision 1; the Skill Tree consumer does not implement gate revision 2, no real translation publication is authorized, and gate revision 1 keeps its behavior. See [Amendment 3, section 11](#11-implementation-status-inline-code-differences-and-dangerous-command-signals-task-l04-d8d).* *Current status (2026-12-01, task L04-D9C-B7-A): the Skill Tree now implements gate revision 2 and historical baselines; see [Current implementation status](#current-implementation-status-task-l04-d9c-b7-a). The italic notes above describe earlier states.*
 
 Numbering is local to this repository. Workspace-level records (for example the curriculum-contract ADR-0002 in the architecture register) are numbered independently.
 
@@ -29,6 +29,30 @@ MVP 0.4-B was authorized and implemented. Where this record's *Proposed detail* 
 | Draft in release mode | Allowed, shown as English | Allowed (no failure), reported as `DRAFT_NOT_PUBLISHABLE` |
 
 Not implemented and still unauthorized (as of MVP 0.4-B; see [Amendment 1](#amendment-1-module-overlays) for the later change to module support): snapshot export, consumer import and display, translated module bodies, module digests, Markdown rendering and anchor policy, and any decision on `curriculumVersion` for overlays. Reviewed `pt-BR` competency and track overlays were added after MVP 0.4-B and are no longer absent.
+
+## Current implementation status (task L04-D9C-B7-A)
+
+Added 2026-12-01. The status line, the table above and the implementation notes of each amendment are historical: each describes the state when it was written, and several of them describe consumer support as missing. This section records the state at producer commit `bf2edce23c21582ba57537f3c01aded1b2da4896` plus this task, and Skill Tree commit `60c4ff0dac649d017288c781710ffc2f7bd0ee4f`. It decides nothing and authorizes nothing.
+
+Four states are kept apart. **Implemented**: the code and contract exist in the repository. **Tested locally**: synthetic tests pass in a local checkout; no real translation, evidence or deployment is involved. **Operationally verified**: observed working in the real GitHub Actions workflow and repository settings that publish the site. **Authorized for real publication**: an explicit maintainer decision for a specific translation, recorded outside any validator.
+
+| Element | Implemented | Tested locally | Operationally verified | Authorized for real publication |
+| --- | --- | --- | --- | --- |
+| Gate revision 1 (`technical-gates`, `human-review`) | Producer and consumer | Yes, both | No | No record exists |
+| Gate revision 2 validator (Amendment 3, sections 1 to 13) | Producer (`3aae6da`, extended through `46e69e5`); consumer (Skill Tree ADR 0005, Amendment 7, `4c9cba8`) | Yes, both | No | No |
+| Consumer verification reports (sections 12 and 14) | Producer validation; consumer command `npm run verify:publication` (ADR 0005, Amendment 6) | Yes, both | No | No real report exists |
+| Historical findings, registers and supersession (section 13) | Producer and consumer | Yes, both | No | No register exists; TFO historical findings are not transcribed |
+| Historical baselines (Amendment 4) | Producer (`46e69e5`); consumer (ADR 0005, Amendment 8, `6460da9`) | Yes, both | No | No baseline exists |
+| Snapshot integrity manifest | Consumer (ADR 0005, Amendment 9) | Yes | No | Not applicable |
+| Independent snapshot provenance and cross-pin baseline continuity (`verify:provenance`) | Consumer (ADR 0005, Amendment 10) and its publication workflow | Yes | No: the workflow steps exist; a real run was not observed by this task | Not applicable |
+| Report reproduction (`reproduce:reports`) | Consumer (ADR 0005, Amendment 11) and its publication workflow | Yes | No | Not applicable |
+| Rendered heading conformance (section 14.7) | Producer prediction and 55 vectors (`bf2edce`); consumer alignment (ADR 0005, Amendment 12, `60c4ff0`) | Yes, both | No | Not applicable |
+| Shared publication conformance scenarios ([contract](../curriculum-contract.md#publication-contract-conformance)) | Producer runner and fixture (this task); consumer runner pending (task L04-D9C-B7-B) | Producer: yes. Consumer: preview only | No | Not applicable |
+| Real AI-assisted module publication (TFO pilot) | — | — | — | **No.** TFO remains a `localizationVersion` 1 `draft` with no publication record, evidence, baseline, register, report or human result |
+
+For the consumer, "tested locally" rests on the Skill Tree's own recorded test results (its ADR 0005 amendments). This task did not rerun the consumer test suite; it only previewed the shared conformance scenarios against the consumer's snapshot validator in an isolated copy.
+
+**Remaining operational limitations.** No real gate revision 2 evidence, human safety review, register, baseline, consumer report or publication record exists. The trust boundaries inventoried under [Artifact references and trust boundaries](../curriculum-contract.md#artifact-references-and-trust-boundaries) remain and require maintainer review before any real publication. The consumer's publication workflow (independent provenance, report reproduction) and the repository settings it relies on (branch protection of `main`, the `github-pages` environment, Pages built by GitHub Actions) have not been observed in operation by this task. A snapshot that validates locally, a passing test suite or a consistent record never authorizes publication, a re-pin or a deployment; each needs its own explicit maintainer decision.
 
 ## Amendment 1: module overlays
 
@@ -333,7 +357,7 @@ Gate revision 2 keeps every safeguard of Amendment 2 and gate revision 1:
 - **Gate revision 1 remains valid.** Its requirements are not edited, and an existing record and evidence at gate revision 1 keep their meaning.
 - **Gate revision 2 is opt-in**, selected only by an explicit `gateRevision: 2` in a versioned publication record and a matching evidence version.
 - **Unknown revisions fail closed.** A gate revision or evidence version that a validator does not support is an error in the producer and a hard error in the consumer, never a fallback to another revision. This is today's behavior for `gateRevision: 2`.
-- **Same semantics on both sides.** The producer and the Skill Tree implement the same requirement set for each revision, verified by shared synthetic fixtures.
+- **Same semantics on both sides.** The producer and the Skill Tree implement the same requirement set for each revision, verified by shared synthetic fixtures. *(Implementation note, task L04-D9C-B7-A: the shared fixtures are the [publication contract conformance scenarios](../curriculum-contract.md#publication-contract-conformance).)*
 - **Update order.** (1) this governance amendment; (2) producer schema, validator and synthetic tests for gate revision 2, with gate revision 1 unchanged; (3) consumer support, documented in a Skill Tree ADR amendment, verified against the producer revision; (4) final TFO content decisions and AI passes; (5) the human safety review; (6) finding dispositions; (7) evidence and a publication record, under separate authorization; (8) snapshot re-pin and (9) deployment, each under separate authorization. No real gate revision 2 record is committed for pinning before the consumer can validate it.
 
 ### 9. Learner-facing disclosure
@@ -444,6 +468,8 @@ Added 2026-11-29. Sections 1 to 10 and their notes are kept as written; this sec
 
 Implementing a validator rule is not an approval: passing it is technical eligibility only (layers A to C), never publication authorization (layer D).
 
+*Status update (task L04-D9C-B7-A): the consumer row describes the state at task L04-D8D. The Skill Tree has implemented gate revision 2 since its ADR 0005, Amendment 7 (task L04-D9B). See [Current implementation status](#current-implementation-status-task-l04-d9c-b7-a).*
+
 #### 11.1 Inline code differences
 
 The `inline-code-parity` check (section 2) previously accepted any difference once any dispositioned finding was listed on the check (finding A1 of the review of the gate revision 2 producer validator). That broad exception is withdrawn. Instead:
@@ -526,7 +552,7 @@ Private assessment files (for example `.project-evidence`) are not moved, refere
 
 #### 12.5 Trust limitations
 
-A report that passes producer validation is **consistent**: it is bound to the exact files and commits, it is complete, and it agrees with everything the producer can recompute. It is not **proof** that the consumer ran. Anyone who can write to the producer repository can write a consistent report without running the consumer, because every value the producer checks can be computed in the producer. Detecting a fabricated report requires re-executing the consumer command at commit `C` against the snapshot of `P` and comparing its output with the stored report, byte for byte or field by field. That re-execution is not implemented. The producer cannot reach the consumer repository and does not attempt to.
+A report that passes producer validation is **consistent**: it is bound to the exact files and commits, it is complete, and it agrees with everything the producer can recompute. It is not **proof** that the consumer ran. Anyone who can write to the producer repository can write a consistent report without running the consumer, because every value the producer checks can be computed in the producer. Detecting a fabricated report requires re-executing the consumer command at commit `C` against the snapshot of `P` and comparing its output with the stored report, byte for byte or field by field. That re-execution is not implemented. The producer cannot reach the consumer repository and does not attempt to. *(Status update, task L04-D9C-B7-A: the consumer implements re-execution as `npm run reproduce:reports`, Skill Tree ADR 0005, Amendment 11. It establishes reproducibility, not historical execution authenticity, and the producer still does not re-execute anything.)*
 
 Producer commit verification uses the local Git history. Without Git, or without the commit (for example in a shallow clone), the binding **fails closed**. It is never skipped. The validator does not require `P` to be an ancestor of the current branch: the hash comparison binds the content, not the history.
 
@@ -537,7 +563,7 @@ A report is layer A evidence only. A report whose fields look successful, a reco
 #### 12.7 Compatibility
 
 - Gate revision 1 and evidence version 1 are unchanged and never read reports.
-- Evidence version 2 changes shape: the two consumer-produced checks now require a `consumer-check` reference with a `report`, and no other check may carry one. No real version 2 evidence exists and no consumer supports gate revision 2, so nothing deployed is affected.
+- Evidence version 2 changes shape: the two consumer-produced checks now require a `consumer-check` reference with a `report`, and no other check may carry one. No real version 2 evidence exists and no consumer supports gate revision 2, so nothing deployed is affected. *(True when written; the consumer has supported gate revision 2 since Skill Tree ADR 0005, Amendment 7.)*
 - Update order: (1) this producer contract (task L04-D8E-A); (2) the consumer command `verify:publication`, its report output and consumer support for gate revision 2, documented in a Skill Tree ADR amendment and verified against this producer revision (task L04-D8E-B); (3) a consumer re-execution procedure or tool that compares a stored report with a fresh run, if the maintainer requires it; (4) onward as in section 8.
 
 **Not changed by this section:** the Skill Tree, English or translated Markdown, translation metadata, the TFO evidence, findings, inventory and checklist, publication records, snapshot pins and CI workflows.
@@ -623,7 +649,7 @@ A missing, unsupported, malformed, foreign, linked or modified register, source 
 #### 13.8 Compatibility
 
 - Gate revision 1 and evidence version 1 are unchanged. They never read registers or superseded evidence, and the version 1 schema rejects a `history` field rather than reinterpreting it.
-- Evidence version 2 gains one optional field. No real version 2 evidence exists and no consumer supports gate revision 2, so nothing deployed is affected.
+- Evidence version 2 gains one optional field. No real version 2 evidence exists and no consumer supports gate revision 2, so nothing deployed is affected. *(True when written; the consumer has implemented these rules since Skill Tree ADR 0005, Amendment 7.)*
 - The consumer must reproduce these rules, including the register schema, the module-scoped artifact paths, the supersession bound and cycle detection, with shared synthetic fixtures, before any gate revision 2 record with history is pinned (section 8). Update order: (1) this producer contract; (2) the consumer work of section 12.7, step (2), extended with these rules and documented in a Skill Tree ADR amendment; (3) a TFO register, if the maintainer requires one, with its human fidelity confirmation; (4) onward as in section 8.
 
 **Not changed by this section:** the Skill Tree, English or translated Markdown, translation metadata, the TFO evidence, findings, inventory and checklist, the human spot-check checklist, publication records, snapshot pins and CI workflows.
@@ -654,7 +680,7 @@ The producer's own line-based anchors (curriculum contract, [Heading anchors](..
 
 #### 14.4 Local producer checkout
 
-Section 12.1 already states that a report can be produced from a local producer checkout. This clarifies the execution contract for the consumer command, which is still not implemented:
+Section 12.1 already states that a report can be produced from a local producer checkout. This clarifies the execution contract for the consumer command, which is still not implemented *(at the time of writing; implemented since Skill Tree ADR 0005, Amendment 6)*:
 
 - The consumer may read the producer content from a local producer checkout named by the environment variable `PUBLICATION_PRODUCER_CHECKOUT` instead of its pinned snapshot. The variable is execution context. It is not part of the command identity: the recorded command stays exactly `npm run verify:publication -- --locale <locale> --module <module-id> --check <checkId>`, and a command that includes the variable does not match.
 - `producer.commit` records the commit actually read. The producer verifies that this commit contains the English and translated files with the bound hashes, as before.
@@ -756,7 +782,7 @@ Technical integrity and maintainer authority are separate, as in Amendment 3, se
 
 ### 4. Consumer responsibilities (task L04-D9C-B2)
 
-The Skill Tree at commit `4c9cba8697d669750998b23b5f00698de5c97854` declares gate revision 2 support but knows no baseline. Its snapshot import refuses any entry under `publication/` other than `<id>.json` evidence and `artifacts/`, so a snapshot that contains a baseline cannot be imported until the consumer is updated: that failure is closed, not silent. Before any gate revision 2 record is pinned, the consumer must:
+The Skill Tree at commit `4c9cba8697d669750998b23b5f00698de5c97854` declares gate revision 2 support but knows no baseline. *(Status update, task L04-D9C-B7-A: the responsibilities below were implemented in Skill Tree ADR 0005, Amendment 8, commit `6460da9`.)* Its snapshot import refuses any entry under `publication/` other than `<id>.json` evidence and `artifacts/`, so a snapshot that contains a baseline cannot be imported until the consumer is updated: that failure is closed, not silent. Before any gate revision 2 record is pinned, the consumer must:
 
 1. import `curriculum/locales/<locale>/publication/baselines/<id>.json` as regular files only, refusing links, subdirectories and other files;
 2. discover the baseline from the publication record's locale and module, never from the evidence, and treat a missing baseline and `unknown` as hard errors;
