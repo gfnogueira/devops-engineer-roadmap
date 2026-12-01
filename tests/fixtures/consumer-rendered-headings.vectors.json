@@ -1,0 +1,506 @@
+{
+  "vectorsVersion": 1,
+  "description": "Consumer-rendered heading conformance vectors (ADR 0001, Amendment 3, section 14, implementation note L04-D9C-B6-A). renderer is observed output of the Skill Tree lesson renderer; producer is the Roadmap publication policy for that input. Synthetic Markdown only.",
+  "observedWith": {
+    "repository": "devops-skill-tree",
+    "commit": "9ccdddd64a0091ff6fbff5b103306e34677181f7",
+    "pipeline": "lessonRenderer (src/data/lesson-markdown.ts): @astrojs/markdown-satteri 0.4.10, lesson guard and presentation plugins, smartPunctuation off",
+    "observed": "metadata.headings[].slug of processor.render(markdown) for a snapshot module file URL; a thrown LessonMarkdownError is recorded as guarded"
+  },
+  "cases": [
+    {
+      "id": "plain-headings",
+      "markdown": "# Módulo\n\n## Learning objectives\n\nCorpo.\n\n## Core concepts\n\nCorpo.\n\n### 1. Establish the boundary\n\nCorpo.\n\n## Completion criteria\n\nCorpo.\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "learning-objectives",
+          "core-concepts",
+          "1-establish-the-boundary",
+          "completion-criteria"
+        ]
+      },
+      "producer": "predicts"
+    },
+    {
+      "id": "portuguese-accents",
+      "markdown": "# Módulo\n\n## Objetivos de aprendizagem\n\nCorpo.\n\n## Critérios de conclusão\n\nCorpo.\n\n## Encontre um diretório inicial\n\nCorpo.\n\n## Ação\n\nCorpo.\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "objetivos-de-aprendizagem",
+          "critérios-de-conclusão",
+          "encontre-um-diretório-inicial",
+          "ação"
+        ]
+      },
+      "producer": "predicts"
+    },
+    {
+      "id": "unicode-letters",
+      "markdown": "# Módulo\n\n## Café — Ünï\n\nCorpo.\n\n## 日本語 テスト\n\nCorpo.\n\n## Ελληνικά Кириллица\n\nCorpo.\n\n## Cafe\u0301 decomposto\n\nCorpo.\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "café--ünï",
+          "日本語-テスト",
+          "ελληνικά-кириллица",
+          "cafe\u0301-decomposto"
+        ]
+      },
+      "producer": "predicts"
+    },
+    {
+      "id": "tabs-and-spaces",
+      "markdown": "# Módulo\n\n## A\tB\n\nCorpo.\n\n##\tTab lead\n\nCorpo.\n\n### C \t D\n\nCorpo.\n\n## a  b\n\nCorpo.\n\n##   espaços nas pontas   \n\nCorpo.\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "ab",
+          "tab-lead",
+          "c--d",
+          "a--b",
+          "espaços-nas-pontas"
+        ]
+      },
+      "producer": "predicts"
+    },
+    {
+      "id": "nonbreaking-spaces",
+      "markdown": "# Módulo\n\n## a\u00a0b\n\nCorpo.\n\n## &nbsp;x\n\nCorpo.\n\n## fim\u00a0\n\nCorpo.\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "ab",
+          "x",
+          "fim"
+        ]
+      },
+      "producer": "predicts"
+    },
+    {
+      "id": "emoji",
+      "markdown": "# Módulo\n\n## Pronto 😀\n\nCorpo.\n\n## Feito ✓ ✅\n\nCorpo.\n\n## 👍🏽 ok\n\nCorpo.\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "pronto-",
+          "feito--",
+          "-ok"
+        ]
+      },
+      "producer": "predicts"
+    },
+    {
+      "id": "asterisk-emphasis",
+      "markdown": "# Módulo\n\n## *ênfase* e ***ambos***\n\nCorpo.\n\n## a*b*c\n\nCorpo.\n\n## **a***b**\n\nCorpo.\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "ênfase-e-ambos",
+          "abc",
+          "ab"
+        ]
+      },
+      "producer": "predicts"
+    },
+    {
+      "id": "strong-emphasis",
+      "markdown": "# Módulo\n\n## **negrito** final\n\nCorpo.\n\n## __forte__ e __init__\n\nCorpo.\n\n## x__y__z\n\nCorpo.\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "negrito-final",
+          "forte-e-init",
+          "x__y__z"
+        ]
+      },
+      "producer": "predicts"
+    },
+    {
+      "id": "underscore-emphasis",
+      "markdown": "# Módulo\n\n## _termo_ x_y\n\nCorpo.\n\n## snake_case_name\n\nCorpo.\n\n## _a_b_\n\nCorpo.\n\n## _ a _\n\nCorpo.\n\n## *_misto_*\n\nCorpo.\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "termo-x_y",
+          "snake_case_name",
+          "a_b",
+          "_-a-_",
+          "misto"
+        ]
+      },
+      "producer": "predicts"
+    },
+    {
+      "id": "inline-code",
+      "markdown": "# Módulo\n\n## `cd -` e `ls -la`\n\nCorpo.\n\n## `_x_` and `a*b`\n\nCorpo.\n\n## `a` `b`\n\nCorpo.\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "cd---e-ls--la",
+          "_x_-and-ab",
+          "a-b"
+        ]
+      },
+      "producer": "predicts"
+    },
+    {
+      "id": "empty-rendered-ids",
+      "markdown": "# Módulo\n\n## `  `\n\nCorpo.\n\n## #\n\nCorpo.\n\n## *\n\nCorpo.\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "--",
+          "",
+          "-1"
+        ]
+      },
+      "producer": "predicts"
+    },
+    {
+      "id": "code-span-padding",
+      "markdown": "# Módulo\n\n## ` a `\n\nCorpo.\n\n## `` a`b ``\n\nCorpo.\n\n## ` `` `\n\nCorpo.\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "a",
+          "ab",
+          ""
+        ]
+      },
+      "producer": "predicts"
+    },
+    {
+      "id": "markdown-links",
+      "markdown": "# Módulo\n\n## Veja [o guia](../guia.md#a_b_) agora\n\nCorpo.\n\n## [a *b*](#x \"t\")\n\nCorpo.\n\n## [x]\n\nCorpo.\n\n## [a] (b)\n\nCorpo.\n\n## \\[a](b)\n\nCorpo.\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "veja-o-guia-agora",
+          "a-b",
+          "x",
+          "a-b-1",
+          "ab"
+        ]
+      },
+      "producer": "predicts"
+    },
+    {
+      "id": "character-references",
+      "markdown": "# Módulo\n\n## A &amp; B\n\nCorpo.\n\n## &#95;x&#95;\n\nCorpo.\n\n## &#x41;&#X42;\n\nCorpo.\n\n## &copy; &quot;q&quot; &apos;\n\nCorpo.\n\n## &lt;tag&gt;\n\nCorpo.\n\n## &#0; zero\n\nCorpo.\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "a--b",
+          "_x_",
+          "ab",
+          "-q-",
+          "tag",
+          "-zero"
+        ]
+      },
+      "producer": "predicts"
+    },
+    {
+      "id": "escaped-punctuation",
+      "markdown": "# Módulo\n\n## \\_x\\_\n\nCorpo.\n\n## Ação \\*\n\nCorpo.\n\n## \\[a\\] \\# \\`\n\nCorpo.\n\n## x \\# #\n\nCorpo.\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "_x_",
+          "ação-",
+          "a--",
+          "x-"
+        ]
+      },
+      "producer": "predicts"
+    },
+    {
+      "id": "closing-heading-markers",
+      "markdown": "# Módulo\n\n## Real ##\n\nCorpo.\n\n### Final ###   \n\nCorpo.\n\n## Hash # inside\n\nCorpo.\n\n## C# ##\n\nCorpo.\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "real",
+          "final",
+          "hash--inside",
+          "c"
+        ]
+      },
+      "producer": "predicts"
+    },
+    {
+      "id": "duplicate-headings",
+      "markdown": "# Módulo\n\n## Ação\n\nCorpo.\n\n## Ação\n\nCorpo.\n\n## Ação\n\nCorpo.\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "ação",
+          "ação-1",
+          "ação-2"
+        ]
+      },
+      "producer": "predicts"
+    },
+    {
+      "id": "duplicate-suffix-collisions",
+      "markdown": "# Módulo\n\n## A\n\nCorpo.\n\n## A\n\nCorpo.\n\n## A-1\n\nCorpo.\n\n## A\n\nCorpo.\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "a",
+          "a-1",
+          "a-1-1",
+          "a-2"
+        ]
+      },
+      "producer": "predicts"
+    },
+    {
+      "id": "removed-h1-collision",
+      "markdown": "# Same\n\n## Same\n\n## Same\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "same",
+          "same-1"
+        ]
+      },
+      "producer": "predicts"
+    },
+    {
+      "id": "removed-h1-collision-suffix",
+      "markdown": "# Objetivos de aprendizagem\n\n## Objetivos de aprendizagem\n\n## Objetivos de aprendizagem-1\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "objetivos-de-aprendizagem",
+          "objetivos-de-aprendizagem-1"
+        ]
+      },
+      "producer": "predicts"
+    },
+    {
+      "id": "fenced-code-not-heading",
+      "markdown": "# T\n\n```sh\n## not a heading\n```\n\n~~~\n# nor this\n~~~\n\n## Real\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "real"
+        ]
+      },
+      "producer": "predicts"
+    },
+    {
+      "id": "refused-url-in-link-destination",
+      "markdown": "# Módulo\n\n## Veja [o guia](https://example.com/x_y_) agora\n\nCorpo.\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "veja-o-guia-agora"
+        ]
+      },
+      "producer": "refuses"
+    },
+    {
+      "id": "refused-named-reference",
+      "markdown": "# Módulo\n\n## Vis&atilde;o geral\n\nCorpo.\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "visão-geral"
+        ]
+      },
+      "producer": "refuses"
+    },
+    {
+      "id": "refused-strikethrough",
+      "markdown": "# Módulo\n\n## ~~riscado~~ x\n\nCorpo.\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "riscado-x"
+        ]
+      },
+      "producer": "refuses"
+    },
+    {
+      "id": "refused-single-tilde",
+      "markdown": "# Módulo\n\n## ~a~ b\n\nCorpo.\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "a-b"
+        ]
+      },
+      "producer": "refuses"
+    },
+    {
+      "id": "refused-bare-url",
+      "markdown": "# Módulo\n\n## veja https://example.com/a_b_\n\nCorpo.\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "veja-httpsexamplecoma_b_"
+        ]
+      },
+      "producer": "refuses"
+    },
+    {
+      "id": "refused-autolink",
+      "markdown": "# Módulo\n\n## <https://example.com/a>\n\nCorpo.\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "httpsexamplecoma"
+        ]
+      },
+      "producer": "refuses"
+    },
+    {
+      "id": "refused-other-number",
+      "markdown": "# Módulo\n\n## nota¹ ½\n\nCorpo.\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "nota-"
+        ]
+      },
+      "producer": "refuses"
+    },
+    {
+      "id": "refused-enclosed-alphanumeric",
+      "markdown": "# Módulo\n\n## Ⓐ\n\nCorpo.\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "ⓐ"
+        ]
+      },
+      "producer": "refuses"
+    },
+    {
+      "id": "refused-control-character",
+      "markdown": "# Módulo\n\n## x\u000by\n\nCorpo.\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "xy"
+        ]
+      },
+      "producer": "refuses"
+    },
+    {
+      "id": "refused-bare-carriage-return",
+      "markdown": "# T\n\nTexto\r## Oculto\n\n## B\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "oculto",
+          "b"
+        ]
+      },
+      "producer": "refuses"
+    },
+    {
+      "id": "refused-line-separator",
+      "markdown": "# T\n\n## A\u2028B\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "ab"
+        ]
+      },
+      "producer": "refuses"
+    },
+    {
+      "id": "refused-setext-heading",
+      "markdown": "# T\n\nParágrafo\n---\n\n## B\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "parágrafo",
+          "b"
+        ]
+      },
+      "producer": "refuses"
+    },
+    {
+      "id": "refused-setext-paragraph-continuation",
+      "markdown": "# T\n\nVolte aos [objetivos](#a).\nParágrafo\n---\n\n## B\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "volte-aos-objetivosparágrafo",
+          "b"
+        ]
+      },
+      "producer": "refuses"
+    },
+    {
+      "id": "refused-blockquote-heading",
+      "markdown": "# T\n\n> ## Citado\n\n## B\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "citado",
+          "b"
+        ]
+      },
+      "producer": "refuses"
+    },
+    {
+      "id": "refused-list-item-heading",
+      "markdown": "# T\n\n- ## Item\n\n## B\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "item",
+          "b"
+        ]
+      },
+      "producer": "refuses"
+    },
+    {
+      "id": "refused-indented-list-heading",
+      "markdown": "# T\n\n1. item\n\n    ## Dentro do item\n\n## B\n",
+      "renderer": {
+        "status": "rendered",
+        "headingIds": [
+          "dentro-do-item",
+          "b"
+        ]
+      },
+      "producer": "refuses"
+    },
+    {
+      "id": "guarded-raw-html",
+      "markdown": "# Módulo\n\n## <b>x</b>\n\nCorpo.\n",
+      "renderer": {
+        "status": "guarded"
+      }
+    },
+    {
+      "id": "guarded-image",
+      "markdown": "# Módulo\n\n## ![alt](x.png)\n\nCorpo.\n",
+      "renderer": {
+        "status": "guarded"
+      }
+    },
+    {
+      "id": "guarded-second-h1",
+      "markdown": "# T\n\n# U\n",
+      "renderer": {
+        "status": "guarded"
+      }
+    },
+    {
+      "id": "guarded-reference-definition",
+      "markdown": "# T\n\n## [x][y]\n\n[y]: #a\n",
+      "renderer": {
+        "status": "guarded"
+      }
+    }
+  ]
+}

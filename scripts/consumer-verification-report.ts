@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
 import { textHash } from './localization-hash.js';
-import { headingAnchor, parseMarkdown } from './markdown-references.js';
+import { parseMarkdown } from './markdown-references.js';
+import { renderedHeadingText, renderedSlug, unsupportedHeadingLines, type UnsupportedHeadingLine } from './rendered-heading-text.js';
 
 /**
  * Consumer verification reports and restricted artifact references for gate revision 2 (ADR 0001,
@@ -14,7 +15,9 @@ import { headingAnchor, parseMarkdown } from './markdown-references.js';
  * the consumer: the artifact path and hash, the report version, the repositories and commits, the
  * module identity, the whole-file hashes (also against the files at the named producer commit), the
  * command, the declared version support, the hash vectors, the rendered heading IDs of the lesson
- * body (the module H1 excluded, section 14) and the rendered anchor targets.
+ * body (the module H1 excluded, section 14; predicted with the renderer's inline normalization of
+ * scripts/rendered-heading-text.ts, failing closed where it is not reproduced) and the rendered anchor
+ * targets.
  *
  * It never establishes that the consumer really ran, that the consumer commit exists or contains
  * what the report claims, or that the rendered heading IDs and hashes were computed by the consumer
@@ -196,32 +199,43 @@ export interface ConsumerRenderedHeading {
   text: string;
   /** The heading ID the consumer's renderer assigns: base slug plus `-1`, `-2`, ... on a collision. */
   id: string;
+  /**
+   * False when the renderer's text for this heading is not reproduced exactly (see
+   * scripts/rendered-heading-text.ts). Its `id` is then not a prediction, and the check fails closed.
+   */
+  predictable: boolean;
 }
 
 /**
- * The headings of the consumer-rendered lesson body, recomputed from the bound translation, and the
- * number of level-1 headings in it. The consumer removes the module's single Markdown H1 before
- * heading IDs are assigned (its page renders the competency title instead), so the H1 is excluded
- * and never consumes a slug. Every other heading is kept in document order. IDs follow the
- * renderer: the base slug is {@link headingAnchor} of the text without tab characters (the renderer
- * drops tabs, while the producer's line-based anchor turns them into `-`), and a slug already taken
- * by an earlier rendered heading receives the next free numeric suffix of its base slug. Nothing is
- * synthesized for the removed H1.
+ * The headings of the consumer-rendered lesson body, recomputed from the bound translation, the
+ * number of level-1 headings in it, and the lines whose block form the line-based reader cannot
+ * predict. The consumer removes the module's single Markdown H1 before heading IDs are assigned (its
+ * page renders the competency title instead), so the H1 is excluded and never consumes a slug. Every
+ * other ATX heading is kept in document order. IDs follow the renderer, not the producer's canonical
+ * anchors: the base slug is {@link renderedSlug} of the heading's rendered text
+ * ({@link renderedHeadingText}: emphasis, code spans, escapes, supported character references and link
+ * destinations resolved; tabs dropped), and a slug already taken by an earlier rendered heading
+ * receives the next free numeric suffix of its base slug. Nothing is synthesized for the removed H1.
+ * A heading whose rendered text is not reproduced exactly is marked unpredictable, and a document
+ * with an `unsupported` line may render headings this reader does not see; callers fail closed on both.
  */
-export function consumerRenderedHeadings(translated: string): { headings: ConsumerRenderedHeading[]; h1Count: number } {
+export function consumerRenderedHeadings(translated: string): {
+  headings: ConsumerRenderedHeading[]; h1Count: number; unsupported: UnsupportedHeadingLine[];
+} {
   const all = parseMarkdown(translated).headings;
   const occurrences = new Map<string, number>();
   const headings = all.filter(({ level }) => level !== 1).map(({ line, level, text }) => {
-    const base = headingAnchor(text.replace(/\t/g, ''));
+    const rendered = renderedHeadingText(text);
+    const base = renderedSlug(rendered.text);
     let id = base;
     while (occurrences.has(id)) {
       occurrences.set(base, occurrences.get(base)! + 1);
       id = `${base}-${occurrences.get(base)!}`;
     }
     occurrences.set(id, 0);
-    return { line, level, text, id };
+    return { line, level, text, id, predictable: rendered.predictable };
   });
-  return { headings, h1Count: all.length - headings.length };
+  return { headings, h1Count: all.length - headings.length, unsupported: unsupportedHeadingLines(translated) };
 }
 
 /**
@@ -364,10 +378,25 @@ export function checkConsumerReport(input: ConsumerReportInput): ConsumerReportI
     if (input.translatedContent === undefined) {
       invalid('the bound translation could not be read, so the required anchor targets cannot be recomputed.');
     } else {
-      const { headings: expected, h1Count } = consumerRenderedHeadings(input.translatedContent);
+      const { headings: expected, h1Count, unsupported } = consumerRenderedHeadings(input.translatedContent);
       const markdownHeadings = expected.length + h1Count;
       if (h1Count !== 1) {
         invalid(`the bound translation has ${h1Count} level-1 headings; the consumer removes exactly one module H1, so the rendered headings cannot be recomputed.`);
+      }
+      // Fail closed where the renderer's output is not predicted exactly: never guess an ID.
+      const forms: Record<UnsupportedHeadingLine['form'], string> = {
+        'line-terminator': 'a carriage return without a line feed, or a Unicode line or paragraph separator, where the renderer may start a new line',
+        'setext-underline': 'a setext underline, which can make the line above it a heading',
+        'container-heading': 'a heading inside a block quote or list item',
+        'indented-heading': 'an indented heading, which is a heading inside a list item and code elsewhere',
+      };
+      for (const { line, form } of unsupported) {
+        invalid(`line ${line} of the bound translation has ${forms[form]}; the rendered heading set cannot be recomputed. Use a top-level ATX heading or plain text.`);
+      }
+      for (const heading of expected) {
+        if (!heading.predictable) {
+          invalid(`the heading on line ${heading.line} uses Markdown whose rendered ID is not reproduced exactly (an unsupported character reference, strikethrough or tilde, a bare URL, a control character, or a character the renderer's slugger treats differently), so its rendered ID cannot be recomputed. Use plain heading text.`);
+        }
       }
       if (rendered.length !== expected.length) {
         invalid(`renderedHeadingIds has ${rendered.length} entries, but the consumer renders ${expected.length} headings of the bound translation (${markdownHeadings} Markdown headings without the module H1, which the consumer removes).`);
@@ -383,14 +412,14 @@ export function checkConsumerReport(input: ConsumerReportInput): ConsumerReportI
         if (heading === undefined) {
           invalid(`renderedHeadingIds[${index}] "${actual}" has no rendered heading of the bound translation; a fabricated ID never satisfies the check.`);
         } else if (actual === undefined) {
-          invalid(`renderedHeadingIds has no entry ${index} for the heading on line ${heading.line}, which the consumer renders as "${heading.id}".`);
-        } else if (actual !== heading.id) {
+          invalid(`renderedHeadingIds has no entry ${index} for the heading on line ${heading.line}${heading.predictable ? `, which the consumer renders as "${heading.id}"` : ''}.`);
+        } else if (heading.predictable && actual !== heading.id) {
           invalid(`renderedHeadingIds[${index}] is "${actual}", but the heading on line ${heading.line} renders as "${heading.id}".`);
         }
       }
       if (input.headingMapping === undefined) invalid('the objectives and completion-criteria headings could not be mapped, so their anchors cannot be verified.');
       const anchors = parseMarkdown(input.translatedContent).anchors;
-      const idByLine = new Map(expected.map(({ line, id }) => [line, id]));
+      const byLine = new Map(expected.map((heading) => [heading.line, heading]));
       for (const target of requiredAnchorTargets(input.translatedContent, input.headingMapping)) {
         if (!seen.has(target)) {
           invalid(`the anchor target "#${target}" of the bound translation is not among the rendered heading IDs.`);
@@ -403,11 +432,14 @@ export function checkConsumerReport(input: ConsumerReportInput): ConsumerReportI
           invalid(`the anchor target "#${target}" identifies ${lines.length} headings of the bound translation, so its rendered heading cannot be determined.`);
           continue;
         }
-        const renderedId = idByLine.get(lines[0]!);
-        if (renderedId === undefined) {
+        const heading = byLine.get(lines[0]!);
+        if (heading === undefined) {
           invalid(`the anchor target "#${target}" identifies the module H1 on line ${lines[0]}, which the consumer removes; no rendered heading has that ID.`);
-        } else if (renderedId !== target) {
-          invalid(`the anchor target "#${target}" identifies the heading on line ${lines[0]}, which the consumer renders as "${renderedId}" because of a heading-slug collision.`);
+        } else if (!heading.predictable) {
+          invalid(`the anchor target "#${target}" identifies the heading on line ${lines[0]}, whose rendered ID cannot be recomputed.`);
+        } else if (heading.id !== target) {
+          const collision = renderedSlug(renderedHeadingText(heading.text).text) === target;
+          invalid(`the anchor target "#${target}" identifies the heading on line ${lines[0]}, which the consumer renders as "${heading.id}" because of ${collision ? 'a heading-slug collision' : 'the renderer\'s inline Markdown normalization'}.`);
         }
       }
     }

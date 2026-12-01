@@ -1586,6 +1586,95 @@ describe('gate revision 2: consumer-rendered heading IDs (section 14)', () => {
   });
 });
 
+describe('gate revision 2: renderer inline normalization of rendered heading IDs (L04-D9C-B6-A)', () => {
+  const ANCHORS = 'consumer-rendered-anchors';
+  const BASE = ['objetivos-de-aprendizagem', 'passos', 'critérios-de-conclusão'];
+  /** Append raw Markdown to both files (rebinding every hash); headings start on line 23 of the translation. */
+  const appendedRaw = (english: string, translated: string, s: Scenario = scenario()): Scenario => rebindFiles(s, `${ENGLISH}${english}`, `${TRANSLATED}${translated}`);
+  const appended = (english: string[], translated: string[]): Scenario =>
+    appendedRaw(...([english, translated].map((headings) => headings.flatMap((h) => [h, '', 'Synthetic body.', '']).join('\n')) as [string, string]));
+  const CANNOT_RECOMPUTE = 'the rendered heading set cannot be recomputed';
+  const NOT_REPRODUCED = 'uses Markdown whose rendered ID is not reproduced exactly';
+
+  // Every expected ID below was observed with the Skill Tree's lesson renderer (commit 9ccdddd), not derived from a predictor.
+  it('accepts the renderer IDs of emphasis, strong emphasis, character references and padded code spans, and rejects the former line-based IDs', () => {
+    const s = appended(
+      ['## _Term_ x_y', '## __Strong__ text', '## A &amp; B', '## Code ` a `'],
+      ['## _Termo_ x_y', '## __Forte__ texto', '## A &amp; B', '## Código ` a `'],
+    );
+    const rendered = [...BASE, 'termo-x_y', 'forte-texto', 'a--b', 'código-a'];
+    expectPublishable(withReportIds(s, rendered));
+    const former = [...BASE, '_termo_-x_y', '__forte__-texto', 'a-amp-b', 'código--a-'];
+    const result = expectRejected(withReportIds(s, former), 'CONSUMER_REPORT_INVALID',
+      'renderedHeadingIds[3] is "_termo_-x_y", but the heading on line 23 renders as "termo-x_y"');
+    expect(messages(result.errors)).toContain('renderedHeadingIds[5] is "a-amp-b", but the heading on line 31 renders as "a--b"');
+    expect(messages(result.errors)).toContain('renderedHeadingIds[6] is "código--a-", but the heading on line 35 renders as "código-a"');
+  });
+
+  it('numbers collisions after normalization, as the renderer does', () => {
+    const s = appended(['## _Review_', '## Review'], ['## _Revisão_', '## Revisão']);
+    expectPublishable(withReportIds(s, [...BASE, 'revisão', 'revisão-1']));
+    expectRejected(withReportIds(s, [...BASE, '_revisão_', 'revisão']), 'CONSUMER_REPORT_INVALID', 'renderedHeadingIds[4] is "revisão", but the heading on line 27 renders as "revisão-1"');
+  });
+
+  it('still requires the exact sequence: incorrect, missing, extra, reordered and duplicate IDs are rejected', () => {
+    const s = appended(['## _Term_'], ['## _Termo_']);
+    expectPublishable(withReportIds(s, [...BASE, 'termo']));
+    expectRejected(withReportIds(s, [...BASE, 'termo-1']), 'CONSUMER_REPORT_INVALID', 'renderedHeadingIds[3] is "termo-1", but the heading on line 23 renders as "termo"');
+    expectRejected(withReportIds(s, BASE), 'CONSUMER_REPORT_INVALID', 'renderedHeadingIds has no entry 3 for the heading on line 23, which the consumer renders as "termo"');
+    expectRejected(withReportIds(s, [...BASE, 'termo', 'extra']), 'CONSUMER_REPORT_INVALID', 'renderedHeadingIds[4] "extra" has no rendered heading of the bound translation');
+    expectRejected(withReportIds(s, [BASE[0]!, BASE[1]!, 'termo', BASE[2]!]), 'CONSUMER_REPORT_INVALID', 'renderedHeadingIds[2] is "termo", but the heading on line 20 renders as "critérios-de-conclusão"');
+    expectRejected(withReportIds(s, [...BASE, 'passos']), 'CONSUMER_REPORT_INVALID', 'contains an empty or repeated ID "passos"');
+  });
+
+  it('rejects a required anchor that the renderer normalization moves away from its heading', () => {
+    // "#_termo_" is the producer's canonical anchor of "## _Termo_"; the renderer gives that heading "termo" (and the
+    // consumer's link guard refuses "#_termo_" outright), so no report for this translation can pass.
+    const linked = (target: string): Scenario =>
+      appendedRaw('## _Term_\n\nSynthetic body.\n', `## _Termo_\n\nSynthetic body.\n\nVeja o [termo](#${target}).\n`);
+    expectRejected(withReportIds(linked('_termo_'), [...BASE, 'termo']), 'CONSUMER_REPORT_INVALID',
+      'the anchor target "#_termo_" of the bound translation is not among the rendered heading IDs');
+    const fabricated = expectRejected(withReportIds(linked('_termo_'), [...BASE, '_termo_']), 'CONSUMER_REPORT_INVALID',
+      'the anchor target "#_termo_" identifies the heading on line 23, which the consumer renders as "termo" because of the renderer\'s inline Markdown normalization');
+    expect(messages(fabricated.errors)).toContain('renderedHeadingIds[3] is "_termo_", but the heading on line 23 renders as "termo"');
+    // The rendered ID is not a producer anchor, so the producer cannot bind it to a heading.
+    expectRejected(withReportIds(linked('termo'), [...BASE, 'termo']), 'CONSUMER_REPORT_INVALID', 'the anchor target "#termo" identifies 0 headings');
+  });
+
+  it.each([
+    ['an unsupported named reference', '## Overview &atilde;', '## Vis&atilde;o geral', 'visão-geral'],
+    ['strikethrough', '## ~~Old~~ step', '## ~~Antigo~~ passo', 'antigo-passo'],
+    ['a single tilde', '## ~a~ b', '## ~a~ b', 'a-b'],
+    ['a bare URL', '## See https://example.com/a_b_', '## Veja https://example.com/a_b_', 'veja-httpsexamplecoma_b_'],
+    ['an other-number character', '## Note¹', '## Nota¹', 'nota'],
+  ])('fails closed on %s even with the renderer-observed ID', (_label, english, translated, renderedId) => {
+    const s = appended([english], [translated]);
+    expectRejected(withReportIds(s, [...BASE, renderedId]), 'CONSUMER_REPORT_INVALID', `the heading on line 23 ${NOT_REPRODUCED}`);
+  });
+
+  it.each([
+    ['a setext heading', '\nParagraph\n---\n', '\nParágrafo\n---\n', 'parágrafo', 'line 25 of the bound translation has a setext underline'],
+    ['a block quote heading', '> ## Quoted\n', '> ## Citado\n', 'citado', 'line 23 of the bound translation has a heading inside a block quote or list item'],
+    ['a list item heading', '- ## Item\n', '- ## Item\n', 'item', 'line 23 of the bound translation has a heading inside a block quote or list item'],
+    ['an indented list item heading', '1. item\n\n    ## Inside\n', '1. item\n\n    ## Dentro\n', 'dentro', 'line 25 of the bound translation has an indented heading'],
+    ['a bare carriage return', 'Text\r## Hidden\n', 'Texto\r## Oculto\n', 'oculto', 'line 23 of the bound translation has a carriage return without a line feed'],
+  ])('fails closed on %s, whether the report lists its rendered heading or omits it', (_label, english, translated, renderedId, fragment) => {
+    const s = appendedRaw(english, translated);
+    for (const reported of [[...BASE, renderedId], BASE]) {
+      const result = expectRejected(withReportIds(structuredClone(s), reported), 'CONSUMER_REPORT_INVALID', fragment);
+      expect(messages(result.errors)).toContain(CANNOT_RECOMPUTE);
+    }
+  });
+
+  it('keeps the producer canonical anchors and the report shape unchanged', () => {
+    const s = appended(['## _Term_'], ['## _Termo_']);
+    expect(parseMarkdown(s.translation).anchors.has('_termo_')).toBe(true);
+    expect(Object.keys(s.reports[ANCHORS] as Fixture).sort()).toEqual([
+      'checkId', 'command', 'consumer', 'generatedAt', 'hashVectors', 'kind', 'module', 'producer', 'renderedHeadingIds', 'reportVersion', 'sourceHash', 'supported', 'translationHash',
+    ]);
+  });
+});
+
 /** The scenario with the anchors report's rendered heading IDs replaced. */
 function withReportIds(s: Scenario, ids: string[]): Scenario {
   (s.reports['consumer-rendered-anchors'] as Fixture).renderedHeadingIds = ids;
