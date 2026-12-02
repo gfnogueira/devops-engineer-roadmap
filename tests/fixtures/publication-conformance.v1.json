@@ -1196,11 +1196,11 @@
     {
       "id": "gr1-valid",
       "area": "gate-revisions",
-      "rule": "ADR 0001 Amendment 2; contract \"Module publication records\"",
+      "rule": "ADR 0001 Amendment 2; contract \"Module publication records\"; ADR 0001 Amendment 5: gate revision 1 technical-gates is readable but never eligible",
       "fixture": "gr1",
-      "description": "Valid gate revision 1 technical-gates publication.",
+      "description": "Structurally valid, complete gate revision 1 technical-gates publication: readable and checked under gate revision 1, but not eligible since Amendment 5 (expected publishable before it, finding F-02).",
       "ops": [],
-      "expect": { "decision": "publishable", "categories": [] }
+      "expect": { "decision": "not-publishable", "categories": ["publication-gate-revision"] }
     },
     {
       "id": "gr2-valid-strong-independence",
@@ -1300,6 +1300,100 @@
         }
       ],
       "expect": { "decision": "not-publishable", "categories": ["publication-stale"] }
+    },
+    {
+      "id": "gr1-technical-gates-applicability-unknown",
+      "area": "gate-revisions",
+      "rule": "ADR 0001 Amendment 5: gate revision 2 is mandatory for technical-gates publication; Amendment 4 section 2.2",
+      "fixture": "gr1",
+      "description": "Gate revision 1 technical-gates publication next to a baseline that records applicability unknown, which blocks gate revision 2. Gate revision 1 must not bypass it.",
+      "source": "L04-D9C-C finding F-02",
+      "ops": [
+        { "op": "copy", "from": "document:gr2-baseline", "target": "baseline" },
+        { "op": "set", "target": "baseline", "pointer": "/applicability", "value": { "status": "unknown" } }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-gate-revision"] }
+    },
+    {
+      "id": "gr1-technical-gates-historical-findings",
+      "area": "gate-revisions",
+      "rule": "ADR 0001 Amendment 5: gate revision 2 is mandatory for technical-gates publication; Amendment 4 sections 2.3 and 2.4",
+      "fixture": "gr1",
+      "description": "Gate revision 1 technical-gates publication of a module whose baseline records historical findings and earlier evidence to supersede. The gate revision 1 evidence keeps none of them; gate revision 1 must not bypass the baseline.",
+      "source": "L04-D9C-C finding F-02",
+      "ops": [
+        { "op": "copy", "from": "document:gr2-evidence", "target": "artifact:curriculum/locales/pt-BR/publication/artifacts/synthetic-module/superseded/assessment-1.json" },
+        { "op": "copy", "from": "document:history-register", "target": "artifact:curriculum/locales/pt-BR/publication/artifacts/synthetic-module/historical-findings.json" },
+        { "op": "copy", "from": "document:history-source", "target": "artifact:curriculum/locales/pt-BR/publication/artifacts/synthetic-module/sources/synthetic-assessment.md" },
+        { "op": "copy", "from": "document:history-baseline", "target": "baseline" }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-gate-revision"] }
+    },
+    {
+      "id": "gr2-history-downgraded-to-gr1",
+      "area": "gate-revisions",
+      "rule": "ADR 0001 Amendment 5: changing gateRevision from 2 to 1 never restores eligibility",
+      "fixture": "gr2-history",
+      "description": "The publishable gr2-history candidate rewritten as gate revision 1: the record names revision 1 and its evidence is replaced by complete gate revision 1 evidence without the historical findings, the review set or the reports.",
+      "source": "L04-D9C-C finding F-02",
+      "ops": [
+        { "op": "set", "target": "overlay", "pointer": "/publication/gateRevision", "value": 1 },
+        { "op": "copy", "from": "document:gr1-evidence", "target": "evidence" }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-gate-revision"] }
+    },
+    {
+      "id": "gr2-downgraded-to-gr1-baseline-removed",
+      "area": "gate-revisions",
+      "rule": "ADR 0001 Amendment 5: omitting the baseline and removing gate revision 2 evidence never restore eligibility",
+      "fixture": "gr2",
+      "description": "The publishable gr2 candidate with its baseline deleted, its record set to gate revision 1 and its evidence replaced by complete gate revision 1 evidence.",
+      "source": "L04-D9C-C finding F-02",
+      "ops": [
+        { "op": "remove", "target": "baseline" },
+        { "op": "set", "target": "overlay", "pointer": "/publication/gateRevision", "value": 1 },
+        { "op": "copy", "from": "document:gr1-evidence", "target": "evidence" }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-gate-revision"] }
+    },
+    {
+      "id": "gr1-basis-switched-to-human-review",
+      "area": "gate-revisions",
+      "rule": "ADR 0001 Amendment 2: human-review requires a genuine human translation review (status reviewed); Amendment 5",
+      "fixture": "gr1",
+      "description": "The gate revision 1 technical-gates candidate switched to the human-review basis while the translation stays draft, to escape Amendment 5.",
+      "source": "L04-D9C-C finding F-02",
+      "ops": [
+        { "op": "set", "target": "overlay", "pointer": "/publication/basis", "value": "human-review" },
+        { "op": "set", "target": "evidence", "pointer": "/basis", "value": "human-review" }
+      ],
+      "expect": { "decision": "not-publishable", "categories": ["publication-basis-mismatch"] }
+    },
+    {
+      "id": "gr1-human-review-valid",
+      "area": "gate-revisions",
+      "rule": "ADR 0001 Amendment 2: the human-reviewed publication path remains valid; Amendment 5 leaves human-review at gate revision 1 unchanged",
+      "fixture": "gr1",
+      "description": "Valid gate revision 1 human-review publication of a synthetic translation marked reviewed by a synthetic reviewer. Publishable with basis human-review and status reviewed.",
+      "ops": [
+        { "op": "set", "target": "overlay", "pointer": "/status", "value": "reviewed" },
+        { "op": "set", "target": "overlay", "pointer": "/provenance/reviewedBy", "value": "synthetic-reviewer" },
+        { "op": "set", "target": "overlay", "pointer": "/provenance/reviewedAt", "value": "2026-01-02" },
+        { "op": "set", "target": "overlay", "pointer": "/publication/basis", "value": "human-review" },
+        { "op": "set", "target": "evidence", "pointer": "/basis", "value": "human-review" },
+        {
+          "op": "set",
+          "target": "evidence",
+          "pointer": "/gates",
+          "value": {
+            "structuralValidation": { "result": "pass", "performedAt": "2026-01-10", "command": "npm run validate:curriculum -- --strict-translations", "errorCount": 0 },
+            "humanTranslationReview": { "result": "pass", "performedAt": "2026-01-02", "reviewedBy": "synthetic-reviewer" }
+          }
+        },
+        { "op": "set", "target": "evidence", "pointer": "/limitations/humanTranslationReview", "value": true },
+        { "op": "set", "target": "evidence", "pointer": "/findings/0/gate", "value": "humanTranslationReview" }
+      ],
+      "expect": { "decision": "publishable", "categories": [] }
     },
     {
       "id": "evidence-source-hash-mismatch",

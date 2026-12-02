@@ -8,7 +8,9 @@ import { moduleSourceHash, moduleTranslationHash } from '../../scripts/localizat
 // validates nothing itself. The steps are those the contract defines, so that the consumer can
 // reproduce them independently: (1) apply the scenario's before-binding operations, (2) resolve the
 // tokens, (3) bind every hash reference to the serialized bytes of the file it names, (4) apply the
-// after-binding operations without rebinding.
+// after-binding operations without rebinding. Malformed fixture input is a fixture error, never skipped:
+// an operation stage other than `after-binding` (or a stage on a fixture's own operations, which always
+// run before binding) and a `{{…}}` token left in any written file both throw.
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Json = any;
@@ -83,6 +85,11 @@ export const NO_HISTORY_PRODUCER_COMMIT = '1'.repeat(40);
 /** The line a runner appends to the translation it commits for `producerCommit: other-translation`. */
 export const OTHER_TRANSLATION_SUFFIX = 'Conteúdo diferente.\n';
 
+/** Operation stages the materialization defines; an operation without a stage runs before binding. */
+export const OPERATION_STAGES: readonly string[] = ['after-binding'];
+/** A template token; none may remain in a written file once the tokens of step 2 are resolved. */
+const TOKEN = /\{\{[^}]*\}\}/;
+
 export const serialize = (value: Json): string => (typeof value === 'string' ? value : `${JSON.stringify(value, null, 2)}\n`);
 export const bytesHash = (text: string): string => `sha256:${createHash('sha256').update(Buffer.from(text, 'utf8')).digest('hex')}`;
 const clone = <T>(value: T): T => structuredClone(value);
@@ -116,7 +123,10 @@ function initialTargets(c: Conformance, name: string): Map<string, Json> {
   if (f === undefined) throw new Error(`Unknown fixture ${name}.`);
   if (f.extends !== undefined) {
     const targets = initialTargets(c, f.extends);
-    for (const op of f.ops ?? []) apply(targets, c, op);
+    for (const [index, op] of (f.ops ?? []).entries()) {
+      if (op.stage !== undefined) throw new Error(`Fixture ${name} operation ${index}: fixture operations run before binding and have no stage (found ${JSON.stringify(op.stage)}).`);
+      apply(targets, c, op);
+    }
     return targets;
   }
   const doc = (name: string): Json => {
@@ -199,6 +209,12 @@ export interface Prepared {
 /** Steps 1 and 2 of the materialization; `finish` performs token resolution, binding and step 4. */
 export function prepareScenario(c: Conformance, s: Scenario): Prepared {
   if (c.fixtures[s.fixture] === undefined) throw new Error(`Scenario ${s.id} names unknown fixture ${s.fixture}.`);
+  // Every stage is checked before any operation runs: an operation with an unknown stage is never skipped.
+  for (const [index, op] of s.ops.entries()) {
+    if (op.stage !== undefined && !OPERATION_STAGES.includes(op.stage)) {
+      throw new Error(`Scenario ${s.id} operation ${index}: unknown stage ${JSON.stringify(op.stage)}.`);
+    }
+  }
   const targets = initialTargets(c, s.fixture);
   for (const op of s.ops.filter(({ stage }) => stage === undefined)) apply(targets, c, op);
   const english = targets.get('english') as string;
@@ -260,7 +276,10 @@ export function prepareScenario(c: Conformance, s: Scenario): Prepared {
       for (const target of targets.keys()) {
         const path = fixed[target] ?? pathOf(target);
         if (path === undefined) throw new Error(`Scenario ${s.id}: unknown target ${target}.`);
-        files.set(path, texts.get(target)!);
+        const text = texts.get(target)!;
+        const token = TOKEN.exec(text);
+        if (token !== null) throw new Error(`Scenario ${s.id}: unresolved token ${token[0]} in ${target}.`);
+        files.set(path, text);
       }
       return { files, english, translation };
     },

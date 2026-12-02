@@ -41,6 +41,8 @@ export type EvidenceGate =
  * The gates each publication basis requires, per gate revision. A gate revision is a fixed
  * requirement set: changing what a basis requires means adding a revision, never editing one.
  * `forbidden` gates must be absent so that one basis cannot borrow the meaning of another.
+ * The revision 1 `technical-gates` row is kept so that such records stay readable and checked; it no
+ * longer makes a translation publishable (see {@link PUBLICATION_ELIGIBLE_GATE_REVISIONS}).
  */
 export const GATE_REQUIREMENTS: Readonly<Record<number, Readonly<Record<PublicationBasis, {
   required: readonly EvidenceGate[]; forbidden: readonly EvidenceGate[];
@@ -64,6 +66,19 @@ export const GATE_REQUIREMENTS: Readonly<Record<number, Readonly<Record<Publicat
 export const SUPPORTED_GATE_REVISIONS: Readonly<Record<number, { evidenceVersion: number; bases: readonly PublicationBasis[] }>> = {
   1: { evidenceVersion: 1, bases: ['technical-gates', 'human-review'] },
   2: { evidenceVersion: 2, bases: ['technical-gates'] },
+};
+
+/**
+ * The gate revisions that can still make each basis publishable (ADR 0001, Amendment 5, finding F-02).
+ * Structural support and publication eligibility are separate: a gate revision 1 `technical-gates`
+ * record stays readable, and it and its evidence are still checked under gate revision 1, but it is
+ * never eligible, because gate revision 1 has no historical baseline, safety traceability, independent
+ * AI assessment, risk-based human review or consumer report. Revision 2 is mandatory for
+ * `technical-gates`. A record is never reinterpreted as another revision.
+ */
+export const PUBLICATION_ELIGIBLE_GATE_REVISIONS: Readonly<Record<PublicationBasis, readonly number[]>> = {
+  'technical-gates': [2],
+  'human-review': [1],
 };
 
 export type LocalizationIssueCode =
@@ -854,6 +869,10 @@ function checkPublication(context: PublicationContext): { valid: boolean; stale:
     fail('UNSUPPORTED_GATE_REVISION', `${file}: publication.gateRevision ${record.gateRevision} is not supported. Supported gate revisions: ${Object.keys(SUPPORTED_GATE_REVISIONS).join(', ')}.`);
   } else if (!revision.bases.includes(record.basis)) {
     fail('UNSUPPORTED_GATE_REVISION', `${file}: publication.gateRevision ${record.gateRevision} is defined only for basis ${revision.bases.map((basis) => `"${basis}"`).join(', ')}, not for "${record.basis}".`);
+  } else if (!PUBLICATION_ELIGIBLE_GATE_REVISIONS[record.basis].includes(record.gateRevision)) {
+    // Readable but not eligible (ADR 0001, Amendment 5): the record and its evidence are still checked
+    // below under their own revision, so every other defect is reported too, but nothing makes it publishable.
+    fail('UNSUPPORTED_GATE_REVISION', `${file}: publication.gateRevision ${record.gateRevision} is no longer eligible for basis "${record.basis}"; publication requires gate revision ${PUBLICATION_ELIGIBLE_GATE_REVISIONS[record.basis].join(', ')} (ADR 0001, Amendment 5). The record stays readable and is checked under gate revision ${record.gateRevision}, but it never makes the translation publishable and is never read as another revision.`);
   }
   const recordConsistent = valid;
 

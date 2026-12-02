@@ -9,7 +9,7 @@ import { loadCurriculum } from '../scripts/load-curriculum.js';
 import {
   exactTranslatedText, loadLocalizationOverlays, loadPublicationEvidence, loadTranslatedMarkdown, validateLocalization,
   validateLocalizationOverlays, type CanonicalModule, type LocalizationCatalog, type OverlayFile,
-  type PublicationBasis, type PublicationEvidenceFile,
+  PUBLICATION_ELIGIBLE_GATE_REVISIONS, SUPPORTED_GATE_REVISIONS, type PublicationBasis, type PublicationEvidenceFile,
 } from '../scripts/validate-localization.js';
 import { competency, json, workspace } from './support/workspace.js';
 
@@ -152,6 +152,16 @@ function translatedFile(text: string) {
 
 const codes = (issues: { code: string }[]) => issues.map(({ code }) => code);
 
+/**
+ * ADR 0001, Amendment 5 (finding F-02): a gate revision 1 `technical-gates` record stays readable and is
+ * checked under gate revision 1, but it is never eligible. These are the only errors a record that is
+ * otherwise complete reports for each gate revision 1 basis, and its eligibility.
+ */
+const gr1Errors = (basis: PublicationBasis): string[] => (basis === 'technical-gates' ? ['UNSUPPORTED_GATE_REVISION'] : []);
+const gr1Eligibility = (basis: PublicationBasis) => (basis === 'technical-gates'
+  ? { publishable: false, reason: 'publication-invalid' }
+  : { publishable: true, reason: 'published-human-review', basis });
+
 /** Assert that the scenario is rejected with `code`, in both modes, and is not publishable. */
 function expectRejected(s: Scenario, code: string, { warningInDevelopment = false } = {}) {
   const strict = evaluate(structuredClone(s), true);
@@ -235,17 +245,21 @@ describe('publication eligibility: accepted scenarios', () => {
     expect(result.eligibility[0]).toMatchObject({ publishable: false, reason: 'no-publication-record' });
   });
 
-  it('4. publishes a complete technical-gates record without changing the draft status', () => {
+  it('4. keeps a complete gate revision 1 technical-gates record readable and draft, but never publishable (ADR 0001, Amendment 5)', () => {
+    // Before Amendment 5 this record was publishable. Gate revision 2 is now mandatory for technical-gates;
+    // the publishable technical-gates case is covered by tests/localization-publication-v2.test.ts.
     for (const strict of [true, false]) {
       const result = evaluate(scenario(), strict);
-      expect(result.errors).toEqual([]);
+      expect(codes(result.errors)).toEqual(['UNSUPPORTED_GATE_REVISION']);
+      expect(result.errors[0]!.message).toContain('is no longer eligible for basis "technical-gates"');
+      expect(result.errors[0]!.message).toContain('requires gate revision 2');
       expect(result.warnings).toEqual([]);
       expect(result.eligibility).toEqual([{
         file: 'curriculum/locales/pt-BR/modules/a.json', kind: 'module', locale: 'pt-BR', id: 'a',
-        localizationVersion: 2, publishable: true, reason: 'published-technical-gates', basis: 'technical-gates',
+        localizationVersion: 2, publishable: false, reason: 'publication-invalid',
       }]);
-      // Review status is unchanged: the module is counted as draft and as publishable.
-      expect(result.summary.locales[0]!.modules).toEqual({ total: 1, publishable: 1, draft: 1, outdated: 0, missing: 0 });
+      // Review status is unchanged: the module is counted as draft and not as publishable.
+      expect(result.summary.locales[0]!.modules).toEqual({ total: 1, publishable: 0, draft: 1, outdated: 0, missing: 0 });
     }
   });
 
@@ -258,12 +272,18 @@ describe('publication eligibility: accepted scenarios', () => {
   });
 
   it('accepts a blocking finding that was fixed and an editorial finding that was accepted', () => {
-    const s = scenario();
-    s.evidence.findings.push({
-      id: 'F-2', gate: 'securityAssessment', target: 'translation', impact: 'stop-condition', disposition: 'fixed',
-      rationale: 'Synthetic fix recorded before the decision.', decidedBy: MAINTAINER, decidedAt: '2026-01-12',
-    });
-    expect(evaluate(s).errors).toEqual([]);
+    for (const basis of ['technical-gates', 'human-review'] as const) {
+      const s = scenario(basis);
+      s.evidence.findings.push({
+        id: 'F-2', gate: basis === 'technical-gates' ? 'securityAssessment' : 'humanTranslationReview', target: 'translation',
+        impact: 'stop-condition', disposition: 'fixed',
+        rationale: 'Synthetic fix recorded before the decision.', decidedBy: MAINTAINER, decidedAt: '2026-01-12',
+      });
+      const result = evaluate(s);
+      // The findings raise nothing; a technical-gates record is still ineligible at gate revision 1.
+      expect(codes(result.errors)).toEqual(gr1Errors(basis));
+      expect(result.eligibility[0]).toMatchObject(gr1Eligibility(basis));
+    }
   });
 });
 
@@ -326,7 +346,7 @@ describe('stale publication records are never eligible', () => {
         const s = scenario(basis);
         edit(s);
         const development = evaluate(structuredClone(s), false);
-        expect(development.errors).toEqual([]);
+        expect(codes(development.errors)).toEqual(gr1Errors(basis));
         expect(codes(development.warnings).some((code) => code.startsWith('PUBLICATION_') && code.endsWith('_STALE'))).toBe(true);
         expect(development.eligibility).toHaveLength(1);
         expect(development.eligibility[0]).toMatchObject({ publishable: false, reason: 'publication-stale' });
@@ -375,7 +395,8 @@ describe('stale publication records are never eligible', () => {
     expectRejected(added, 'PUBLICATION_TRANSLATION_STALE', { warningInDevelopment: true });
 
     // Approved over the exact text with the mark: accepted while unchanged, stale once the mark is removed.
-    const marked = scenario();
+    // (Gate revision 1 human-review: gate revision 1 technical-gates is never accepted, ADR 0001, Amendment 5.)
+    const marked = scenario('human-review');
     marked.translation = `\uFEFF${TRANSLATED}`;
     marked.overlay.publication.translationHash = moduleTranslationHash(`\uFEFF${TRANSLATED}`);
     marked.evidence.translationHash = moduleTranslationHash(`\uFEFF${TRANSLATED}`);
@@ -601,19 +622,20 @@ describe('publication eligibility: evidence and gates', () => {
   });
 
   it('records the spot-check performer and the approver as separate identities, never inferring one from the other', () => {
-    // Different people: accepted, and each identity stays where it was recorded.
+    // Different people: accepted by the gate revision 1 checks, and each identity stays where it was recorded.
+    // The record is still ineligible, only because gate revision 1 technical-gates is (ADR 0001, Amendment 5).
     const different = scenario();
     different.evidence.gates.safetySpotCheck.performedBy = 'synthetic-spot-checker';
     different.overlay.publication.approvedBy = 'synthetic-approver';
     for (const strict of [true, false]) {
       const result = evaluate(structuredClone(different), strict);
-      expect(result.errors).toEqual([]);
-      expect(result.eligibility[0]).toMatchObject({ publishable: true, reason: 'published-technical-gates' });
+      expect(codes(result.errors)).toEqual(gr1Errors('technical-gates'));
+      expect(result.eligibility[0]).toMatchObject(gr1Eligibility('technical-gates'));
     }
     // The same person in both roles is also accepted.
     const same = scenario();
     expect(same.evidence.gates.safetySpotCheck.performedBy).toBe(same.overlay.publication.approvedBy);
-    expect(evaluate(same).errors).toEqual([]);
+    expect(codes(evaluate(same).errors)).toEqual(gr1Errors('technical-gates'));
 
     // A missing or malformed performer is rejected even though approvedBy is present: it is never filled in.
     const missing = scenario();
@@ -696,11 +718,12 @@ describe('publication never represents AI-assisted text as human-reviewed', () =
     expectRejected(otherDate, 'PUBLICATION_EVIDENCE_BINDING_MISMATCH');
   });
 
-  it('reports a technical-gates publication with its basis and keeps its review status draft', () => {
+  it('keeps a gate revision 1 technical-gates record draft, reports no basis for it and never publishes it', () => {
+    // A publishable technical-gates entry (gate revision 2) is checked in tests/localization-publication-v2.test.ts.
     const result = evaluate(scenario());
-    expect(result.eligibility[0]!.basis).toBe('technical-gates');
-    expect(result.eligibility[0]!.reason).not.toContain('review');
-    expect(result.summary.locales[0]!.modules.draft).toBe(1);
+    expect(result.eligibility[0]).not.toHaveProperty('basis');
+    expect(result.eligibility[0]!.reason).toBe('publication-invalid');
+    expect(result.summary.locales[0]!.modules).toMatchObject({ draft: 1, publishable: 0 });
   });
 });
 
@@ -737,7 +760,7 @@ describe('compatibility with competency and track overlays', () => {
   });
 
   it('18. keeps competency and track eligibility unchanged next to a v2 module publication', () => {
-    const s = scenario();
+    const s = scenario('human-review');
     s.overlay.publication.evidence.hash = publicationEvidenceHash(json(s.evidence));
     const result = validateLocalizationOverlays(
       [overlayFile(competencyReviewed, 'a', 'competency'), overlayFile(trackDraft, 'foundations', 'track'), overlayFile(s.overlay)],
@@ -748,7 +771,7 @@ describe('compatibility with competency and track overlays', () => {
     expect(result.errors).toEqual([]);
     expect(codes(result.warnings)).toEqual(['DRAFT_NOT_PUBLISHABLE']);
     expect(result.eligibility.map(({ kind, reason, publishable }) => `${kind} ${reason} ${publishable}`)).toEqual([
-      'competency reviewed-current true', 'track draft false', 'module published-technical-gates true',
+      'competency reviewed-current true', 'track draft false', 'module published-human-review true',
     ]);
   });
 
@@ -774,8 +797,8 @@ describe('publication evidence loading and repository integration', () => {
       ...extra,
     });
   }
-  function published(change: (s: Scenario) => void = () => {}): Record<string, string> {
-    const s = scenario();
+  function published(change: (s: Scenario) => void = () => {}, basis: PublicationBasis = 'technical-gates'): Record<string, string> {
+    const s = scenario(basis);
     change(s);
     const text = json(s.evidence);
     s.overlay.publication.evidence.hash = publicationEvidenceHash(text);
@@ -783,21 +806,30 @@ describe('publication evidence loading and repository integration', () => {
   }
   const run = (root: string, ...flags: string[]) => spawnSync(process.execPath, [cli, root, ...flags], { encoding: 'utf8' });
 
-  it('validates a synthetic technical-gates publication end to end in strict mode', () => {
-    const output = run(repository(published()), '--strict-translations');
+  it('validates a synthetic human-review publication end to end in strict mode', () => {
+    const output = run(repository(published(undefined, 'human-review')), '--strict-translations');
     expect(output.stderr).not.toMatch(/^- \[/m);
     expect(output.status).toBe(0);
-    expect(output.stdout).toContain('modules 1 publishable, 1 draft, 0 outdated, 0 missing');
+    expect(output.stdout).toContain('modules 1 publishable, 0 draft, 0 outdated, 0 missing');
+  });
+
+  it('fails a complete gate revision 1 technical-gates publication end to end in both modes (ADR 0001, Amendment 5)', () => {
+    for (const flags of [[], ['--strict-translations']]) {
+      const output = run(repository(published()), ...flags);
+      expect(output.status).toBe(1);
+      expect(output.stderr).toContain('[UNSUPPORTED_GATE_REVISION] curriculum/locales/pt-BR/modules/a.json');
+      expect(output.stderr.match(/^- \[/gm)).toHaveLength(1);
+    }
   });
 
   it('fails the localization stage in strict mode when the English module changes after approval', () => {
-    const root = repository({ ...published(), 'docs/modules/a.md': `${ENGLISH}\nAn added synthetic sentence.\n` });
+    const root = repository({ ...published(undefined, 'human-review'), 'docs/modules/a.md': `${ENGLISH}\nAn added synthetic sentence.\n` });
     const strict = run(root, '--strict-translations');
     expect(strict.status).toBe(1);
     expect(strict.stderr).toContain('[PUBLICATION_SOURCE_STALE] curriculum/locales/pt-BR/modules/a.json');
     const development = run(root);
     expect(development.status).toBe(0);
-    expect(development.stdout).toContain('modules 0 publishable, 1 draft, 1 outdated, 0 missing');
+    expect(development.stdout).toContain('modules 0 publishable, 0 draft, 1 outdated, 0 missing');
   });
 
   it('fails in both modes when evidence is missing or has an open blocking finding', () => {
@@ -866,7 +898,8 @@ describe('production Foundations module translations', () => {
 });
 
 describe('gate revision 1 is unaffected by gate revision 2 consumer verification reports', () => {
-  it('publishes gate revision 1 records without reports, artifacts or producer Git history', () => {
+  it('evaluates gate revision 1 records without reports, artifacts or producer Git history', () => {
+    // human-review stays publishable; technical-gates is ineligible for its revision alone (ADR 0001, Amendment 5).
     for (const basis of ['technical-gates', 'human-review'] as const) {
       const s = scenario(basis);
       const text = json(s.evidence);
@@ -878,8 +911,8 @@ describe('gate revision 1 is unaffected by gate revision 2 consumer verification
         [{ file: EVIDENCE_PATH, locale: 'pt-BR', id: 'a', text }],
         [{ file: 'curriculum/locales/pt-BR/publication/artifacts/unrelated.json', bytes: new TextEncoder().encode('{}\n') }],
       );
-      expect(result.errors).toEqual([]);
-      expect(result.eligibility[0]).toMatchObject({ publishable: true, basis });
+      expect(codes(result.errors)).toEqual(gr1Errors(basis));
+      expect(result.eligibility[0]).toMatchObject(gr1Eligibility(basis));
     }
   });
 
@@ -894,7 +927,7 @@ describe('gate revision 1 is unaffected by gate revision 2 consumer verification
 describe('gate revision 1 is unaffected by gate revision 2 historical traceability', () => {
   const HISTORY = 'curriculum/locales/pt-BR/publication/artifacts/a';
 
-  it('publishes gate revision 1 records next to historical registers and superseded evidence, which it never reads', () => {
+  it('evaluates gate revision 1 records next to historical registers and superseded evidence, which it never reads', () => {
     for (const basis of ['technical-gates', 'human-review'] as const) {
       const s = scenario(basis);
       const text = json(s.evidence);
@@ -906,8 +939,8 @@ describe('gate revision 1 is unaffected by gate revision 2 historical traceabili
         [{ file: EVIDENCE_PATH, locale: 'pt-BR', id: 'a', text }],
         [`${HISTORY}/historical-findings.json`, `${HISTORY}/superseded/assessment-1.json`].map((file) => ({ file, bytes: new TextEncoder().encode('{"registerVersion": 9}\n') })),
       );
-      expect(result.errors).toEqual([]);
-      expect(result.eligibility[0]).toMatchObject({ publishable: true, basis });
+      expect(codes(result.errors)).toEqual(gr1Errors(basis));
+      expect(result.eligibility[0]).toMatchObject(gr1Eligibility(basis));
     }
   });
 
@@ -921,7 +954,7 @@ describe('gate revision 1 is unaffected by gate revision 2 historical traceabili
 });
 
 describe('gate revision 1 is unaffected by gate revision 2 rendered-heading verification', () => {
-  it('publishes a gate revision 1 record whose heading repeats the module H1, next to an H1-inclusive report it never reads', () => {
+  it('evaluates a gate revision 1 record whose heading repeats the module H1, next to an H1-inclusive report it never reads', () => {
     for (const basis of ['technical-gates', 'human-review'] as const) {
       const translation = TRANSLATED.replace('## Passos', '## Módulo sintético');
       const next = moduleTranslationHash(translation);
@@ -938,8 +971,8 @@ describe('gate revision 1 is unaffected by gate revision 2 rendered-heading veri
         [{ file: EVIDENCE_PATH, locale: 'pt-BR', id: 'a', text }],
         [{ file: 'curriculum/locales/pt-BR/publication/artifacts/a-consumer-rendered-anchors.json', bytes: new TextEncoder().encode(`${json(report)}`) }],
       );
-      expect(result.errors).toEqual([]);
-      expect(result.eligibility[0]).toMatchObject({ publishable: true, basis, localizationVersion: 2 });
+      expect(codes(result.errors)).toEqual(gr1Errors(basis));
+      expect(result.eligibility[0]).toMatchObject({ ...gr1Eligibility(basis), localizationVersion: 2 });
     }
   });
 });
@@ -952,7 +985,9 @@ describe('gate revision 1 is unaffected by gate revision 2 historical baselines'
     applicability, evidenceContinuity: { status: 'first-evidence' }, revision: { type: 'initial' },
   });
 
-  it('publishes gate revision 1 records without a baseline, and never applies a baseline\'s obligations to them', () => {
+  it('evaluates gate revision 1 records without a baseline, and never applies a baseline\'s obligations to them', () => {
+    // A baseline never makes gate revision 1 technical-gates eligible, and its absence never does either
+    // (ADR 0001, Amendment 5): only the revision itself is reported, whatever the baseline records.
     for (const basis of ['technical-gates', 'human-review'] as const) {
       for (const baselines of [[], [{ file: BASELINE, locale: 'pt-BR', id: 'a', text: baseline({ status: 'unknown' }) }]]) {
         const s = scenario(basis);
@@ -964,8 +999,8 @@ describe('gate revision 1 is unaffected by gate revision 2 historical baselines'
           { strictTranslations: true }, [translatedFile(s.translation)],
           [{ file: EVIDENCE_PATH, locale: 'pt-BR', id: 'a', text }], [], baselines,
         );
-        expect(result.errors).toEqual([]);
-        expect(result.eligibility[0]).toMatchObject({ publishable: true, basis });
+        expect(codes(result.errors)).toEqual(gr1Errors(basis));
+        expect(result.eligibility[0]).toMatchObject(gr1Eligibility(basis));
       }
     }
   });
@@ -976,5 +1011,107 @@ describe('gate revision 1 is unaffected by gate revision 2 historical baselines'
     expect(loaded.errors).toEqual([]);
     expect(loaded.files.map(({ file }) => file)).toEqual([EVIDENCE_PATH]);
     expect(loaded.baselines.map(({ file }) => file)).toEqual([BASELINE]);
+  });
+});
+
+describe('gate revision 1 technical-gates is readable but never publication eligible (ADR 0001, Amendment 5, finding F-02)', () => {
+  const BASELINE = 'curriculum/locales/pt-BR/publication/baselines/a.json';
+  const baselineFile = (applicability: Record<string, unknown>) => ({
+    file: BASELINE, locale: 'pt-BR', id: 'a', text: json({
+      baselineVersion: 1, kind: 'historical-baseline', module: { locale: 'pt-BR', id: 'a' },
+      decision: { decidedBy: { actorKind: 'human', handle: MAINTAINER }, decidedAt: '2026-01-09', rationale: 'Synthetic rationale.' },
+      applicability, evidenceContinuity: { status: 'first-evidence' }, revision: { type: 'initial' },
+    }),
+  });
+  function withBaselines(s: Scenario, baselines: { file: string; locale: string; id: string; text: string }[], strict: boolean) {
+    const text = json(s.evidence);
+    s.overlay.publication.evidence.hash = publicationEvidenceHash(text);
+    return validateLocalizationOverlays(
+      [overlayFile(s.overlay)], { ...CATALOG, modules: [{ ...CANONICAL, markdown: s.english }] },
+      { strictTranslations: strict }, [translatedFile(s.translation)],
+      [{ file: EVIDENCE_PATH, locale: 'pt-BR', id: 'a', text }], [], baselines,
+    );
+  }
+
+  it('declares gate revision 2 as the only eligible revision for technical-gates and keeps human-review at revision 1', () => {
+    expect(PUBLICATION_ELIGIBLE_GATE_REVISIONS).toEqual({ 'technical-gates': [2], 'human-review': [1] });
+    // Structural support is unchanged: both revisions stay readable.
+    expect(SUPPORTED_GATE_REVISIONS[1]!.bases).toEqual(['technical-gates', 'human-review']);
+    expect(SUPPORTED_GATE_REVISIONS[2]!.bases).toEqual(['technical-gates']);
+  });
+
+  it('is never eligible without a baseline or with an unknown, empty or any other recorded applicability', () => {
+    const cases: [string, { file: string; locale: string; id: string; text: string }[]][] = [
+      ['no baseline', []],
+      ['unknown applicability', [baselineFile({ status: 'unknown' })]],
+      ['no historical findings', [baselineFile({ status: 'no-historical-findings' })]],
+    ];
+    for (const [label, baselines] of cases) {
+      for (const strict of [true, false]) {
+        const result = withBaselines(scenario(), baselines, strict);
+        expect(codes(result.errors), label).toEqual(['UNSUPPORTED_GATE_REVISION']);
+        expect(result.eligibility, label).toHaveLength(1);
+        expect(result.eligibility[0], label).toMatchObject({ localizationVersion: 2, publishable: false, reason: 'publication-invalid' });
+        expect(result.summary.locales[0]!.modules.publishable, label).toBe(0);
+      }
+    }
+  });
+
+  it('stays readable: it passes the schema and is still checked under gate revision 1, reporting its own defects too', () => {
+    const missingGate = scenario();
+    delete missingGate.evidence.gates.safetySpotCheck;
+    const result = expectRejected(missingGate, 'UNSUPPORTED_GATE_REVISION');
+    expect(codes(result.errors)).toContain('PUBLICATION_GATE_FAILED');
+    expect(codes(result.errors)).not.toContain('SCHEMA_VIOLATION');
+    expect(codes(result.errors)).not.toContain('PUBLICATION_EVIDENCE_INVALID');
+
+    const open = scenario();
+    open.evidence.findings[0].disposition = 'open';
+    for (const field of ['rationale', 'decidedBy', 'decidedAt']) delete open.evidence.findings[0][field];
+    expect(codes(expectRejected(open, 'UNSUPPORTED_GATE_REVISION').errors)).toContain('UNRESOLVED_PUBLICATION_FINDING');
+  });
+
+  it('is never reinterpreted as gate revision 2, and gate revision 2 is never read as revision 1', () => {
+    // A revision 1 record whose evidence claims revision 2 is still read as revision 1 and fails its schema.
+    const upgraded = scenario();
+    upgraded.evidence.gateRevision = 2;
+    upgraded.evidence.evidenceVersion = 2;
+    const result = expectRejected(upgraded, 'UNSUPPORTED_GATE_REVISION');
+    expect(codes(result.errors)).toContain('PUBLICATION_EVIDENCE_INVALID');
+    // Version 1 evidence under a revision 2 record is a binding mismatch, not a fallback to revision 1.
+    const downgradedEvidence = scenario();
+    downgradedEvidence.overlay.publication.gateRevision = 2;
+    expectRejected(downgradedEvidence, 'PUBLICATION_EVIDENCE_BINDING_MISMATCH');
+  });
+
+  it('keeps unsupported revisions and gate revision 2 human-review rejected as before', () => {
+    const unsupported = scenario();
+    unsupported.overlay.publication.gateRevision = 3;
+    expect(expectRejected(unsupported, 'UNSUPPORTED_GATE_REVISION').errors[0]!.message).toContain('is not supported');
+    const human2 = scenario('human-review');
+    human2.overlay.publication.gateRevision = 2;
+    expect(expectRejected(human2, 'UNSUPPORTED_GATE_REVISION').errors.map(({ message }) => message).join('\n'))
+      .toContain('is defined only for basis "technical-gates", not for "human-review"');
+  });
+
+  it('cannot be bypassed by switching to the human-review basis without a genuine human translation review', () => {
+    const switched = scenario();
+    switched.overlay.publication.basis = 'human-review';
+    switched.evidence.basis = 'human-review';
+    expectRejected(switched, 'PUBLICATION_BASIS_MISMATCH');
+  });
+
+  it('leaves human-review at gate revision 1 and drafts without a record unaffected', () => {
+    for (const strict of [true, false]) {
+      const human = evaluate(scenario('human-review'), strict);
+      expect(human.errors).toEqual([]);
+      expect(human.eligibility[0]).toMatchObject({ publishable: true, reason: 'published-human-review', basis: 'human-review' });
+      const draft = scenario();
+      draft.overlay = overlayFor(undefined);
+      draft.includeEvidence = false;
+      const unpublished = evaluate(draft, strict);
+      expect(unpublished.errors).toEqual([]);
+      expect(unpublished.eligibility[0]).toMatchObject({ publishable: false, reason: 'draft' });
+    }
   });
 });

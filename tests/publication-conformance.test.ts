@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { validateCurriculumRepository } from '../scripts/validate-curriculum-repository.js';
 import type { LocalizationIssue } from '../scripts/validate-localization.js';
 import {
-  NO_HISTORY_PRODUCER_COMMIT, OTHER_TRANSLATION_SUFFIX, loadConformance, prepareScenario, type Expectation, type Scenario,
+  NO_HISTORY_PRODUCER_COMMIT, OTHER_TRANSLATION_SUFFIX, bytesHash, loadConformance, prepareScenario, type Conformance, type Expectation,
+  type Operation, type Scenario,
 } from './support/publication-conformance.js';
 import { json, workspace } from './support/workspace.js';
 
@@ -156,6 +157,68 @@ describe('publication conformance: producer repository validation with Git histo
         const reported = C.categories[category]!.fallback === true && !strict ? warnings : errors;
         expect([...categories(reported)], `${mode}: expected ${category}\n${describeIssues([...errors, ...warnings])}`).toContain(category);
       }
+    }
+  });
+});
+
+describe('publication conformance materialization rejects malformed fixture input (audit L04-D9C-C, finding F-06)', () => {
+  const COMMIT = 'a'.repeat(40);
+  const base = (id: string): Scenario => structuredClone(C.scenarios.find((s) => s.id === id)!);
+  const withOps = (ops: Operation[], fixture = 'gr2'): Scenario => ({
+    id: 'synthetic-malformed', area: 'binding', rule: 'test', fixture, description: 'test', ops, expect: { decision: 'not-publishable', categories: ['publication-gate-failed'] },
+  });
+  const materialized = (c: Conformance, s: Scenario) => prepareScenario(c, s).finish(COMMIT).files;
+
+  it('rejects an unknown operation stage instead of silently skipping the operation', () => {
+    for (const stage of ['before-binding', 'after-bindng', 'After-Binding', '']) {
+      const op = { op: 'set', target: 'evidence', pointer: '/limitations/statement', value: 'x', stage } as unknown as Operation;
+      expect(() => prepareScenario(C, withOps([op])), stage).toThrow(`unknown stage ${JSON.stringify(stage)}`);
+    }
+  });
+
+  it('rejects a stage on a fixture\'s own operations, which always run before binding', () => {
+    const c: Conformance = structuredClone(C);
+    c.fixtures['gr2-history']!.ops![0]!.stage = 'after-binding';
+    expect(() => prepareScenario(c, base('history-valid'))).toThrow('fixture operations run before binding and have no stage');
+  });
+
+  it('rejects a template token that is unknown, embedded in a longer string or written into Markdown', () => {
+    const cases: [string, Operation][] = [
+      ['unknown token', { op: 'set', target: 'evidence', pointer: '/limitations/statement', value: '{{evidenceHash}}' }],
+      ['embedded token', { op: 'set', target: 'overlay', pointer: '/publication/translationHash', value: 'prefix {{translationHash}}' }],
+      ['token in a report', { op: 'set', target: 'report:consumer-rendered-anchors', pointer: '/consumer/commit', value: '{{consumerCommit}}' }],
+      ['token in Markdown', { op: 'replace', target: 'translation', from: 'Volte aos [objetivos]', to: 'Volte aos {{sourceHash}} [objetivos]' }],
+      ['token after binding', { op: 'set', target: 'evidence', pointer: '/limitations/statement', value: '{{sourceHash}}', stage: 'after-binding' }],
+    ];
+    for (const [label, op] of cases) expect(() => materialized(C, withOps([op])), label).toThrow(/unresolved token \{\{/);
+  });
+
+  it('rejects a token left in a fixture document', () => {
+    const c: Conformance = structuredClone(C);
+    c.documents['gr2-baseline'].decision.rationale = '{{rationale}}';
+    expect(() => materialized(c, base('gr2-valid-strong-independence'))).toThrow('unresolved token {{rationale}} in baseline');
+  });
+
+  it('resolves only whole-string tokens and preserves the intentionally invalid values of negative scenarios', () => {
+    // A value written as a wrong hash is kept, never "corrected" by token resolution or binding.
+    const mismatch = materialized(C, base('evidence-source-hash-mismatch'));
+    expect(JSON.parse(mismatch.get(C.module.paths.evidence)!).sourceHash).toBe(`sha256:${'1'.repeat(64)}`);
+    // An unbound reference keeps its written hash.
+    const unbound = materialized(C, base('evidence-hash-mismatch'));
+    expect(JSON.parse(unbound.get(C.module.paths.overlay)!).publication.evidence.hash).toBe(`sha256:${'1'.repeat(64)}`);
+    // An after-binding change is written without rebinding: the record still names the earlier bytes.
+    const changed = materialized(C, base('evidence-changed-after-approval'));
+    const evidence = changed.get(C.module.paths.evidence)!;
+    expect(JSON.parse(evidence).limitations.statement).toBe('Synthetic: edited after approval.');
+    expect(JSON.parse(changed.get(C.module.paths.overlay)!).publication.evidence.hash).not.toBe(bytesHash(evidence));
+    // Gate revision 3, unknown to every validator, is materialized as written.
+    expect(JSON.parse(materialized(C, base('gate-revision-unsupported')).get(C.module.paths.overlay)!).publication.gateRevision).toBe(3);
+  });
+
+  it('materializes every canonical scenario without a fixture error and without a remaining token', () => {
+    for (const s of C.scenarios) {
+      const files = materialized(C, s);
+      for (const [path, text] of files) expect(text, `${s.id} ${path}`).not.toMatch(/\{\{[^}]*\}\}/);
     }
   });
 });
