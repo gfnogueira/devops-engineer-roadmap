@@ -20,6 +20,8 @@ The initial approved Foundations competencies are:
 
 Validation differs by module: some laboratory execution has been recorded, but it is partial, and each module's own verification status says what has and has not been checked. This list records scope and prerequisite intent; it is not a second machine-readable track definition. The [Foundations learning path](learning-paths/foundations.md) is the learner-facing entry point for these modules, and [the Foundations track record](../curriculum/tracks/foundations.json) holds the machine-readable membership. Do not create placeholder links to unpublished modules or expand the curriculum while fixing an existing lesson.
 
+The planned Foundations architecture, including competencies that do not exist yet and their intended prerequisites, is recorded in [ADR 0002](adr/0002-foundations-beta-learning-architecture.md). Planned competencies are not part of the active curriculum until their modules exist and their addition is authorized.
+
 ## Use a consistent module structure
 
 Each complete module has one title and the following eleven second-level headings, in order. Third-level headings can organize the actual lesson. Keep the prose readable without relying on a graph, color, or mouse-only interaction.
@@ -65,6 +67,16 @@ An independent challenge changes the input or situation and supplies constraints
 
 Prefer commands available on both Linux and macOS when that is the module's scope. Use POSIX-compatible syntax where possible, and label platform-specific commands or options. Differences in shell, filesystem, permissions, and diagnostic text are part of the environment contract. A portability review is not a substitute for running the exercise on its supported platforms.
 
+## Manage cognitive load
+
+Teach a concept before an exercise requires the learner to apply it. Every construct in a command block should be explained at the point of use or taught in a required prerequisite. "You do not need to memorize this" is acceptable for auxiliary syntax only when the learner is still told what the block checks, when it stops, and what to do if it stops.
+
+Distinguish the capability being assessed from the laboratory infrastructure that keeps the exercise safe, such as setup guards, isolation settings, and cleanup verification. Label infrastructure blocks as such and explain their purpose in plain language. Do not assess learners on infrastructure syntax that the module does not teach.
+
+Keep setup and cleanup proportionate to the capability being taught. When a safety helper grows much larger than the lesson content it protects, first look for a simpler design that keeps the same protection, such as a narrower workspace, fewer moving parts, or a step that a later competency teaches. Never simplify by removing a safety check. If a complex helper is genuinely required, explain why in the module.
+
+This guide sets no word count or code-line limit. Reviewers judge whether each section serves the objectives, and whether a learner who has only the stated prerequisites can follow the module.
+
 ## Make evidence and assessment explicit
 
 The Completion Criteria table must connect each objective to practice, assessment, required evidence, and a pass condition. Evidence can be a file comparison, a small synthetic artifact, a diagnostic explanation, or an observed recovery. Define what makes it correct; “provide a screenshot” alone is insufficient.
@@ -88,6 +100,32 @@ Removal by explicit name is the default. An exception needs a concrete reason th
 When an exercise depends on an installed tool, state the minimum supported version derived from the features actually used, the recommended maintained release, and the versions practically tested, as three separate facts. Check the installed version before the first dependent step and stop with clear guidance if it is insufficient. Do not install or upgrade software on the learner's behalf, and keep tool configuration scoped to the exercise rather than the learner's account.
 
 Do not turn a security explanation into a requirement to change a learner's global configuration. Report environmental limitations instead of suggesting privilege escalation as a routine fix.
+
+## Labs with processes, local services, and networking
+
+No current module starts a long-running process or opens a network port. Modules that do so must apply the rules in this section in addition to the rest of this guide. The planned competencies that will need them are listed in [ADR 0002](adr/0002-foundations-beta-learning-architecture.md).
+
+**Processes.** Use only synthetic processes that the laboratory itself starts under the learner's ordinary account.
+
+- Record a process's ID when it starts, and verify that the ID still belongs to the laboratory process before acting on it. A process can exit unexpectedly, and its ID can later be reused by an unrelated program, so never assume that an arbitrary or stale ID belongs to the laboratory.
+- Stop processes only by their recorded and verified ID. Do not use commands that select processes by name or pattern, or that signal groups of processes.
+- Use bounded waits: a fixed maximum time or number of checks, followed by a clear stop message. Do not wait indefinitely for a process to start or stop.
+- Cleanup must confirm that every laboratory process has terminated before the workspace is removed. A failed check leaves the learner able to inspect the situation.
+
+**Local services and networking.** Prefer laboratories that bind services to the loopback interface only.
+
+- Required exercises must not depend on external networks, cloud accounts, paid services, containers, privileged ports, or administrative access. Do not modify host networking configuration, such as hosts files, resolver settings, interfaces, or firewall rules.
+- Plan for a port that is already in use, a service that fails to start, and a service that keeps running after an interrupted session. Tell the learner how to recognize each case and recover without affecting programs the laboratory did not start.
+- Examples that need external connectivity, such as looking up a public name, are optional and clearly separated from the evidence required for completion. Their results vary over time and between networks.
+
+## Write English source that translates well
+
+English is the canonical text, and translations are separate overlays governed by [ADR 0001](adr/0001-curriculum-localization-overlays.md) and the [localization overlay contract](curriculum-contract.md#localization-overlay-contract). This section adds no localization or publication rule. It describes how to write English modules that those existing rules can handle.
+
+- Use clear, direct technical language and short sentences. Avoid idioms, wordplay, and culture-specific references that do not translate literally. Define a term once and use it consistently.
+- Under the existing contract, fenced code in a translation must be byte-identical to the English. Every command, script, and message the learner types or compares, such as a `STOP` line, therefore stays in English. Put such literals in fenced or inline code rather than in prose, so a translation can explain them without changing them.
+- Keep the required heading structure and make headings that are linked to unique. Translated headings are matched to English headings by position under the contract, so an English heading change can affect translations and consumers.
+- Do not mark a translation as reviewed or publishable while authoring English content. Translation status and publication follow only the existing processes.
 
 ## Verify and attribute resources
 
