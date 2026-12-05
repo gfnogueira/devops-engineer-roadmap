@@ -134,6 +134,7 @@ describe('module overlay validation', () => {
       expect(result.errors).toEqual([]);
       expect(codes(result.warnings)).toEqual(strict ? ['STALE_TRANSLATION', 'DRAFT_NOT_PUBLISHABLE'] : ['STALE_TRANSLATION']);
       expect(result.summary.locales[0]!.modules).toMatchObject({ draft: 1, outdated: 1, publishable: 0 });
+      expect(result.eligibility[0]).toMatchObject({ localizationVersion: 1, publishable: false, reason: 'outdated' });
     }
   });
 

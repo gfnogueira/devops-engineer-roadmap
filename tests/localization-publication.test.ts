@@ -875,13 +875,18 @@ describe('production Foundations module translations', () => {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const MODULES = ['git-change-management', 'local-access-and-secrets', 'terminal-file-operations'];
 
+  // A draft may honestly be stale (contract: a `draft` with a stale hash is a warning in both modes), so the
+  // expected reason is derived from the recorded source hash rather than accepting either value.
   it('19. keeps the three real module translations as unpublished version 1 drafts with no publication record', () => {
     expect(readdirSync(new URL('../curriculum/locales/pt-BR/modules/', import.meta.url)).sort()).toEqual(MODULES.map((id) => `${id}.json`));
+    const stale = new Set<string>();
     for (const id of MODULES) {
       const overlay = JSON.parse(readFileSync(new URL(`../curriculum/locales/pt-BR/modules/${id}.json`, import.meta.url), 'utf8'));
       expect(overlay).toMatchObject({ localizationVersion: 1, kind: 'module', status: 'draft' });
       expect(overlay).not.toHaveProperty('publication');
       expect(overlay.provenance).not.toHaveProperty('reviewedBy');
+      const english = readFileSync(new URL(`../docs/modules/${id}.md`, import.meta.url), 'utf8');
+      if (overlay.provenance.sourceHash !== moduleSourceHash(english)) stale.add(id);
     }
     expect(existsSync(new URL('../curriculum/locales/pt-BR/publication', import.meta.url))).toBe(false);
 
@@ -892,8 +897,10 @@ describe('production Foundations module translations', () => {
     expect(result.errors).toEqual([]);
     const modules = result.eligibility.filter(({ kind }) => kind === 'module');
     expect(modules.map(({ id, publishable, reason }) => `${id} ${publishable} ${reason}`))
-      .toEqual(MODULES.map((id) => `${id} false draft`));
-    expect(result.summary.locales[0]!.modules).toMatchObject({ publishable: 0, draft: 3 });
+      .toEqual(MODULES.map((id) => `${id} false ${stale.has(id) ? 'outdated' : 'draft'}`));
+    expect(result.warnings.filter(({ code }) => code === 'STALE_TRANSLATION').map(({ file }) => file).sort())
+      .toEqual([...stale].map((id) => `curriculum/locales/pt-BR/modules/${id}.json`).sort());
+    expect(result.summary.locales[0]!.modules).toMatchObject({ publishable: 0, draft: 3, outdated: stale.size });
   });
 });
 
