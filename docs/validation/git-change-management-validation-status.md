@@ -2,9 +2,9 @@
 
 This note records, for maintainers and reviewers, what has and has not been verified for the [Local Git Change Management](../modules/git-change-management.md) module. Learners need only the short verification status at the start of the module. The full case plan is in the [Linux L1 execution plan](git-change-management-linux-l1-execution-plan.md).
 
-The detailed evidence files and results records are kept outside this repository and are not copied here. Phase labels (P46, P47, P48) refer to those separate maintainer records.
+The detailed evidence files and results records are kept outside this repository and are not copied here. Phase labels (P46, P47, P48, M4-C.1) refer to those separate maintainer records.
 
-**Environment for every run listed below:** Linux only; a disposable container (Ubuntu 24.04, Git 2.43.0, `dash`).
+**Environment for every run listed below:** Linux only; a disposable container (Ubuntu 24.04, Git 2.43.0, `dash`). M4-C.1 used the image and run baseline of the [Linux L1 environment](foundations-linux-environment.md): no network, non-root user 1000, all capabilities dropped, no privilege escalation, read-only root filesystem, a private temporary filesystem as the only writable location, no host mounts, and no Docker socket. These properties were checked for each container before any laboratory command ran.
 
 ## What has been executed
 
@@ -14,20 +14,74 @@ The detailed evidence files and results records are kept outside this repository
 | P46 (Batch A and B) | Only the behaviors changed by the 2026-11-23 revision: lab-shell variable cleanup and the check for unexpected `GIT_*` variables, the same cleanup on resume, unstaging with `git restore --staged`, and recovery before the first commit. | Passed; one error-message wording correction followed. Ran before that correction and the current status note. The rest of the current text was not executed. |
 | P47 | The cleanup procedure: the verification action, refusals of unsafe or altered laboratories, cancelling the removal prompt three ways, one removal of a disposable laboratory, and a refused repeat. | Laboratories were rebuilt for the test, not produced by completing the challenge. Answers were typed by a script through a pseudo-terminal, not by a person. An automated checker misread its own output; the saved transcript shows nothing unintended was removed. |
 | P48 | The challenge, from its supplied setup to its last item, in a new laboratory (the guided lab was not run first), followed by the cleanup procedure on a verified copy of the completed laboratory. | Used a documented reference solution, not a learner's work. The reference-derived steps and acceptance criteria were met. The quality of written answers (item 1 description, item 4 real-credential statement) was not assessed. The cleanup confirmation was typed by a script. Ran against an earlier module revision (SHA-256 `aa128ddf…`); explanatory sentences added afterwards to challenge items 1, 4 and 5 were not executed. |
+| M4-C.1 (2026-12-05) | Module revision SHA-256 `0247a991d698dec4b359773d148b784dae1368110a2370afd21fb6b7c6d72bd0`. Three fresh containers: (1) the complete guided lab, steps 1–12 in documented order, an interruption followed by the resume procedure, cleanup verification, and five removal attempts that were cancelled or refused; (2) the challenge from its supplied setup to its acceptance criteria in a new laboratory, then, in the same shell session, cleanup verification and one confirmed removal; (3) synthetic negative fixtures for the cleanup safeguards. | A script sent every block byte for byte through a pseudo-terminal, one block at a time, with terminal echo turned off; no person typed commands or confirmations. The challenge used the documented reference solution, not a learner's work; the challenge's written answers and the knowledge questions were not assessed. Steps 1 and 2 of the guided lab were repeated in the challenge container only to create the lab shell and lab root. |
 
-## Known open finding
+### M4-C.1: revision binding
 
-A symbolic link inside the laboratory is listed by the cleanup verification but does not stop it. The checkpoint after it is what stops the learner.
+The evidence applies to module revision `0247a991…` above, which is the module text current when this note was written; recording these results did not change the module. Any later change to the module must be compared with that revision before this evidence is relied on.
+
+The module's own verification status in its Overview, its "Practically tested" row, and the matching statements in the repository README and the Foundations learning path still describe the state **before** M4-C.1. They understate what has been executed, and they overstate nothing. Updating them changes the English module's hash. That makes its `pt-BR` draft outdated, which the production acceptance test for the real module translations currently rejects. That update therefore waits for a separate maintainer decision; translation metadata is not refreshed to avoid it.
+
+### M4-C.1: guided laboratory
+
+Every checkpoint of steps 1–12 matched the module's description: the variable check printed nothing and returned status `1`; the version check passed; the lab root was mode `700`; every configuration line came from `file:.git/config`; the commit counts, the staged and unstaged diffs, the caught `GUIDED` token, the refused `git add` of an ignored file, the tracked-file evidence against the ignore rule, the readable `LEGACY` token in history, the discarded edit, the revert, and the ten messages in step 12 all appeared as stated. Only the commit labelled as an intentional mistake added a marker line, and only the synthetic identity appeared.
+
+Observations that are not defects:
+
+- In this container, step 2's expected failure also printed `Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set)`, because the home directory is a separate filesystem. The module already says the wording varies.
+- Git's own hints suggest forms the lab does not use: `-f` and a `git config advice.addIgnoredFile` setting in step 7, and `git commit -a` in the challenge's starting status. The module warns about the override option only.
+
+Resume: after the learner typed `exit` in the lab shell and then in the outer shell, no shell process remained. In a new ordinary shell, the restoration block with the real path printed its `STOP` line and did not change directory. In a new lab shell it restored the lab root, `umask 077` and no-clobber mode, and Git's record showed the same ten commits and a clean tree.
+
+Cleanup in this container: verification passed (`Not present: challenge-repo`, no links listed). The removal prompt was cancelled with a wrong name, with the name followed by a space, with an empty line, and with end of input. A removal attempted from inside the lab directory stopped without a prompt. A name listing of the home directory was identical before and after all five attempts.
+
+### M4-C.1: challenge (reference solution)
+
+All acceptance bullets held. The fix was recorded alone after a staged review. `git check-ignore` printed nothing and returned status `1` for the tracked settings file. `git rm --cached` accepted the file although it carried an uncommitted local line, because the staged content equalled the last commit. The file then kept its three lines on disk, and the old `CHALLENGE-OLD` key stayed readable from the import commit. The edit to `rollback-plan.txt` was discarded without affecting any other file. The fix was reverted while another commit sat between it and the newest commit, and all three verification forms of item 5 confirmed the withdrawal. The scan from the `Ignore cache settings` commit found no added marker line. The stop-tracking commit shows the old marker line as removed, which the module describes as expected.
+
+Cleanup in the same shell: verification passed (`Not present: guided-repo`, entries `.lab-marker` and `challenge-repo`, no links). The exact name was sent once at the real prompt, and `Lab directory removed.` appeared. Afterwards the lab was absent, the shell was in the parent, both lab variables were unset, and two sentinel files had unchanged hashes. A repeated removal stopped as stale, and a repeated verification stopped. After `exit`, `GIT_CONFIG_GLOBAL` was no longer set in the outer shell.
+
+### M4-C.1: cleanup safeguards against synthetic fixtures
+
+Each fixture was a lab built with the canonical step 2 block (and the step 3 block where a repository was needed) and then altered by one test-derived change.
+
+| Fixture | Result |
+| --- | --- |
+| Verification in an ordinary shell without the isolation settings | Stopped before inspecting anything; the removal action also refused |
+| Recorded lab root unset | Verification stopped; a removal attempted afterwards refused as stale |
+| Recorded lab root inconsistent with the parent | Verification stopped |
+| Lab root equal to `HOME` | Verification stopped |
+| Parent directory inside a Git repository | Verification stopped |
+| Marker file missing | Verification stopped |
+| Marker replaced by a symbolic link to a decoy file | Verification stopped |
+| Lab directory replaced by a symbolic link (recorded root unchanged, or set to the link's target) | Verification stopped |
+| Repository with a different identity | Repository identity check stopped; verification did not pass |
+| Repository with a remote (a local path, never contacted) | Repository identity check stopped; verification did not pass |
+| Repository name is a symbolic link to a repository outside the lab | Repository identity check stopped; verification did not pass |
+| Repository name is a plain directory (failed initialization) | Repository identity check stopped; verification did not pass |
+| Unexpected file at the lab's top level | Listed under the top-level entries; verification **passed** (the checkpoint bullet is the only stop) |
+| Untracked file inside a repository | Verification passed (untracked content is lab content and is removed with the lab) |
+| Removal attempted from the wrong directory, after the recorded root changed, or after the marker was removed | Each refused as stale without a prompt; nothing was removed |
+| Symbolic links inside the lab (absolute link to a file outside, absolute link to a directory outside, relative link to a file outside) | All three listed; verification **passed**. See the symbolic-link limitation below |
+
+## Known limitations
+
+- **Symbolic links inside the laboratory.** The cleanup verification lists them but does not stop, and the removal action does not check for them again. The human checkpoint after verification is what stops the learner. M4-C.1 confirmed this at runtime and measured the effect of ignoring the checkpoint on one synthetic fixture: the removal deleted the three links together with the lab, while the linked file, the linked directory, and the directory's content stayed byte-identical outside the lab. This was observed with GNU coreutils 9.4 only.
+- **Filesystems mounted inside the laboratory.** No check detects them, and the situation was **not tested**: no mount was created, because the test environment forbids it and a test would require removing data from a mounted filesystem. Protection depends entirely on the learner reading the checkpoint bullet, and the module gives no command for detecting a mount. In the test image, `rm --help` documents `--one-file-system` as an option, which the removal action does not use; a recursive removal there therefore descends into a directory on another filesystem. The likelihood is low, because the lab never creates a mount and the learner is told not to create one; the impact would be deletion of data that is not lab data. This differs from a symbolic link: removal does not follow a link, but it does descend into a mounted directory.
+- **Unexpected top-level entries** are listed, not refused; the checkpoint asks the learner to recognize each one.
 
 ## Not validated
 
-- Most of the guided lab as currently written (it has not been re-run in full).
-- The challenge wording as currently written: explanatory sentences were added to challenge items 1, 4 and 5 after P48 and have not been executed.
 - The challenge solved by a learner, and a learner's written answers.
-- Cleanup typed by a person, or run in the same shell session as the challenge.
+- Cleanup, or any other step, typed by a person.
 - Real beginner testing of any part.
+- The knowledge questions.
+- Behavior with a filesystem mounted inside the laboratory.
+- An interruption during the removal itself, and recovery from a partial removal.
+- The version check's refusal on a Git older than 2.32.0 (only the accepting side, on 2.43.0, has been executed).
+- `git revert --abort` after an unexpected revert conflict (no conflict was provoked).
+- Recovery before the first commit (a concept-section procedure): last executed in P46, before a later wording correction; not part of M4-C.1.
 - macOS, native Windows, and WSL.
 - Other Linux environments and other Git versions (the module requires Git 2.32.0 or later; only 2.43.0 was exercised).
-- The knowledge questions.
 
 Checkpoints in the module describe expected results, not recorded transcripts. A shell syntax check does not establish that a Git command behaves as described.
