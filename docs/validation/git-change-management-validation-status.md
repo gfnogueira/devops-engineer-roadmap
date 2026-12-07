@@ -64,6 +64,26 @@ Each fixture was a lab built with the canonical step 2 block (and the step 3 blo
 | Removal attempted from the wrong directory, after the recorded root changed, or after the marker was removed | Each refused as stale without a prompt; nothing was removed |
 | Symbolic links inside the lab (absolute link to a file outside, absolute link to a directory outside, relative link to a file outside) | All three listed; verification **passed**. See the symbolic-link limitation below |
 
+## Editorial revision after M4-C.1 (M4-C.3A, 2026-12-07)
+
+The M4-C.1 sections above are unchanged. A later editorial revision of the module was compared with the executed one; **it was not itself executed**.
+
+| Item | Value |
+| --- | --- |
+| Revision executed in M4-C.1 | SHA-256 `0247a991d698dec4b359773d148b784dae1368110a2370afd21fb6b7c6d72bd0` |
+| Editorial revision | SHA-256 `50341c5ce0c20e347bc61c29356c57f7e7d7e3f7caee78869df5608e99cec3e2` |
+| Executable content | All 39 fenced blocks compared one by one (info string and SHA-256 of the content): same count, same order, byte-identical content, including both cleanup actions |
+| Assessment contract | `assessmentRevision` 1, the competency record, the learning objectives, the question wording and the completion criteria are unchanged |
+
+Changed prose:
+
+1. **Overview verification status** and the **"Practically tested"** row: they now describe the M4-C.1 scope and its limits. This supersedes the second paragraph of "M4-C.1: revision binding", which described the earlier statements; the `pt-BR` draft is now outdated relative to the editorial revision and remains an unpublished draft.
+2. **Cleanup checkpoint on mounted filesystems** (learner-facing safety clarification): the lab is meant to be the new, learner-controlled directory from step 2 with nothing mounted inside it; removal deletes a symbolic link without following it but descends into a mounted filesystem; the helper does not check for mounts, and not remembering one is not proof; a known mount, or no confident basis to exclude one, means stop and do not run Action 2. No detection command, helper or removal option was added.
+3. **"If any check is inconclusive"**: an unexpected link, unexpected content or doubt about the lab's identity is also a reason to stop.
+4. **Q10 answer guidance**: aligned with item 2. The question and its assessed capability are unchanged.
+
+The mounted-filesystem limitation below is unchanged: there is still no detection and no test.
+
 ## Known limitations
 
 - **Symbolic links inside the laboratory.** The cleanup verification lists them but does not stop, and the removal action does not check for them again. The human checkpoint after verification is what stops the learner. M4-C.1 confirmed this at runtime and measured the effect of ignoring the checkpoint on one synthetic fixture: the removal deleted the three links together with the lab, while the linked file, the linked directory, and the directory's content stayed byte-identical outside the lab. This was observed with GNU coreutils 9.4 only.

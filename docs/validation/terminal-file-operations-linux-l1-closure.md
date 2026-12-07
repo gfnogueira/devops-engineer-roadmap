@@ -4,6 +4,8 @@
 
 *Revalidation (2026-12-05): the module revision current on that date (SHA-256 `449951b9…`), whose fenced blocks are identical to the revision executed below, was re-executed on Linux L1 in task M4-C.2. See [M4-C.2 revalidation of the current revision](#m4-c2-revalidation-of-the-current-revision-2026-12-05). The historical record below is unchanged.*
 
+*Editorial revision (2026-12-07): a later wording-only revision of the module was compared with the executed one and was not itself executed. See [M4-C.3A editorial revision](#m4-c3a-editorial-revision-2026-12-07).*
+
 ## Executive summary
 
 - **Scope.** The canonical [Terminal File Operations module](../modules/terminal-file-operations.md) (file hash `bda3b7ca60692ecaa54d0a9167221e515b84baeb891621e4541a409c23cfc965`, unchanged throughout) was exercised block by block in disposable Linux containers, through a real pseudo-terminal, with `dash` as the laboratory shell.
@@ -276,3 +278,22 @@ No blocking safety or functional defect was found. No module instruction was cha
 Four guided-lab attempts preceded the counted run. None was caused by the module: a driver start-up error before any container existed; an oracle that expected one name per line from `ls -a`, which prints columns on a terminal (the run stopped before any removal, and every earlier check had passed); an evidence-file name collision that stopped the driver before any lab command; and an `rm -i` line written without its newline, so nothing was executed. Each attempt's container was removed. The counted guided, challenge and fixture runs completed with every check passing.
 
 The private evidence (driver, transcripts, snapshots, isolation records and per-run results) is kept outside this repository in the batch directory `phase-m4-c2-tfo-las-revalidation/` of the evidence store named in [Evidence references](#evidence-references).
+
+## M4-C.3A editorial revision (2026-12-07)
+
+Everything above this section is unchanged. This section binds a later editorial revision of the module to the evidence recorded for the M4-C.2 revision. **The editorial revision itself was not executed.**
+
+| Item | Value |
+| --- | --- |
+| Revision executed in M4-C.2 | SHA-256 `449951b9f69389a047cc16587f56c86f14d45b35eeb887e3be881912949e4aa2` |
+| Editorial revision | SHA-256 `a30462252dbe0fd4b3576f1d5d747e8a7c45506507932e5144e678acd2b4e519` |
+| Executable content | All 13 fenced blocks compared one by one (info string and SHA-256 of the content): same count, same order, byte-identical content |
+| Assessment contract | `assessmentRevision` 2, the competency record, the learning objectives, the questions and the completion criteria are unchanged |
+
+Changed prose:
+
+1. **Overview verification status** (resolves `TFO-M4C2-1`): it now describes the executed scope (guided lab in documented order, reference-solution challenge, selected safety refusals, scripted execution, one Linux reference environment), the unexecuted paths and the absence of learner testing, and links this report.
+2. **Cleanup checkpoint after the named removals** (resolves `TFO-M4C2-2`; learner-facing safety clarification): `rmdir` with several operands removes the empty ones and refuses a non-empty one, so a nonzero status does not mean that nothing changed; the learner inspects what remains before removing known leftovers and running `rmdir` on the remaining directories only. This matches the M4-C.2 observation of the canonical line with a file left in `inbox`. The `rmdir` command, the prohibition of recursive and force options, the safety boundary, objective O5 and its criterion are unchanged.
+3. **Next Steps**: one sentence about the validation state of the other two modules.
+
+Not established by this comparison: anything listed under "Not verified" in the M4-C.2 section above. The `pt-BR` draft of this module is now outdated relative to the editorial revision; it remains an unpublished draft.

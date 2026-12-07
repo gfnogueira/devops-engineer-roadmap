@@ -4,6 +4,8 @@
 
 *Revalidation (2026-12-05): the module revision current on that date (SHA-256 `2318e105…`), whose fenced blocks are identical to the revision executed below, was re-executed on Linux L1 in task M4-C.2, including the `RUN-LAS-B` cleanup path (discrepancy D-1). `LAS-P01` remains unexecuted. See [M4-C.2 revalidation of the current revision](#m4-c2-revalidation-of-the-current-revision-2026-12-05). The historical record below is unchanged.*
 
+*Editorial revision (2026-12-07): a later wording-only revision of the module was compared with the executed one and was not itself executed; discrepancy D-2 received a documentary disposition. See [M4-C.3A editorial revision](#m4-c3a-editorial-revision-2026-12-07).*
+
 ## Executive summary
 
 - **Scope.** The canonical [Local Access and Secrets module](../modules/local-access-and-secrets.md) (file hash `b4ac72d923ac025c4af567d7003991118aa9346535315467f0bfcefae8a556b8`, unchanged throughout) was exercised block by block in disposable Linux containers, through a real pseudo-terminal, with `dash` as the laboratory shell, as an ordinary user.
@@ -373,3 +375,25 @@ No blocking safety or functional defect was found. No module instruction was cha
 - A failing `cd ..` or a failing absence test in the final helper; an interruption during removal; an answer of `n` at a removal prompt.
 
 All counted runs completed on their first attempt with every check passing. The private evidence is kept outside this repository in the batch directory `phase-m4-c2-tfo-las-revalidation/` of the evidence store named in [Evidence references](#evidence-references).
+
+## M4-C.3A editorial revision (2026-12-07)
+
+Everything above this section is unchanged. This section binds a later editorial revision of the module to the evidence recorded for the M4-C.2 revision. **The editorial revision itself was not executed.**
+
+| Item | Value |
+| --- | --- |
+| Revision executed in M4-C.2 | SHA-256 `2318e105ddbcf5d788c77d8ec8844417c17e2d80e829544e2f89dda4bd5cbb9d` |
+| Editorial revision | SHA-256 `aac57a85489dc43afcd574ab3887bb39a14215dd0ad44b3a14d5c71757125c23` |
+| Executable content | All 14 fenced blocks compared one by one (info string and SHA-256 of the content): same count, same order, byte-identical content |
+| Assessment contract | `assessmentRevision` 1, the competency record, the learning objectives, the questions and the completion criteria are unchanged |
+
+Changed prose:
+
+1. **Overview verification status** (resolves `LAS-M4C2-1`): it now describes the executed scope (guided lab in documented order, reference-solution challenge, a real permission denial as an ordinary user, resume and helper refusals, scripted execution, one Linux reference environment), states that root behavior is **not** checked, and links this report.
+2. **Next Steps**: one sentence about the validation state of the Git module.
+
+Unchanged by decision: the cleanup guidance, including "for a partial attempt, remove only artifacts that exist" (`LAS-M4C2-2` is handled by that sentence; no helper or command was added). `LAS-P01` remains **unverified** and was not executed; the distinction between a denial observed under an unprivileged identity and behavior under root or elevated capabilities is preserved.
+
+**Disposition of D-2 (documentary).** The module (cleanup after assessment) runs the read-only verification helper first, then sends the learner to the challenge cleanup, which "starts at the verified lab root", then the guided removals. The matrix's `RUN-LAS-A` order lists `C06` before `G11` and gives `G11` the setup "after C06 (A) or G10 (B)"; `TFO` has the same pattern (`C07` before `G12`). The module describes the learner-facing procedure. The difference affects no command, removal target, safety boundary or completion evidence; it concerns only when the read-only verifier is first run. The matrix is the historical plan of record, so its run orders were not rewritten; a dated note in the [matrix](foundations-validation-matrix.md) now states that execution follows the module order. The historical D-2 entry above is unchanged: in the first L1 validation the verifier ran twice by maintainer decision, and in M4-C.2 the verifier ran before the challenge cleanup and again after it (counted as `G11`) for both modules.
+
+Not established by this comparison: anything listed under "Not verified" in the M4-C.2 section above. The `pt-BR` draft of this module is now outdated relative to the editorial revision; it remains an unpublished draft.
