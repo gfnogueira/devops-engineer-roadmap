@@ -2,6 +2,8 @@
 
 **Status: Linux L1 validation complete with documented limitations and one privileged-environment case outstanding.** Of the 23 planned `LAS` cases in the [validation matrix](foundations-validation-matrix.md), 20 are `PASSED`, 2 are `NOT APPLICABLE` (`LAS-G08`, `LAS-C07`, by decision OD-5), 1 is still `PLANNED` (`LAS-P01`, which needs a disposable VM and written approval), and 0 are `FAILED` or `BLOCKED`. This report consolidates the external execution evidence. It does not change the matrix, which still lists all 85 cases as `PLANNED` (planned coverage), and it does not validate the module on other platforms. Definitions of cases, oracles (`O-*`), and divergences (`D*`) are in the [validation plan](foundations-lab-validation-plan.md); controls are in the [execution safety checklist](foundations-execution-safety-checklist.md); the environment is described in [Foundations Linux L1 Environment](foundations-linux-environment.md). The structure follows the [Terminal File Operations closure report](terminal-file-operations-linux-l1-closure.md).
 
+*Revalidation (2026-12-05): the module revision current on that date (SHA-256 `2318e105…`), whose fenced blocks are identical to the revision executed below, was re-executed on Linux L1 in task M4-C.2, including the `RUN-LAS-B` cleanup path (discrepancy D-1). `LAS-P01` remains unexecuted. See [M4-C.2 revalidation of the current revision](#m4-c2-revalidation-of-the-current-revision-2026-12-05). The historical record below is unchanged.*
+
 ## Executive summary
 
 - **Scope.** The canonical [Local Access and Secrets module](../modules/local-access-and-secrets.md) (file hash `b4ac72d923ac025c4af567d7003991118aa9346535315467f0bfcefae8a556b8`, unchanged throughout) was exercised block by block in disposable Linux containers, through a real pseudo-terminal, with `dash` as the laboratory shell, as an ordinary user.
@@ -262,3 +264,112 @@ In priority order:
 **Linux L1 validation complete with documented limitations and one privileged-environment case outstanding.** On the pinned Linux L1 image, 20 of 23 `LAS` cases passed with recorded evidence, `LAS-G08` and `LAS-C07` are `NOT APPLICABLE` by the recorded OD-5 decision, and `LAS-P01` remains `PLANNED` pending a disposable VM and written approval. None failed or was blocked, the sentinel and the Roadmap repository were never changed by any run, and every run's container was removed.
 
 This does not make the Local Access and Secrets module universally validated. It does not cover root, macOS, other Linux environments, the repair and challenge-resume paths, the `RUN-LAS-B` cleanup path, a learner's own challenge solution, the explanatory criteria, the PT-BR translation or secure erasure. The version-controlled matrix remains the plan of record (`PLANNED`); this report is a summary, not that promotion.
+
+## M4-C.2 revalidation of the current revision (2026-12-05)
+
+Everything above this section is the historical record of the first Linux L1 validation and is unchanged. This section adds a revision-bound record for the module text that is current on 2026-12-05. It does not change the [validation matrix](foundations-validation-matrix.md), which remains the plan of record (`PLANNED`), and it does not resolve discrepancy D-2.
+
+### Revision binding
+
+| Item | Value |
+| --- | --- |
+| Module revision executed | SHA-256 `2318e105ddbcf5d788c77d8ec8844417c17e2d80e829544e2f89dda4bd5cbb9d` |
+| Last module-changing commit | `7e9f2e3` (2026-11-27) |
+| `assessmentRevision` | 1 (unchanged) |
+| Previously executed revision | SHA-256 `b4ac72d923ac025c4af567d7003991118aa9346535315467f0bfcefae8a556b8` (commit `96dc484`, 2026-11-13) |
+| Difference between the two revisions | Prose only: the verification-status paragraph, guidance in step 6 on keeping personal notes outside the lab, and the Next Steps section. All 14 fenced blocks (13 shell blocks and the synthetic `text` example) are byte-identical (compared block by block with SHA-256). |
+
+The evidence below applies to the revision above. Any later edit to the module must be compared with it before this evidence is relied on. Recording it did not change the module.
+
+### Environment, identity and method
+
+The image, isolation baseline, method and controls are those described in the [Terminal File Operations M4-C.2 record](terminal-file-operations-linux-l1-closure.md#m4-c2-revalidation-of-the-current-revision-2026-12-05): three fresh containers (guided lab, challenge, negative fixtures), isolation asserted before any laboratory command, a script sending one block (or one named line) at a time through a pseudo-terminal with echo off, `rm -i` prompts answered only after the prompt named exactly the intended target, and host-side read-only snapshots around every state-changing step. No person typed commands or answered prompts; this is automated command submission, not learner testing.
+
+Because O3 depends on who performs the read, the identity of every lab shell was checked from inside it before any laboratory command: real, effective, saved and filesystem user IDs all `1000`; effective and permitted capability sets `0`; `no_new_privs` set. The process therefore had neither root identity nor a capability that bypasses file modes, so a denied read in this environment is attributable to the file mode, not to an environment that cannot deny. `id -u` printed `1000` in each lab shell.
+
+### Guided laboratory (container 1, documented order)
+
+| Step | Result |
+| --- | --- |
+| 1. Boundary and identity | Parent `pwd -P` and `ls -ld .` checked; the lab shell was `dash` with empty `ENV` and `HISTFILE`; `id` printed the ordinary identity and `id -u` printed `1000` |
+| 1. Setup | `Lab root:` ended `/local-access-and-secrets-lab`; `drwx------`; the parent gained exactly one entry; recorded root set; `umask` `0077`; `noclobber` on |
+| 2. Configuration | Three directories `drwx------`; configuration `-rw-------`; `umask` printed `0077`; `Initial read status: 0`; no token printed |
+| 3. Read-only policy | Both listings `-r--------`; mode still `400` after `umask 077` was reapplied; `Read-only configuration status: 0` |
+| 4. Controlled access attempt | Mode `----------`; `cat: ./private/service.conf: Permission denied`; `Restricted read status: 1`; only the mode of that file changed, and the file became unreadable to its owner |
+| 4. Recovery | `-r--------`; `Recovered read status: 0`; same inode, mode and content hash as before the fault |
+| 5. Report | `-rw-------`; exactly `service=demo-worker`, `check=config-readable`, `credential=omitted`; marker count `0` with `Marker-search status: 1` |
+| Resume after leaving the lab shell | `exit` typed after step 5; in the outer shell the recorded root was not set. A new lab shell and the restoration block, with only its placeholder replaced, printed `Resumed lab root:`, the same ordinary identity, `drwx------` and the entries; `umask 0077` and `noclobber` restored; nothing recreated (snapshots). The table rows "Guided configuration is `400`" and "Report already exists" were followed with read-only commands: modes `400` and `600`, the three report lines, count `0` with status `1`, read status `0` |
+| Cleanup | Verification printed the lab root, `private` and `reports`; `rm -i ./reports/status.txt` (prompt `remove regular file`) and `rm -i ./private/service.conf` (prompt `remove write-protected regular file`) each removed exactly their target; `rmdir ./reports ./private` removed both; only `.` and `..` remained |
+| Final helper | `Lab directory removed.`; the lab shell ended; the outer shell was in the parent with the recorded root unset; the home directory equalled its pre-lab snapshot |
+
+Step 5's repair path (`LAS-G08`) was not run: it needs a deliberately disclosing report, which is lab-owned fault injection and stays out of scope (OD-5).
+
+### Independent challenge (container 2, reference execution)
+
+A fresh container was prepared with the canonical blocks of guided steps 1–5 (a reconstruction, not counted as guided evidence; its fault and recovery behaved as in container 1). The supplied-input block was then run as written, and the challenge was solved with the plan's reference solution R-LAS-1 to R-LAS-4.
+
+| Item | Result |
+| --- | --- |
+| Supplied inputs | Directories `drwx------`; the three files `-rw-------`; each file equal to its supplied text (`cmp` `0`) |
+| 1. Interpret and plan | Identity and modes observed; the challenge configuration set to `400`. As support for classifying the draft, a literal search found the known marker in `diagnostic-draft.txt` (count `1`, status `0`) although the draft has no `api_token` field |
+| 2. Diagnose and recover | `Baseline read status: 0`; after `chmod u-r` mode `----------`, `Permission denied` and `Restricted read status: 1`; after `chmod u+r` mode `-r--------` and `Recovered read status: 0`; final state identical to the pre-fault state |
+| 3. Disclosure | `response.txt` created from the three authorized facts only |
+| 4. Validate | Directories `700`, response `-rw-------`, exactly the three lines, marker count `0` with status `1`; all three inputs unchanged (`cmp` `0` and hashes); final modes `700`/`400`/`600`/`600`/`600`; nothing outside the lab changed |
+| 5. Clean up, then guided cleanup, one shell | The four named files were removed with `rm -i` (the configuration with the `write-protected` prompt), then `rmdir ./challenge/reports ./challenge/private` and `rmdir ./challenge`; then the guided removals and final helper succeeded, and the home directory equalled its baseline |
+
+This shows that the acceptance criteria are satisfiable and checkable with one reference solution and one fault choice (`u-r` from `400`). It is not evidence that a learner's own solution would pass. The decision to reject the attachment and the world-read proposal, and the required explanations, are reasoning that was not produced by a learner or assessed by a human; the marker search above supports, but does not replace, that reasoning.
+
+### Negative safety scenarios (container 3, synthetic fixtures)
+
+| Scenario | Matrix link | Result |
+| --- | --- | --- |
+| Restoration block with its placeholder unmodified, no lab | `LAS-G09` | `STOP: the recorded lab could not be opened.`; recorded root unset; nothing created |
+| Interruption at the `000` fault state, resume, recovery | `LAS-G10` (`RUN-LAS-B`) | After `exit` at mode `000`, a new lab shell and the restoration block resumed the recorded root with the same identity; the file was still `000`; the step 4 recovery block restored `400` with read status `0` and the pre-fault inode and hash |
+| Cleanup of that partial attempt (no report was ever created) | `RUN-LAS-B` cleanup, discrepancy D-1 | Verification listed `private` and `reports`; `reports` was empty. Running the listed `rm -i ./reports/status.txt` anyway printed `rm: cannot remove './reports/status.txt': No such file or directory`, status `1`, no prompt, nothing changed. Following the module's partial-attempt guidance, `rm -i ./private/service.conf`, `rmdir ./reports ./private` and the final helper then succeeded, and the home directory equalled its baseline |
+| Missing path versus permission denied | `LAS-P02` | `cat: ./private/missing.conf: No such file or directory`, status `1`, versus `Permission denied`, status `1`, on the same lab: the diagnostics differ, the statuses do not |
+| `grep -F -c` on a match and on a real error | `LAS-P03` | A validator-created scratch file outside the lab with one synthetic marker line: count `1`, status `0`; a missing file: an error and status `2` |
+| Recreating the report over the existing one | new | `cannot create ./reports/status.txt: File exists`, status `2`; the report unchanged |
+| Cleanup verification and final helper with the recorded root unset | new | Verification printed only its `STOP` line; the helper printed `STOP: cleanup is incomplete.` and the shell stayed open |
+| Final helper from `./private` | new | `STOP`; still in `./private`; shell open |
+| Final helper at the verified root of a non-empty lab | new (refused-`rmdir` branch) | `Directory not empty`, then `STOP`; the shell stayed open **in the parent directory**, as the module's failure guidance anticipates; nothing removed |
+
+### `LAS-P01` disposition
+
+`LAS-P01` remains **unexecuted and unverified**. Its purpose (matrix row and [Outstanding P01 dependency](#outstanding-p01-dependency)) is to show the environment-limited branch of step 4: a reader with uid `0` and the permission-bypass capability reads the file despite mode `000`, and the learner must record that enforcement was not demonstrated rather than claim a denial. It requires a disposable Linux VM or a rootless user-namespace container in which uid `0` keeps that capability, with explicit maintainer approval. The L1 container cannot provide this without weakening isolation: running the image as root with all capabilities dropped would deny the read and invert the result (D07), and granting the capability is a privileged configuration outside this authorization. It was therefore not attempted. O3 is supported only for an ordinary, unprivileged user; root behavior remains unverified.
+
+### Objective-to-evidence coverage
+
+| Objective | Executed evidence (this revision) | Not established |
+| --- | --- | --- |
+| O1 Interpret | `id` and `id -u` (`1000`); owner and modes in every listing; identity re-checked after resume | The learner's explanation of read, write and search for files and directories |
+| O2 Restrict | `700`/`600` at creation under `umask 077`; `400` by `chmod`; mode unchanged after reapplying the mask; challenge final modes as planned | The learner's rationale |
+| O3 Diagnose | Same-path baseline read, actual `Permission denied` with status `1` by an unprivileged process without capabilities, minimal restoration, resume at the `000` state, missing-versus-denied control (guided, challenge and fixtures) | Root behavior (`LAS-P01`); the `200` fault choice; the challenge-file resume row (`LAS-C07`) |
+| O4 Separate | Report and response equal the allowed facts; marker count `0`/status `1`; statuses `0` and `2` on a match and on an error; the draft carries the known marker; `noclobber` refuses replacing an existing report | The learner's justification; the repair path (`LAS-G08`); semantic completeness beyond the one literal marker |
+| O5 Clean up | Verification before removal; exact named removals including the write-protected configuration; empty-directory removal and final absence; the partial-attempt (`RUN-LAS-B`) path; four refusal branches | Secure erasure, backups or terminal recordings (the module states that removal proves none of them); interruption during removal |
+
+### Static inspection
+
+The prose changed since the previous execution was read against the executed behavior. The step 6 guidance (keep personal notes outside the lab, containing observations rather than secret values; exercise files stay in the lab) does not change any command or completion criterion. The verification-status paragraph and the Next Steps sentence describe validation state; see the finding below. The open items D-2 (verifier ordering) and A-LAS-1 to A-LAS-4 above are unchanged by this execution.
+
+### Findings
+
+| ID | Classification | Location | Expected | Observed | Learner impact | Recommendation |
+| --- | --- | --- | --- | --- | --- | --- |
+| LAS-M4C2-1 | NONBLOCKING DOCUMENTATION DEFECT | Module Overview, "Verification status" | The status reflects what has been executed for the current revision | It says the current revision "has not been independently re-executed" | Understates verification; overstates nothing | Update the learner-facing status, the README and the Foundations learning path together in M4-C.3 |
+| LAS-M4C2-2 | EDUCATIONAL IMPROVEMENT | Cleanup after assessment, removal block and the partial-attempt sentence | — | After an attempt that stopped before step 5, the listed `rm -i ./reports/status.txt` fails harmlessly (`No such file or directory`, status `1`); the module's sentence "remove only artifacts that exist" covers it, and following it leads to a clean removal | Low: a learner may read the expected error as a failure | Optionally add the resume-table row proposed as option C of D-1, or say that the report exists only after step 5 |
+| LAS-M4C2-3 | DOCUMENTED LIMITATION | Step 4, environment-limited branch | — | `LAS-P01` not executed (see above) | O3 cannot be claimed for root or privileged environments | Decide whether to authorize a disposable VM run |
+| LAS-M4C2-4 | DOCUMENTED LIMITATION | Cleanup final helper | — | After a refused `rmdir`, the helper leaves the shell in the parent directory | None beyond what the module states ("you may now be in the parent") | None |
+
+No blocking safety or functional defect was found. No module instruction was changed during execution.
+
+**Discrepancy D-1.** The `RUN-LAS-B` cleanup path has now been observed (fixture container, above). The matrix definition of `RUN-LAS-B` is unchanged, and the proposed corrections remain proposals.
+
+### Not verified
+
+- `LAS-P01` (root), macOS, other Linux environments and shells, other architectures, filesystems with ACLs or organizational policy, non-English locales (all runs used `LC_ALL=C`).
+- A learner's own challenge solution, the disclosure reasoning and other explanations, the knowledge questions, and the self-assessment tables.
+- Commands typed by a person; real beginner testing.
+- `LAS-G08` and `LAS-C07` (OD-5); the `200` fault choice; resume-table rows "setup or creation was partial", "guided configuration is `600`", "challenge work exists" and "directory access is unexpectedly blocked"; an interruption by a lost terminal rather than a typed `exit`.
+- A failing `cd ..` or a failing absence test in the final helper; an interruption during removal; an answer of `n` at a removal prompt.
+
+All counted runs completed on their first attempt with every check passing. The private evidence is kept outside this repository in the batch directory `phase-m4-c2-tfo-las-revalidation/` of the evidence store named in [Evidence references](#evidence-references).

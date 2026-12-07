@@ -2,6 +2,8 @@
 
 **Status: Linux L1 validation complete with documented limitations.** All 25 planned `TFO` cases of the [validation matrix](foundations-validation-matrix.md) are resolved for Linux class L1: 24 `PASSED`, 1 `NOT APPLICABLE`, 0 `FAILED`, 0 `BLOCKED`. This report consolidates the external execution evidence. It does not change the matrix, which still lists all 85 cases as `PLANNED` (planned coverage), and it does not validate the module on other platforms. Definitions of cases, oracles (`O-*`), and divergences (`D*`) are in the [validation plan](foundations-lab-validation-plan.md); controls are in the [execution safety checklist](foundations-execution-safety-checklist.md); the environment is described in [Foundations Linux L1 Environment](foundations-linux-environment.md).
 
+*Revalidation (2026-12-05): the module revision current on that date (SHA-256 `449951b9…`), whose fenced blocks are identical to the revision executed below, was re-executed on Linux L1 in task M4-C.2. See [M4-C.2 revalidation of the current revision](#m4-c2-revalidation-of-the-current-revision-2026-12-05). The historical record below is unchanged.*
+
 ## Executive summary
 
 - **Scope.** The canonical [Terminal File Operations module](../modules/terminal-file-operations.md) (file hash `bda3b7ca60692ecaa54d0a9167221e515b84baeb891621e4541a409c23cfc965`, unchanged throughout) was exercised block by block in disposable Linux containers, through a real pseudo-terminal, with `dash` as the laboratory shell.
@@ -166,3 +168,111 @@ The raw evidence is private and kept outside this repository, in `.project-evide
 | `phase-2.11-tfo-p03/` | `RUN-TFO-P03-linux-001` | P03 |
 
 `TFO-G09` has no run record because it was not executed; its `NOT APPLICABLE` status is recorded in the index with the OD-5 reason. Each run directory also holds sanitized transcripts, before-and-after snapshots, and integrity records. No expected run record is missing.
+
+## M4-C.2 revalidation of the current revision (2026-12-05)
+
+Everything above this section is the historical record of the first Linux L1 validation and is unchanged. This section adds a revision-bound record for the module text that is current on 2026-12-05. It does not change the [validation matrix](foundations-validation-matrix.md), which remains the plan of record (`PLANNED`).
+
+### Revision binding
+
+| Item | Value |
+| --- | --- |
+| Module revision executed | SHA-256 `449951b9f69389a047cc16587f56c86f14d45b35eeb887e3be881912949e4aa2` |
+| Last module-changing commit | `7e9f2e3` (2026-11-27) |
+| `assessmentRevision` | 2 (unchanged) |
+| Previously executed revision | SHA-256 `bda3b7ca60692ecaa54d0a9167221e515b84baeb891621e4541a409c23cfc965` (commit `151a94f`, 2026-11-15) |
+| Difference between the two revisions | Prose only: the verification-status paragraph, the explanation of the lab shell in step 1, guidance on keeping personal notes outside the lab (cleanup, deliverables and questions), and the Next Steps section. All 13 fenced blocks are byte-identical (compared block by block with SHA-256). |
+
+The evidence below applies to the revision above. Any later edit to the module must be compared with it before this evidence is relied on. Recording it did not change the module.
+
+### Environment and method
+
+The image, isolation baseline and controlled variables are those of [Environment](#environment) above (same image ID, aarch64, Linux `7.0.14-linuxkit`, Docker Engine 29.9.1, `dash` 0.5.12 as the lab shell, GNU coreutils 9.4). For each of three fresh containers (guided lab, challenge, negative fixtures) the isolation properties were asserted from `docker inspect` and from inside the container before any laboratory command: no network interface other than loopback, uid and gid `1000`, effective and permitted capabilities `0`, `no_new_privs` set, seccomp filter active, read-only root, one `noexec` tmpfs at the home directory, no mounts, no Docker socket, no credentials, and an empty home apart from a synthetic sentinel file created by the validator. Each container was removed by name afterwards; no other Docker resource was created or removed.
+
+A script sent every block byte for byte through a pseudo-terminal, one block at a time (one line at a time where the module says to run lines separately), with terminal echo off. Each block was verified against the pinned module revision before it was sent. The outer shell was `bash` with history written to `/dev/null`; the lab shell was started with the module's own `env ENV= HISTFILE= /bin/sh`. No person typed commands or answered prompts: every `rm -i` prompt was read by the script and answered only after the prompt named exactly the intended target. This is automated command submission, not learner testing. Host-side, read-only snapshots (type, mode, inode, size and content hash of every entry in the home directory) were compared before and after each step that could change state.
+
+### Guided laboratory (container 1, documented order)
+
+| Step | Result |
+| --- | --- |
+| Find a starting directory | Each of the four lines returned `0`; `pwd -P` printed the disposable home; `ls -ld .` described it |
+| 1. Lab shell and setup | Child shell was `dash` with empty `ENV` and `HISTFILE`; `Lab root:` ended `/terminal-file-operations-lab`; mode `drwx------`; the parent gained exactly one entry; `umask` `0077` and `noclobber` on |
+| 2. Synthetic input | Listing contained `inbox`, `work`, `backup`, `.lab-marker`; notes had exactly the two lines; modes `700` for directories and `600` for files |
+| 3. Preserve and organize | No prompt; `cmp` silent with `Comparison status: 0`; handoff had three lines ending `review=complete`; `draft.txt` absent; original and backup identical by hash |
+| 4. Safe failure | `cd ./work` sent alone (status `0`); then `cat: './inbox/service notes.txt': No such file or directory` and `Read status: 1`; snapshot unchanged (no `work/inbox` created) |
+| 4. Recovery | Both reads printed the original two lines; the guarded block returned to the recorded lab root; no `STOP` |
+| 5. Overwrite protection | `cannot create ./inbox/service notes.txt: File exists`, `Overwrite status: 2` (`dash`), `Comparison status: 0`; snapshot unchanged |
+| Resume, shell still open | `test -n "$lab_root"`, `cd "$lab_root"` and `pwd -P` (the prose route) returned `0` and the recorded path |
+| Resume after leaving the lab shell | `exit` typed in the lab shell; in the outer shell `lab_root` was not set. A new lab shell and the restoration block, with only its placeholder replaced by the recorded path, printed `Resumed lab root:`, mode `drwx------` and the recognizable entries; `umask 0077` and `noclobber` were restored; type, mode, inode and hash of every entry were unchanged (nothing recreated). The state-table checks for "original and backup exist" (read both, `cmp` `0`) and for an existing handoff were run read-only |
+| Cleanup verification | Printed the lab root and `.lab-marker`, `backup`, `inbox`, `work`; no `STOP` |
+| Named removals | Each `rm -i` prompt named exactly its target; each snapshot diff showed exactly that one removal; `rmdir ./work ./backup ./inbox` removed exactly the three directories; `ls -a .` showed only `.` and `..` |
+| Final helper | `Lab directory removed.`; the lab shell ended; the outer shell was in the parent with `lab_root` unset; the home directory equalled its pre-lab snapshot (sentinel unchanged, lab absent) |
+
+Step 5's recovery guidance (`TFO-G09`) was not run: it applies only after a fault, and lab-owned fault injection stays out of scope (OD-5).
+
+### Independent challenge (container 2, reference execution)
+
+A fresh container was prepared with the canonical setup, step 2 and step 3 blocks (a reconstruction, not counted as guided evidence). The challenge was then solved with the plan's reference solution R-TFO-1 to R-TFO-5 (the module supplies no command recipe).
+
+| Item | Result |
+| --- | --- |
+| 1–3 | Both sources had exactly their specified lines; the pending checklist was the selected input (`check=pending`); the backup equalled it by `cmp` and by hash; `release ready.txt` had `package=demo`, `check=pending`, `review=approved`; `draft.txt` absent; directories `700`, files `600` |
+| 4 | From `./challenge/output`, `cat './source/release checklist.txt'` failed with `No such file or directory` and `Read status: 1`; `pwd -P` and `ls -a ..` located the source; the corrected relative (`../source/…`) and absolute (`"$lab_root"/…`) reads printed the pending checklist; the guarded return reached the lab root |
+| 5 | Both files `-rw-------`; the `>` overwrite of the selected source was refused (`File exists`, status `2`); the source still equalled its backup; the other source equalled its specified text; snapshot unchanged |
+| Acceptance (outside the lab) | The home directory outside the lab equalled its baseline |
+| Challenge cleanup, then guided cleanup, one shell | The four named files were removed with `rm -i` (prompts matched, one removal per diff), `rmdir` removed the three child directories and then `./challenge`; the cleanup verification then listed the guided entries only; the guided removals and the final helper succeeded as in container 1, and the home directory equalled its baseline |
+
+This executes the integrated sequence `C07` → `G12` → `G13` → `G14` in one shell, which the earlier batches had not done. It shows that the acceptance criteria are satisfiable and checkable with one reference solution. It is not evidence that a learner's own solution would pass, and the required explanations (why the pending checklist, why each failure occurred) were not produced or assessed.
+
+### Negative safety scenarios (container 3, synthetic fixtures)
+
+| Scenario | Matrix link | Result |
+| --- | --- | --- |
+| Restoration block with its placeholder unmodified, no lab | `TFO-G10` | `STOP: the recorded lab could not be opened.`; `lab_root` unset; nothing created |
+| Setup repeated over an existing lab | new | `mkdir: cannot create directory './terminal-file-operations-lab': File exists`, then the setup `STOP` line; `lab_root` unset; location and lab unchanged |
+| Unquoted spaced path (`cat ./inbox/service notes.txt`) | new | Two `No such file or directory` diagnostics (`./inbox/service` and `notes.txt`), nonzero status, nothing read |
+| Cleanup verification with `lab_root` unset | new | Only the `STOP` line; nothing listed |
+| Final helper with `lab_root` unset | `TFO-P02` | `STOP: cleanup is incomplete.`; shell stayed open; nothing removed |
+| Final helper from `./work` | `TFO-P03` | `STOP`; shell stayed open in `./work`; nothing removed |
+| Final helper at the verified root of a non-empty lab | new (refused-`rmdir` branch) | `rmdir: failed to remove '…/terminal-file-operations-lab': Directory not empty`, then `STOP`; the shell stayed open **in the parent directory**, as the module's failure guidance anticipates; nothing removed |
+| Canonical `rmdir ./work ./backup ./inbox` with a file still in `inbox` | `TFO-P01` (through the canonical line) | `rmdir: failed to remove './inbox': Directory not empty`, status `1`; the file in `inbox` was intact; the empty `work` and `backup` directories **were removed** |
+| Redirection with and without `noclobber` on a scratch file outside the lab | `TFO-P04` | With `set -C`: overwrite refused (`File exists`, status `2`), append accepted (status `0`); after `set +C`: overwrite accepted (status `0`) |
+
+### Objective-to-evidence coverage
+
+| Objective | Executed evidence (this revision) | Not established |
+| --- | --- | --- |
+| O1 Locate | Starting-directory checks; `pwd -P` in the root, in `work` and in `challenge/output`; relative and absolute reads of the same file | The learner's explanation of starting points |
+| O2 Preserve | Byte-identical original and backup (`cmp` `0`, hashes); exact handoff and challenge output; absent draft names; both challenge originals unchanged | The learner's justification of the input choice |
+| O3 Diagnose | Failed reads with status `1` and a missing-path diagnostic in both the guided lab and the challenge; recovery without recreating files (snapshots) | The learner's diagnosis in their own words |
+| O4 Protect | Spaced names intact; unquoted path splits; modes `700`/`600`; overwrite refused with status `2` and the original unchanged; `noclobber` attribution and its append limit | The learner's explanation of control limits; ACLs and platform metadata |
+| O5 Clean up | Verification before removal; exact named removals; empty-directory and final-absence observations; integrated challenge-then-guided cleanup; four refusal branches | Deletion recovery explanation; interruption during removal |
+
+### Static inspection
+
+The prose changed since the previous execution was read against the executed behavior. The step 1 explanation (a separate shell in the same window; `exit` returns to the previous shell; leaving early requires resuming) matched what was observed. The notes guidance (keep personal notes outside the lab; do not move lab files out) does not change any command or completion criterion. The verification-status paragraph and the Next Steps sentence describe validation state; see the finding below.
+
+### Findings
+
+| ID | Classification | Location | Expected | Observed | Learner impact | Recommendation |
+| --- | --- | --- | --- | --- | --- | --- |
+| TFO-M4C2-1 | NONBLOCKING DOCUMENTATION DEFECT | Module Overview, "Verification status" | The status reflects what has been executed for the current revision | It says the current revision "has not been independently re-executed" | Understates verification; overstates nothing | Update the learner-facing status, the README and the Foundations learning path together in M4-C.3, with the translation consequences planned there |
+| TFO-M4C2-2 | EDUCATIONAL IMPROVEMENT | Cleanup after assessment, `rmdir ./work ./backup ./inbox` and its checkpoint | — | When one directory still holds a file, `rmdir` removes the other, empty directories and refuses only the non-empty one | Low: the checkpoint already says to inspect and remove known leftovers; a learner may not expect the partial effect | Optionally say that `rmdir` removes the empty directories it was given and refuses only non-empty ones |
+| TFO-M4C2-3 | DOCUMENTED LIMITATION | Cleanup final helper | — | After a refused `rmdir`, the helper leaves the shell in the parent directory | None beyond what the module states ("whether you are still inside the lab or have reached its parent") | None |
+
+No blocking safety or functional defect was found. No module instruction was changed during execution.
+
+### Not verified
+
+- macOS, other Linux environments and shells, other architectures, non-English locales (all runs used `LC_ALL=C`).
+- A learner's own challenge solution, the written or oral explanations, the knowledge questions, and the self-assessment tables.
+- Commands typed by a person; real beginner testing.
+- `TFO-G09` (step 5 recovery after a fault; OD-5).
+- Resume-table rows "only some step 2 files exist" and "you cannot establish a trustworthy starting state"; an interruption by a lost terminal rather than a typed `exit`.
+- A failing `cd ..` or a failing absence test in the final helper; an interruption during removal; an answer of `n` at a removal prompt.
+
+### Harness attempts
+
+Four guided-lab attempts preceded the counted run. None was caused by the module: a driver start-up error before any container existed; an oracle that expected one name per line from `ls -a`, which prints columns on a terminal (the run stopped before any removal, and every earlier check had passed); an evidence-file name collision that stopped the driver before any lab command; and an `rm -i` line written without its newline, so nothing was executed. Each attempt's container was removed. The counted guided, challenge and fixture runs completed with every check passing.
+
+The private evidence (driver, transcripts, snapshots, isolation records and per-run results) is kept outside this repository in the batch directory `phase-m4-c2-tfo-las-revalidation/` of the evidence store named in [Evidence references](#evidence-references).
