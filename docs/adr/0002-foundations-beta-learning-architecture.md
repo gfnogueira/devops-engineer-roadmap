@@ -4,6 +4,8 @@ Status: **Accepted for planning.** The maintainer approved the curriculum direct
 
 Numbering is local to this repository, as in [ADR 0001](0001-curriculum-localization-overlays.md).
 
+*Implementation note (added 2026-12-08, task M4-D.2).* `shell-script-automation` has been implemented as the fourth Foundations competency, as authorized separately: [module](../modules/shell-script-automation.md), competency record with `assessmentRevision` 1 and the single required prerequisite `terminal-file-operations`, fourth position in the Foundations track, and curriculum version `0.2.0` as a compatible addition. Its Linux L1 execution took place in task M4-D.3; see the [closure report](../validation/shell-script-automation-linux-l1-closure.md), which also records the independent review (M4-D.4) and the prose-only consolidation with one targeted supplementary validation (M4-D.5, 2026-12-09). The implementation resolved this record's [open editor decision](#open-decisions) and the specification's other open decisions; they are recorded in the [specification](../specifications/shell-script-automation.md#accepted-implementation-decisions). The rest of this record, including the tables below and the stabilization section, is kept as written for the planning stage. The other planned competencies remain planned, and no translation or consumer change is part of this implementation.
+
 ## Context
 
 The active Foundations track contains three competencies, each with a complete module:

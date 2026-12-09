@@ -1,0 +1,13 @@
+{
+  "id": "shell-script-automation",
+  "title": "Safe Shell Script Automation",
+  "summary": "Write, run, and verify a small POSIX shell script that validates its input, reports failure through its exit status, and refuses to overwrite existing work.",
+  "level": "foundations",
+  "assessmentRevision": 1,
+  "prerequisites": ["terminal-file-operations"],
+  "content": {
+    "path": "docs/modules/shell-script-automation.md",
+    "objectivesAnchor": "learning-objectives",
+    "completionCriteriaAnchor": "completion-criteria"
+  }
+}

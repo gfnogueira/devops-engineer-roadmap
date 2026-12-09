@@ -82,6 +82,7 @@ Each module ends with **Completion Criteria**, a list of evidence you should be 
 1. **Start now:** [Find a starting directory](modules/terminal-file-operations.md#find-a-starting-directory) in the first module, [Safe Terminal File Operations](modules/terminal-file-operations.md). Read its Overview and Prerequisites first if you have not yet.
 2. **Next:** [Local Access and Synthetic Secrets](modules/local-access-and-secrets.md) (who may read or change a file, and what to share).
 3. **Then:** [Local Git Change Management](modules/git-change-management.md) (recording and undoing changes). Modules 2 and 3 both need module 1, but not each other, so you can take Git before access if you prefer.
+4. **Also available:** [Safe Shell Script Automation](modules/shell-script-automation.md) (writing a small script that checks its input and refuses to overwrite work). It needs only module 1. Read its verification status first.
 
 The [Foundations learning path](learning-paths/foundations.md) shows the full picture.
 

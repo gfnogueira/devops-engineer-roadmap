@@ -17,6 +17,7 @@ The initial approved Foundations competencies are:
 | `terminal-file-operations` | None | [Module available](modules/terminal-file-operations.md); see its verification status |
 | `local-access-and-secrets` | `terminal-file-operations` | [Module available](modules/local-access-and-secrets.md); see its verification status |
 | `git-change-management` | `terminal-file-operations` | [Module available](modules/git-change-management.md); see its verification status |
+| `shell-script-automation` | `terminal-file-operations` | [Module available](modules/shell-script-automation.md); see its verification status |
 
 Validation differs by module: some laboratory execution has been recorded, but it is partial, and each module's own verification status says what has and has not been checked. This list records scope and prerequisite intent; it is not a second machine-readable track definition. The [Foundations learning path](learning-paths/foundations.md) is the learner-facing entry point for these modules, and [the Foundations track record](../curriculum/tracks/foundations.json) holds the machine-readable membership. Do not create placeholder links to unpublished modules or expand the curriculum while fixing an existing lesson.
 
@@ -147,7 +148,7 @@ The [curriculum contract](curriculum-contract.md) and [canonical JSON Schema](..
 | `curriculum/tracks/<id>.json` | Track identity, membership, and suggested learning order |
 | `docs/learning-paths/<id>.md` | Human-readable navigation for a track; links to modules without repeating their lessons |
 
-There are currently three production competency records, one for each approved Foundations competency, a manifest at curriculum version `0.1.0`, and one track, `foundations`. Each record's `id` must equal its file name without `.json`, and the two record directories may contain nothing else. The catalog is [aggregated in memory](curriculum-contract.md#production-catalog-and-aggregation) from these files; do not create or commit a combined catalog file.
+There are currently four production competency records, one for each approved Foundations competency, a manifest at curriculum version `0.2.0`, and one track, `foundations`. Each record's `id` must equal its file name without `.json`, and the two record directories may contain nothing else. The catalog is [aggregated in memory](curriculum-contract.md#production-catalog-and-aggregation) from these files; do not create or commit a combined catalog file.
 
 A track's `competencyIds` order is the suggested learning order shown on its learning-path page. It never adds a requirement: only `prerequisites` do. The Foundations track must also contain every prerequisite of its members.
 
@@ -175,7 +176,7 @@ For setup, see [the contract's check instructions](curriculum-contract.md#run-th
 
 **Expected success:** the command prints the curriculum version, the competency and track membership, and the number of Markdown files and internal links checked, and exits with status `0`. On failure it names the stage that failed and prints one line per problem, with a stable code, the location, and a corrective message, and exits with status `1`. A Node experimental-feature warning about type stripping is distinct from a validation result: rely on the printed result and the exit status.
 
-The command was executed successfully on **2026-11-13** with Node.js **24.2.0** and the existing installed dependencies, against the three current competencies. No laboratory commands are executed by this check.
+The command was first executed successfully on **2026-11-13** with Node.js **24.2.0** and the existing installed dependencies, against the three competencies of that time, and most recently on **2026-12-09** with the same Node.js version, against the four current competencies. No laboratory commands are executed by this check.
 
 ### Write links and headings the checks can resolve
 

@@ -4,6 +4,7 @@
   "competencyIds": [
     "terminal-file-operations",
     "local-access-and-secrets",
-    "git-change-management"
+    "git-change-management",
+    "shell-script-automation"
   ]
 }

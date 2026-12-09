@@ -1,10 +1,10 @@
 # Foundations Learning Path
 
-This page is the starting point for the Foundations level of the DevOps Engineer Roadmap. It connects the three modules that currently exist, shows what each one requires, and suggests an order for working through them. The lessons themselves live in the linked modules; nothing here replaces them.
+This page is the starting point for the Foundations level of the DevOps Engineer Roadmap. It connects the four modules that currently exist, shows what each one requires, and suggests an order for working through them. The lessons themselves live in the linked modules; nothing here replaces them.
 
-**Track:** `foundations` · **Level:** Foundations · **Modules:** 3
+**Track:** `foundations` · **Level:** Foundations · **Modules:** 4
 
-**Verification status:** the modules have received documentation, safety, and automated reference review. Technical validation on real systems covers **Linux only**, in one documented disposable reference environment: for each module, the guided lab was run in its documented order, the challenge was solved with a reference solution rather than by a learner, and selected safety checks were run, with documented limitations. Commands were sent by a script; no learner has been observed working through a module, and learner understanding has not been assessed. Nothing has been validated on macOS, and native Windows and WSL are not supported in this beta. Remaining gaps include behavior as an administrator (root) in Local Access and Synthetic Secrets and a filesystem mounted inside the Git lab. Details: [Safe Terminal File Operations](../validation/terminal-file-operations-linux-l1-closure.md), [Local Access and Synthetic Secrets](../validation/local-access-and-secrets-linux-l1-closure.md), [Local Git Change Management](../validation/git-change-management-validation-status.md). Do not treat the curriculum as fully validated. Each module states its verification status in its Overview; read it before you rely on an expected output.
+**Verification status:** the modules have received documentation, safety, and automated reference review. Technical validation on real systems covers **Linux only**, in one documented disposable reference environment: for each module, the guided lab was run in its documented order, the challenge was solved with a reference solution rather than by a learner, and selected safety checks were run, with documented limitations. Commands were sent by a script; no learner has been observed working through a module, and learner understanding has not been assessed. Nothing has been validated on macOS, and native Windows and WSL are not supported in this beta. Remaining gaps include behavior as an administrator (root) in Local Access and Synthetic Secrets, a filesystem mounted inside the Git lab, and real text editors in Safe Shell Script Automation. Details: [Safe Terminal File Operations](../validation/terminal-file-operations-linux-l1-closure.md), [Local Access and Synthetic Secrets](../validation/local-access-and-secrets-linux-l1-closure.md), [Local Git Change Management](../validation/git-change-management-validation-status.md), [Safe Shell Script Automation](../validation/shell-script-automation-linux-l1-closure.md). Do not treat the curriculum as fully validated. Each module states its verification status in its Overview; read it before you rely on an expected output.
 
 ## Who this path is for
 
@@ -19,24 +19,27 @@ Foundations describes the scope of the learning, not a job title. Finishing thes
 | 1 | [Safe Terminal File Operations](../modules/terminal-file-operations.md) | `terminal-file-operations` | Nothing; start here | [Objectives](../modules/terminal-file-operations.md#learning-objectives) · [Completion criteria](../modules/terminal-file-operations.md#completion-criteria) |
 | 2 | [Local Access and Synthetic Secrets](../modules/local-access-and-secrets.md) | `local-access-and-secrets` | `terminal-file-operations` | [Objectives](../modules/local-access-and-secrets.md#learning-objectives) · [Completion criteria](../modules/local-access-and-secrets.md#completion-criteria) |
 | 3 | [Local Git Change Management](../modules/git-change-management.md) | `git-change-management` | `terminal-file-operations` | [Objectives](../modules/git-change-management.md#learning-objectives) · [Completion criteria](../modules/git-change-management.md#completion-criteria) |
+| 4 | [Safe Shell Script Automation](../modules/shell-script-automation.md) | `shell-script-automation` | `terminal-file-operations` | [Objectives](../modules/shell-script-automation.md#learning-objectives) · [Completion criteria](../modules/shell-script-automation.md#completion-criteria) |
 
 In brief:
 
 1. **Safe Terminal File Operations** — work inside a bounded local workspace: find your location, preserve and organize files, diagnose a path mistake, and verify cleanup.
 2. **Local Access and Synthetic Secrets** — read ownership and permissions, apply least privilege, recover access, and decide what belongs in a report you share.
 3. **Local Git Change Management** — record, inspect, and recover changes in a disposable local repository, and keep a synthetic secret out of new commits.
+4. **Safe Shell Script Automation** — write and test a small POSIX shell script that validates its input, reports failure through its exit status, refuses to overwrite existing work, and can be run again safely.
 
 ## Required prerequisites and suggested order
 
-Only one relationship is required: complete **Safe Terminal File Operations** before either of the other two modules. Both of them rely on its skills for locating, quoting, creating, and removing files safely.
+Only one relationship is required: complete **Safe Terminal File Operations** before any of the other three modules. Each of them relies on its skills for locating, quoting, creating, and removing files safely.
 
-The second and third modules do not depend on each other. The order above is a suggestion, not a requirement: studying access and disclosure first gives useful background for the Git module's discussion of secrets, but that module introduces the minimum it needs. If you need Git sooner, take the third module directly after the first.
+The second, third, and fourth modules do not depend on each other. The order above is a suggestion, not a requirement: studying access and disclosure first gives useful background for the Git module's discussion of secrets, but that module introduces the minimum it needs. If you need Git or scripting sooner, take that module directly after the first.
 
 Stated as a list, where each line reads "requires":
 
 - `terminal-file-operations` requires nothing.
 - `local-access-and-secrets` requires `terminal-file-operations`.
 - `git-change-management` requires `terminal-file-operations`.
+- `shell-script-automation` requires `terminal-file-operations`.
 
 ## How to work through a module
 
