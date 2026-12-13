@@ -1,0 +1,13 @@
+{
+  "id": "process-and-log-inspection",
+  "title": "Local Processes and Logs",
+  "summary": "Identify a learner-started process, separate current from historical log evidence, choose a proportionate intervention, and verify that a confirmed process has ended.",
+  "level": "foundations",
+  "assessmentRevision": 1,
+  "prerequisites": ["terminal-file-operations"],
+  "content": {
+    "path": "docs/modules/process-and-log-inspection.md",
+    "objectivesAnchor": "learning-objectives",
+    "completionCriteriaAnchor": "completion-criteria"
+  }
+}

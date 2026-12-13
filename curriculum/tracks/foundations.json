@@ -5,6 +5,7 @@
     "terminal-file-operations",
     "local-access-and-secrets",
     "git-change-management",
-    "shell-script-automation"
+    "shell-script-automation",
+    "process-and-log-inspection"
   ]
 }
