@@ -84,6 +84,7 @@ Each module ends with **Completion Criteria**, a list of evidence you should be 
 3. **Then:** [Local Git Change Management](modules/git-change-management.md) (recording and undoing changes). Modules 2 and 3 both need module 1, but not each other, so you can take Git before access if you prefer.
 4. **Also available:** [Safe Shell Script Automation](modules/shell-script-automation.md) (writing a small script that checks its input and refuses to overwrite work). It needs only module 1. Read its verification status first.
 5. **Also available:** [Local Processes and Logs](modules/process-and-log-inspection.md) (finding out which program a process is, reading its logs as evidence, and ending it only when that is justified). It needs only module 1. It has been run on Linux only, with documented limitations, so read its verification status first.
+6. **Also available:** [Network Connectivity Diagnosis](modules/network-connectivity-basics.md) (finding out why a request to a small service on your own computer fails, one layer at a time, without changing your network settings). It needs module 5. It has been run on Linux only, with documented limitations, so read its verification status first.
 
 The [Foundations learning path](learning-paths/foundations.md) shows the full picture.
 

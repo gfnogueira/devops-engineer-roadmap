@@ -1,0 +1,13 @@
+{
+  "id": "network-connectivity-basics",
+  "title": "Network Connectivity Diagnosis",
+  "summary": "Diagnose a failed request to a learner-owned loopback service layer by layer, from name resolution and address to process, connection, and HTTP response, and choose a proportionate, verified action without changing host networking.",
+  "level": "foundations",
+  "assessmentRevision": 1,
+  "prerequisites": ["process-and-log-inspection"],
+  "content": {
+    "path": "docs/modules/network-connectivity-basics.md",
+    "objectivesAnchor": "learning-objectives",
+    "completionCriteriaAnchor": "completion-criteria"
+  }
+}

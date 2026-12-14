@@ -6,6 +6,7 @@
     "local-access-and-secrets",
     "git-change-management",
     "shell-script-automation",
-    "process-and-log-inspection"
+    "process-and-log-inspection",
+    "network-connectivity-basics"
   ]
 }

@@ -19,6 +19,7 @@ The initial approved Foundations competencies are:
 | `git-change-management` | `terminal-file-operations` | [Module available](modules/git-change-management.md); see its verification status |
 | `shell-script-automation` | `terminal-file-operations` | [Module available](modules/shell-script-automation.md); see its verification status |
 | `process-and-log-inspection` | `terminal-file-operations` | [Module available](modules/process-and-log-inspection.md); see its verification status |
+| `network-connectivity-basics` | `process-and-log-inspection` | [Module available](modules/network-connectivity-basics.md); see its verification status |
 
 Validation differs by module: some laboratory execution has been recorded, but it is partial, and each module's own verification status says what has and has not been checked. This list records scope and prerequisite intent; it is not a second machine-readable track definition. The [Foundations learning path](learning-paths/foundations.md) is the learner-facing entry point for these modules, and [the Foundations track record](../curriculum/tracks/foundations.json) holds the machine-readable membership. Do not create placeholder links to unpublished modules or expand the curriculum while fixing an existing lesson.
 
@@ -105,7 +106,7 @@ Do not turn a security explanation into a requirement to change a learner's glob
 
 ## Labs with processes, local services, and networking
 
-[Local Processes and Logs](modules/process-and-log-inspection.md) is the only current module that starts background processes; no current module opens a network port. Modules that do either must apply the rules in this section in addition to the rest of this guide. The planned competencies that will need them are listed in [ADR 0002](adr/0002-foundations-beta-learning-architecture.md).
+[Local Processes and Logs](modules/process-and-log-inspection.md) and [Network Connectivity Diagnosis](modules/network-connectivity-basics.md) start background processes, and Network Connectivity Diagnosis is the only current module that opens a network port, on the loopback interface only. Modules that do either must apply the rules in this section in addition to the rest of this guide. The planned competencies that will need them are listed in [ADR 0002](adr/0002-foundations-beta-learning-architecture.md).
 
 **Processes.** Use only synthetic processes that the laboratory itself starts under the learner's ordinary account.
 
@@ -149,7 +150,7 @@ The [curriculum contract](curriculum-contract.md) and [canonical JSON Schema](..
 | `curriculum/tracks/<id>.json` | Track identity, membership, and suggested learning order |
 | `docs/learning-paths/<id>.md` | Human-readable navigation for a track; links to modules without repeating their lessons |
 
-There are currently five production competency records, one for each approved Foundations competency, a manifest at curriculum version `0.3.0`, and one track, `foundations`. Each record's `id` must equal its file name without `.json`, and the two record directories may contain nothing else. The catalog is [aggregated in memory](curriculum-contract.md#production-catalog-and-aggregation) from these files; do not create or commit a combined catalog file.
+There are currently six production competency records, one for each approved Foundations competency, a manifest at curriculum version `0.4.0`, and one track, `foundations`. Each record's `id` must equal its file name without `.json`, and the two record directories may contain nothing else. The catalog is [aggregated in memory](curriculum-contract.md#production-catalog-and-aggregation) from these files; do not create or commit a combined catalog file.
 
 A track's `competencyIds` order is the suggested learning order shown on its learning-path page. It never adds a requirement: only `prerequisites` do. The Foundations track must also contain every prerequisite of its members.
 
@@ -177,7 +178,7 @@ For setup, see [the contract's check instructions](curriculum-contract.md#run-th
 
 **Expected success:** the command prints the curriculum version, the competency and track membership, and the number of Markdown files and internal links checked, and exits with status `0`. On failure it names the stage that failed and prints one line per problem, with a stable code, the location, and a corrective message, and exits with status `1`. A Node experimental-feature warning about type stripping is distinct from a validation result: rely on the printed result and the exit status.
 
-The command was first executed successfully on **2026-11-13** with Node.js **24.2.0** and the existing installed dependencies, against the three competencies of that time, and most recently on **2026-12-13** with the same Node.js version, against the five current competencies. No laboratory commands are executed by this check.
+The command was first executed successfully on **2026-11-13** with Node.js **24.2.0** and the existing installed dependencies, against the three competencies of that time, and most recently on **2026-12-14** with the same Node.js version, against the six current competencies. No laboratory commands are executed by this check.
 
 ### Write links and headings the checks can resolve
 

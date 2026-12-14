@@ -18,13 +18,14 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const APPROVED_COMPETENCIES = {
   'git-change-management': { prerequisites: ['terminal-file-operations'], assessmentRevision: 1 },
   'local-access-and-secrets': { prerequisites: ['terminal-file-operations'], assessmentRevision: 1 },
+  'network-connectivity-basics': { prerequisites: ['process-and-log-inspection'], assessmentRevision: 1 },
   'process-and-log-inspection': { prerequisites: ['terminal-file-operations'], assessmentRevision: 1 },
   'shell-script-automation': { prerequisites: ['terminal-file-operations'], assessmentRevision: 1 },
   'terminal-file-operations': { prerequisites: [], assessmentRevision: 2 },
 };
 const FOUNDATIONS_ORDER = [
   'terminal-file-operations', 'local-access-and-secrets', 'git-change-management', 'shell-script-automation',
-  'process-and-log-inspection',
+  'process-and-log-inspection', 'network-connectivity-basics',
 ];
 
 interface ProductionCatalog extends ContentCatalog {
@@ -42,11 +43,11 @@ function production() {
 }
 
 describe('production curriculum', () => {
-  it('declares schema version 1 and curriculum version 0.3.0', () => {
-    expect(production().catalog.manifest).toEqual({ schemaVersion: 1, curriculumVersion: '0.3.0' });
+  it('declares schema version 1 and curriculum version 0.4.0', () => {
+    expect(production().catalog.manifest).toEqual({ schemaVersion: 1, curriculumVersion: '0.4.0' });
   });
 
-  it('contains exactly the five approved Foundations competencies', () => {
+  it('contains exactly the six approved Foundations competencies', () => {
     const { catalog, sources } = production();
     expect(Object.fromEntries(catalog.competencies.map(
       ({ id, prerequisites, assessmentRevision }) => [id, { prerequisites, assessmentRevision }],
@@ -98,7 +99,7 @@ describe('production curriculum', () => {
     expect(validateCurriculumRepository(root, PREREQUISITE_CLOSED_TRACK_IDS)).toMatchObject({
       valid: true,
       summary: {
-        curriculumVersion: '0.3.0',
+        curriculumVersion: '0.4.0',
         competencyIds: Object.keys(APPROVED_COMPETENCIES),
         tracks: [{ id: 'foundations', competencyIds: FOUNDATIONS_ORDER }],
       },
@@ -109,8 +110,8 @@ describe('production curriculum', () => {
     const output = execFileSync(process.execPath, ['scripts/validate-curriculum-cli.ts'], {
       cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
     });
-    expect(output).toContain('Curriculum 0.3.0 is valid.');
-    expect(output).toContain(`Track "foundations" (5): ${FOUNDATIONS_ORDER.join(', ')}`);
+    expect(output).toContain('Curriculum 0.4.0 is valid.');
+    expect(output).toContain(`Track "foundations" (6): ${FOUNDATIONS_ORDER.join(', ')}`);
   });
 });
 

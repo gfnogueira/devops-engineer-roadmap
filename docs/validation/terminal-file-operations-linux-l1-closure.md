@@ -6,6 +6,8 @@
 
 *Editorial revision (2026-12-07): a later wording-only revision of the module was compared with the executed one and was not itself executed. See [M4-C.3A editorial revision](#m4-c3a-editorial-revision-2026-12-07).*
 
+*Later editorial successors (2026-12-09 to 2026-12-14): three further Next Steps revisions, none executed, are bound in [later editorial successors](#later-editorial-successors-m4-d2-to-m4-f5-2026-12-09-to-2026-12-14).*
+
 ## Executive summary
 
 - **Scope.** The canonical [Terminal File Operations module](../modules/terminal-file-operations.md) (file hash `bda3b7ca60692ecaa54d0a9167221e515b84baeb891621e4541a409c23cfc965`, unchanged throughout) was exercised block by block in disposable Linux containers, through a real pseudo-terminal, with `dash` as the laboratory shell.
@@ -297,3 +299,17 @@ Changed prose:
 3. **Next Steps**: one sentence about the validation state of the other two modules.
 
 Not established by this comparison: anything listed under "Not verified" in the M4-C.2 section above. The `pt-BR` draft of this module is now outdated relative to the editorial revision; it remains an unpublished draft.
+
+## Later editorial successors (M4-D.2 to M4-F.5, 2026-12-09 to 2026-12-14)
+
+Everything above this section is unchanged, including the M4-C.2 execution binding and the M4-C.3A comparison. Three later revisions of the module changed only one paragraph of Next Steps, as each new Foundations module was added. **None of them was executed.** Their full-file hashes differ, so evidence recorded for earlier bytes does not apply to them automatically; what carries over is executable equivalence, established by comparison only.
+
+| Revision | Module SHA-256 | Change |
+| --- | --- | --- |
+| Executed in M4-C.2 | `449951b9f69389a047cc16587f56c86f14d45b35eeb887e3be881912949e4aa2` | Runtime binding (unchanged) |
+| M4-C.3A editorial revision (commit `a4f18ef`) | `a30462252dbe0fd4b3576f1d5d747e8a7c45506507932e5144e678acd2b4e519` | See the previous section |
+| Safe Shell Script Automation added (commit `da06537`) | `27a79d7594c204ae4a47e52078de0bbcd3116ee430a9c9c4f54681fe6685047a` | Next Steps: one sentence introducing Safe Shell Script Automation; "all three modules" became "all four modules" |
+| Local Processes and Logs added (commit `3dce05b`) | `5f34a44235bdc5dcc77ece3fa2ed1a610e7df7a99885bafad28f365880f9e2d0` | Next Steps: one sentence introducing Local Processes and Logs and its Linux-only validation; "four" became "five" |
+| Network Connectivity Diagnosis added (M4-F.2 to M4-F.5) | `78f06253432f98fa39ef0f9f7188c1d1d4154e1acd5c99244689783962c52fed` | Next Steps: "all five modules" became "all current modules". This is the current revision |
+
+Executable content: in every revision listed, the 13 fenced blocks are the same in count, order, info string, and content as in the executed revision; ordered block list SHA-256 `08bda8ff7876ad88efac16eca96455ee43d30943a79344a456786915723a9ada`. Block equality was checked one block at a time (info string and SHA-256 of the content), and the ordered block list hash below uses the convention of the [Local Processes and Logs closure report](process-and-log-inspection-linux-l1-closure.md#revision-chain-and-hash-bindings) (SHA-256 of each block's content, one hash per line). The competency record, `assessmentRevision` 2, the objectives, the questions, and the completion criteria are unchanged. The `pt-BR` draft remains outdated and unpublished; its translation evidence was not rebound.

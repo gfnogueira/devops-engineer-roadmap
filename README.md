@@ -4,8 +4,8 @@ A free, step-by-step curriculum for learning the practical skills behind DevOps 
 
 > **Public beta.** Welcome! This project is in public beta, so it is still growing and may contain mistakes.
 >
-> - **Available now:** the **Foundations** learning path, with **five instructional modules**. The rest of the curriculum is incomplete and will evolve.
-> - **Where it has been checked:** Linux is the main environment for technical validation. In one documented Linux reference environment, each module's guided lab and its challenge (solved with a reference solution) have been run, with documented limitations; not every possible path has been tested, and no learner has been observed working through a module. macOS has not received equivalent validation. Native Windows and WSL are not validated or supported in this beta.
+> - **Available now:** the **Foundations** learning path, with **six instructional modules**. The rest of the curriculum is incomplete and will evolve.
+> - **Where it has been checked:** Linux is the main environment for technical validation. In one documented Linux reference environment, the guided lab and the challenge (solved with a reference solution) of each of the six modules have been run, with documented limitations; not every possible path has been tested, and no learner has been observed working through a module. macOS has not received equivalent validation. Native Windows and WSL are not validated or supported in this beta.
 > - **How to work safely:** follow each checkpoint, and stop when a step says **STOP** or when your output does not match what is described.
 > - **No certification:** taking part in the beta, or finishing a module, does not grant a certification.
 > - **Feedback is welcome:** see [How to give feedback](#how-to-give-feedback).
@@ -27,13 +27,14 @@ People with basic computer skills who are new to DevOps or the command line, and
 
 ## What you can do after Foundations
 
-The Foundations level currently has five modules. After working through them you will be able to:
+The Foundations level currently has six modules. After working through them you will be able to:
 
 - move around the file system, copy, rename, and remove files without touching anything you did not intend to;
 - read file ownership and permissions, give a program only the access it needs, and decide what is safe to put in a report;
 - record, inspect, and undo changes in a local Git repository, and keep a (fake) secret out of the history;
 - write and test a small shell script that checks its input, reports failures honestly, and refuses to overwrite existing work;
-- find out which program a process is, read its logs as evidence, and stop it only when the evidence justifies it and you have confirmed it is the right one.
+- find out which program a process is, read its logs as evidence, and stop it only when the evidence justifies it and you have confirmed it is the right one;
+- find out why a request to a small service on your own computer fails, telling name, connection, and application problems apart, without changing network settings or guessing.
 
 Finishing a module is something you judge yourself against written criteria. It is not a certification.
 
@@ -58,7 +59,7 @@ All exercises use fictional data. Nothing needs real credentials.
 
 | System | Status |
 | --- | --- |
-| Linux | Written for it, and the main environment for technical validation. The labs of all five modules have been run on one Linux reference setup (Ubuntu 24.04, in a disposable container); see the table below for limits. |
+| Linux | Written for it, and the main environment for technical validation. The labs of all six modules have been run on one Linux reference setup (Ubuntu 24.04, in a disposable container; for the sixth module, with Python 3.12 and curl 8.5 added). See the table below for limits. |
 | macOS | Written for it, but **not yet tested**. Small differences in output are possible. |
 | Windows (native) and WSL | **Not validated or supported** in this beta. |
 
@@ -81,8 +82,9 @@ Take them in this order. Time needed varies by learner, so no estimates are give
 | 3 | [Local Git Change Management](docs/modules/git-change-management.md) | Available | Guided lab, challenge (with a reference solution) and cleanup safeguards run on Linux with no failures; a filesystem mounted inside the lab and some recovery paths were not tested. Not yet run on macOS. Details: [validation note](docs/validation/git-change-management-validation-status.md). | English; [Portuguese draft](docs/locales/pt-BR/modules/git-change-management.md) |
 | 4 | [Safe Shell Script Automation](docs/modules/shell-script-automation.md) | Available | Guided lab, challenge (with a reference solution), failure scenarios and cleanup run on Linux with no failures, with `dash` and Bash compared; real text editors and their backup files were not tested. Not yet run on macOS. Details: [validation report](docs/validation/shell-script-automation-linux-l1-closure.md). | English |
 | 5 | [Local Processes and Logs](docs/modules/process-and-log-inspection.md) | Available | Guided lab, challenge (with a reference solution), and failure, signal, recovery, and cleanup checks run on Linux; two defects in the challenge's reference solution and one in a safety helper were found, fixed, and checked again. A narrow (80-column) terminal, a real terminal closure, and Bash as the lab shell were not tested. Not yet run on macOS. Details: [validation report](docs/validation/process-and-log-inspection-linux-l1-closure.md). | English |
+| 6 | [Network Connectivity Diagnosis](docs/modules/network-connectivity-basics.md) | Available | Guided lab, challenge (with a reference solution), and failure, signal, lifetime, recovery, and cleanup checks run on Linux in one setup with Python 3.12 and curl 8.5; five findings (the server's handling of one unusual file type, two of its messages, and several explanations) were corrected and checked again. A real terminal closure, other Python and curl versions, and the optional listener observations were not tested. Not yet run on macOS. Needs Python 3 and curl already installed. Details: [validation report](docs/validation/network-connectivity-basics-linux-l1-net-closure.md). | English |
 
-Module 1 comes first. Modules 2, 3, 4, and 5 each need module 1, but not each other.
+Module 1 comes first. Modules 2, 3, 4, and 5 each need module 1, but not each other. Module 6 needs module 5.
 
 ### How to read the status
 

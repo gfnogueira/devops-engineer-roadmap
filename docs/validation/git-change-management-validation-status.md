@@ -84,6 +84,20 @@ Changed prose:
 
 The mounted-filesystem limitation below is unchanged: there is still no detection and no test.
 
+## Later editorial successors (M4-D.2 to M4-F.5, 2026-12-09 to 2026-12-14)
+
+The sections above are unchanged, including the M4-C.1 execution binding and the M4-C.3A comparison. Three later revisions of the module changed only one paragraph of Next Steps, as each new Foundations module was added. **None of them was executed.** Their full-file hashes differ, so evidence recorded for earlier bytes does not apply to them automatically; what carries over is executable equivalence, established by comparison only.
+
+| Revision | Module SHA-256 | Change |
+| --- | --- | --- |
+| Executed in M4-C.1 | `0247a991d698dec4b359773d148b784dae1368110a2370afd21fb6b7c6d72bd0` | Runtime binding (unchanged) |
+| M4-C.3A editorial revision (commit `a4f18ef`) | `50341c5ce0c20e347bc61c29356c57f7e7d7e3f7caee78869df5608e99cec3e2` | See "Editorial revision after M4-C.1" above |
+| Safe Shell Script Automation added (commit `da06537`) | `887eac017cbd68b5c78cf7f0a37676c869f9f7d2e088445e429930ba8dcfe1f6` | Next Steps: one sentence saying that Safe Shell Script Automation requires only the same prerequisite; "three" became "four" current modules |
+| Local Processes and Logs added (commit `3dce05b`) | `811439a16c759c79eddc5465bf97f4c6dcb5527fa58d675c573ae7e6f420229d` | Next Steps: Local Processes and Logs added to that sentence; "four" became "five" |
+| Network Connectivity Diagnosis added (M4-F.2 to M4-F.5) | `e99ee86664082f1b94eedeb00a36b1318728275b006328228cfcc1730ad7aebd` | Next Steps: "all five current modules" became "all current modules". This is the current revision |
+
+Executable content: in every revision listed, the 39 fenced blocks, including both cleanup actions, are the same in count, order, info string, and content as in the executed revision; ordered block list SHA-256 `8d67a836791730bbc1460287463fd4ebdd5429c0fbca39dea65079a4110cb76f`. Block equality was checked one block at a time (info string and SHA-256 of the content), and the ordered block list hash below uses the convention of the [Local Processes and Logs closure report](process-and-log-inspection-linux-l1-closure.md#revision-chain-and-hash-bindings) (SHA-256 of each block's content, one hash per line). The competency record, `assessmentRevision` 1, the objectives, the question wording, and the completion criteria are unchanged. The known limitations and the "Not validated" list below apply unchanged. The `pt-BR` draft remains outdated and unpublished; its translation evidence was not rebound.
+
 ## Known limitations
 
 - **Symbolic links inside the laboratory.** The cleanup verification lists them but does not stop, and the removal action does not check for them again. The human checkpoint after verification is what stops the learner. M4-C.1 confirmed this at runtime and measured the effect of ignoring the checkpoint on one synthetic fixture: the removal deleted the three links together with the lab, while the linked file, the linked directory, and the directory's content stayed byte-identical outside the lab. This was observed with GNU coreutils 9.4 only.

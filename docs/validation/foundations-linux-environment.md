@@ -61,3 +61,31 @@ One container from this image, with the baseline above, passed these infrastruct
 - A real pseudo-terminal driven one block at a time (D17) has not been exercised.
 - Environment classes L2 (BusyBox), L3 (Git older than 2.32.0), the Linux VM for `LAS-P01`, and every macOS environment are not prepared.
 - The image is arm64 only, built on an Apple silicon host through Docker Desktop's Linux VM; an amd64 variant was not built.
+
+## Derived class L1-NET
+
+L1-NET is the environment class of the [Network Connectivity Diagnosis](../modules/network-connectivity-basics.md) validation (tasks M4-F.3 and M4-F.3A, 2026-12-14). It is derived from the L1 image above, which it leaves unchanged, and adds only Python 3 and curl, which that module needs. Results are in the [closure report](network-connectivity-basics-linux-l1-net-closure.md). This section is infrastructure documentation, not laboratory evidence.
+
+Build recipe: [`environment/linux-l1-net.Dockerfile`](environment/linux-l1-net.Dockerfile), a byte-identical copy of the recipe that was built (SHA-256 `1956c8c4bb9a1eb8d451e3914057521b66f0726b2f7fb5c5873c842e9f85db39`). It starts `FROM` the local L1 tag, installs every package that `apt-get` adds, each pinned to the version resolved on 2026-12-14 from the official Ubuntu 24.04 (noble) ports archive, with `--no-install-recommends`, removes the package lists, and runs as the existing user `ubuntu` (uid 1000). Before the build, a separate resolution step that produced no image recorded the candidate versions with `apt-cache policy` and a simulated installation. No `iproute2`, `lsof`, or other diagnostic tool was added.
+
+| Item | Value (build of 2026-12-14, 17:11 UTC) |
+| --- | --- |
+| Tag | `foundations-lab-l1-net:ubuntu24.04-py3.12-curl8.5` |
+| Image ID | `sha256:82adbbd2cdb0e38814e8072b7d85074c70a4a117c384296550fda6cd8c13c112` |
+| Base | The L1 image `sha256:922a342b0606fe9a4036e7062ee97e39c79597814a0f91addab3abd9e02e1d38`, unchanged; its three filesystem layers are the first three layers of L1-NET |
+| Release and platform | Ubuntu 24.04.5 LTS, linux/arm64; kernel `7.0.14-linuxkit` (Docker Desktop's Linux VM on an Apple silicon host) |
+| Python | 3.12.3 (`python3` `3.12.3-0ubuntu2.1`, `python3.12` `3.12.3-1ubuntu0.18`) |
+| curl | 8.5.0 (`curl` and `libcurl4t64` `8.5.0-2ubuntu10.16`) |
+| Other tools | `ps` from procps-ng 4.0.4; `/bin/sh` is `dash`; GNU coreutils 9.4, as in L1 |
+
+Package changes against L1, from the package inventories of both images: 15 packages added and 1 upgraded, none removed (115 packages in L1, 130 in L1-NET); `apt-get` reported the same result, "1 upgraded, 15 newly installed, 0 to remove", in the resolution step and in the build. Added: `curl`, `libcurl4t64`, `libpython3-stdlib`, `libpython3.12-minimal`, `libpython3.12-stdlib`, `libreadline8t64`, `libsqlite3-0`, `media-types`, `netbase`, `python3`, `python3-minimal`, `python3.12`, `python3.12-minimal`, `readline-common`, `tzdata`. Upgraded: `libexpat1` from `2.6.1-2ubuntu0.6` (L1) to `2.6.1-2ubuntu0.9`: `apt-get` listed it among the additional packages needed for the requested ones and selected the newer version from the updates suite, and the recipe pins that version. This upgrade is the only change to a package that L1 already contained.
+
+Build rules: as for L1, network access only for retrieving packages from the signed Ubuntu archive during the build; a build context containing only the Dockerfile; no mounts, no secrets, no privileged build; nothing installed on the host.
+
+Reproducibility limits: the image ID identifies the one local build that was used; it was not pushed to any registry and cannot be retrieved from one. The Dockerfile identifies only the recipe. Every installed package is version-pinned, but pinning does not make the build byte-for-byte reproducible, and the archive may stop serving a pinned version, in which case a rebuild fails instead of choosing another one. No rebuild was attempted to compare results.
+
+**Run baseline.** Every L1-NET container used the [L1 run baseline](#run-baseline-for-lab-containers) unchanged, with PID 1 `sleep infinity` and shells entered with `docker exec`. It was asserted for every container from `docker inspect` and from inside: `--pull=never` with the image ID above; `--network none`, which leaves only the loopback interface up, with no route; user `1000:1000`; all capability sets `0` (`--cap-drop ALL`); `no-new-privileges` (`NoNewPrivs: 1`); default seccomp filter (`Seccomp: 2`); not privileged; read-only root filesystem; the only writable location a 64 MiB tmpfs at `/home/ubuntu` (`nosuid,nodev,noexec`, mode `0700`); no bind mounts, volumes, devices, or container socket; 256 MiB memory without swap, 1 CPU, 64 processes; private PID and IPC namespaces; environment limited to `HOME`, `LC_ALL`, `PATH`, and `TZ`. Lab servers listened on `127.0.0.1` inside that namespace only.
+
+Two fixture variants changed one control each and were used only for the cases named, never for learner-path cases: **L1-NET-FX** adds an 8 MiB executable tmpfs at `/fxbin` for harness wrappers (NET-N08, N09, N14, N17), and **L1-NET-HOSTS** adds host-file entries with `--add-host` (NET-N02).
+
+Not prepared: an amd64 variant, other Linux distributions (NET-X02), and every macOS environment (NET-X01).

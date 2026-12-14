@@ -1,6 +1,6 @@
 # Local Processes and Logs — Linux L1 Validation Closure Report
 
-**Status: Linux L1 validation complete with documented limitations.** The [validation matrix in the specification](../specifications/process-and-log-inspection.md#cases) planned 66 identifiers. The environment preflight passed in task M4-E.3A, and 62 identifiers were executed in task M4-E.3B on 2026-12-10: 61 `PASS` and 1 `FAIL` (C03). Three identifiers were not executed: X01 and X02, which need other environments, and H01, a human learner. Targeted remediation (M4-E.3C, 2026-12-11) and a lifecycle safety remediation (M4-E.3D, 2026-12-12) followed, each with its own regression runs. An independent technical review (M4-E.4) found no blocking defect in the design or the executable content, and a prose-only consolidation (M4-E.5, 2026-12-13) resolved its findings. This report summarizes external evidence. It does not validate the module on other platforms, it does not record any publication or consumer integration, and it does not show that any learner understands the material.
+**Status: Linux L1 validation complete with documented limitations.** The [validation matrix in the specification](../specifications/process-and-log-inspection.md#cases) planned 66 identifiers. The environment preflight passed in task M4-E.3A, and 62 identifiers were executed in task M4-E.3B on 2026-12-10: 61 `PASS` and 1 `FAIL` (C03). Three identifiers were not executed: X01 and X02, which need other environments, and H01, a human learner. Targeted remediation (M4-E.3C, 2026-12-11) and a lifecycle safety remediation (M4-E.3D, 2026-12-12) followed, each with its own regression runs. An independent technical review (M4-E.4) found no blocking defect in the design or the executable content, and a prose-only consolidation (M4-E.5, 2026-12-13) resolved its findings. A later editorial successor of the module, which links Network Connectivity Diagnosis, is bound in [editorial successor](#editorial-successor-m4-f2-to-m4-f5-2026-12-14). This report summarizes external evidence. It does not validate the module on other platforms, it does not record any publication or consumer integration, and it does not show that any learner understands the material.
 
 ## Executive summary
 
@@ -208,6 +208,18 @@ The review was independent of the implementation. It recomputed the bindings, re
 One further wording correction was made: the module no longer describes a successful `kill` status as delivery of the signal. A status of `0` shows that the signal request succeeded; it does not show that the program handled the signal, ended, or released its resources.
 
 **Narrow `COLUMNS` (maintainer decision: option A).** The optional, observation-only recovery stays as it is, and no `unset COLUMNS` was added to the setup or resume blocks. A learner whose lab shell exports a narrow `COLUMNS` value may be unable to complete the guided `TERM` exercise in that shell and may need assistance. A real occurrence in a learner pilot is a trigger to reconsider adding it (option B).
+
+## Editorial successor (M4-F.2 to M4-F.5, 2026-12-14)
+
+The sections above are unchanged, including the execution bindings and the M4-E.5 final editorial successor in [revision chain and hash bindings](#revision-chain-and-hash-bindings). Adding Network Connectivity Diagnosis, which requires this competency, changed one paragraph of the module's Next Steps twice. **Neither revision was executed.** Their full-file hashes differ from the M4-E.5 revision, so evidence recorded for earlier bytes does not apply to them automatically; what carries over is executable equivalence, established by comparison only.
+
+| Revision | Module SHA-256 | Change |
+| --- | --- | --- |
+| M4-E.5 final editorial successor (commit `3dce05b`) | `9ff07d80f8a25000dee3b8f82c81833265eb547024c70d9c88f8795b3e003cca` | See above |
+| M4-F.2 intermediate candidate (not committed) | `f2dcd4b7b023ced8d746b0a3e1afb15e4d990c2777f6f479d7bf2b695d19c0a6` | Next Steps: the sentence about a planned networking module became a link to Network Connectivity Diagnosis, saying that it requires this module, uses its confirmed `TERM` procedure, and that its runtime verification was pending |
+| M4-F.5 final editorial successor | `55b753d44947c3b07845f4c350506c3045a6e45535d4294f9639507cf843764e` | Next Steps: "Its runtime verification is still pending" became "It has been run on Linux only, with documented limitations". This is the current revision |
+
+Executable content: the 31 fenced blocks are byte-identical in count, order, info string, and content to the M4-E.3D executed revision and to the M4-E.5 revision, with the ordered block list hash `f364d221fb7b0684535e3e9ca2872991f33fcb81198409a0553df23cab3c2019` recorded above, so the four supplied programs are unchanged. The specification is unchanged (`4273c0663ff9fba90c60f91a9a41224cfd8af1d4d3e7500111ff45357658ebf4`, R-PLI-1 `25dad174…`). The competency record, `assessmentRevision` 1, the objectives, the questions, and the completion criteria are unchanged. No translation exists.
 
 ## Objective-to-evidence coverage (mechanical only)
 
