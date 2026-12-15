@@ -290,6 +290,17 @@ Everything under [Not verified](#not-verified) still applies. Stated explicitly:
 
 Changes that the review suggested and that were deliberately not made are listed as possible future improvements in the [specification](../specifications/shell-script-automation.md#m4-d5-consolidation). They would need learner evidence first.
 
+## Editorial successor (M5-D.1, 2026-12-15)
+
+The sections above are unchanged, including the execution bindings and the earlier editorial successors. The Foundations editorial remediation (M5-D.1) changed this module's prose only. **This revision was not executed.** Its full-file hash differs, so evidence recorded for earlier bytes does not apply to it automatically; what carries over is executable equivalence, established by comparison only.
+
+| Revision | Module SHA-256 | Change |
+| --- | --- | --- |
+| Previous current revision (commit `ae57175`) | `1a4615f9d8de6ad95885db1403aa150144716b42aa93c511ef3ae2e8ae53ae96` | See above |
+| M5-D.1 editorial successor (uncommitted candidate) | `267c978686a7c28f4238df1cecb9d60bbd3adeafed2564b7223f5a2544112bae` | Prerequisites: "safety helpers" became "safety checks", and a link to the course-wide explanation of code blocks, `STOP`, and getting help in [Start Here](../start-here.md#what-stop-means). Step 1 checkpoint: "to make room" became "to free the name" |
+
+Executable content: the 33 fenced blocks (32 `sh` and 1 `text`) are byte-identical in count, order, info string, and content to every revision in the [revision chain](#revision-chain), including the revision executed in M4-D.3; the SHA-256 of the ordered list of block hashes is `a923437b5f975892d43a74adb47458b320a9707595e01911366a15f947185147`, computed with the same convention as there. The three supplied scripts written by here-documents are unchanged. The headings are unchanged. The specification and R-SSA-1 are unchanged. The competency record, `assessmentRevision` 1, the objectives, the questions, and the completion criteria are unchanged. This comparison shows that the commands are the same; it does not show that the learner experience is unchanged, and the new explanations have not been tried by a learner. The comparison inventories are stored outside this repository in the maintainer's private evidence store, under `foundations-lab-validation/phase-m5-d1-foundations-editorial-remediation/`; earlier evidence was not modified.
+
 ## Evidence references
 
 Raw evidence is stored outside this repository in the maintainer's private evidence store, under `foundations-lab-validation/phase-m4-d3-ssa-validation/`. It contains the authorization note, the candidate inventory and block hashes, the driver (copied from the M4-C.2 driver, whose source hash is recorded), every command sent, raw terminal transcripts, per-run JSON results with filesystem snapshots, isolation records, and the Docker resource inventories before and after the campaign. No credential or personal data is included. The M4-D.5 evidence is stored separately in the same store, under `foundations-lab-validation/phase-m4-d5-ssa-consolidation/`: the authorization note, the candidate and block inventories before and after the remediation, the SSA-S03 driver, the commands sent, raw terminal transcripts, per-run results with filesystem snapshots, isolation records, and the Docker resource inventories. The M4-D.3 evidence was not modified.

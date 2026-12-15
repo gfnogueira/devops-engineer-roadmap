@@ -6,6 +6,8 @@
 
 *Editorial revision (2026-12-07): a later wording-only revision of the module was compared with the executed one and was not itself executed; discrepancy D-2 received a documentary disposition. See [M4-C.3A editorial revision](#m4-c3a-editorial-revision-2026-12-07).*
 
+*Editorial successor (2026-12-15): a later prose-only revision, not executed, is bound in [editorial successor (M5-D.1)](#editorial-successor-m5-d1-2026-12-15).*
+
 ## Executive summary
 
 - **Scope.** The canonical [Local Access and Secrets module](../modules/local-access-and-secrets.md) (file hash `b4ac72d923ac025c4af567d7003991118aa9346535315467f0bfcefae8a556b8`, unchanged throughout) was exercised block by block in disposable Linux containers, through a real pseudo-terminal, with `dash` as the laboratory shell, as an ordinary user.
@@ -397,3 +399,14 @@ Unchanged by decision: the cleanup guidance, including "for a partial attempt, r
 **Disposition of D-2 (documentary).** The module (cleanup after assessment) runs the read-only verification helper first, then sends the learner to the challenge cleanup, which "starts at the verified lab root", then the guided removals. The matrix's `RUN-LAS-A` order lists `C06` before `G11` and gives `G11` the setup "after C06 (A) or G10 (B)"; `TFO` has the same pattern (`C07` before `G12`). The module describes the learner-facing procedure. The difference affects no command, removal target, safety boundary or completion evidence; it concerns only when the read-only verifier is first run. The matrix is the historical plan of record, so its run orders were not rewritten; a dated note in the [matrix](foundations-validation-matrix.md) now states that execution follows the module order. The historical D-2 entry above is unchanged: in the first L1 validation the verifier ran twice by maintainer decision, and in M4-C.2 the verifier ran before the challenge cleanup and again after it (counted as `G11`) for both modules.
 
 Not established by this comparison: anything listed under "Not verified" in the M4-C.2 section above. The `pt-BR` draft of this module is now outdated relative to the editorial revision; it remains an unpublished draft.
+
+## Editorial successor (M5-D.1, 2026-12-15)
+
+The sections above are unchanged, including the execution bindings and the earlier editorial successors. The Foundations editorial remediation (M5-D.1) changed this module's prose only. **This revision was not executed.** Its full-file hash differs, so evidence recorded for earlier bytes does not apply to it automatically; what carries over is executable equivalence, established by comparison only.
+
+| Revision | Module SHA-256 | Change |
+| --- | --- | --- |
+| Previous current revision (commit `ae57175`) | `aac57a85489dc43afcd574ab3887bb39a14215dd0ad44b3a14d5c71757125c23` | See above |
+| M5-D.1 editorial successor (uncommitted candidate) | `8bfcc1009daf4fb59f4ab42686e1fd4c4d65a38ae4c441eb5ee9e5c6fd7c85a1` | Prerequisites: a link to the course-wide explanation of code blocks, `STOP`, and getting help in [Start Here](../start-here.md#what-stop-means). Next Steps: now lists every available module and states the required prerequisites, as the other modules do |
+
+Executable content: the 14 fenced blocks (13 shell blocks and the synthetic `text` example) are byte-identical in count, order, info string, and content to the M4-C.3A editorial revision, and therefore to the revision executed in M4-C.2; ordered block list SHA-256 `51fb8c80ff43f7ee03c2da81459a0220eedad22b5748016b851d1c7fed449fe9` (convention of the [Local Processes and Logs closure report](process-and-log-inspection-linux-l1-closure.md#revision-chain-and-hash-bindings)). The headings are unchanged. The competency record, `assessmentRevision` 1, the objectives, the questions, and the completion criteria are unchanged. This comparison shows that the commands are the same; it does not show that the learner experience is unchanged, and the new explanations have not been tried by a learner. The comparison inventories are stored outside this repository in the maintainer's private evidence store, under `foundations-lab-validation/phase-m5-d1-foundations-editorial-remediation/`; earlier evidence was not modified.

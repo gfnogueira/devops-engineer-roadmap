@@ -28,7 +28,7 @@ Required environment:
 
 No cloud account, paid service, Docker, package installation, or elevated privilege is needed. Commands use POSIX-compatible syntax and options, without GNU-only flags. Exact prompts, diagnostic wording, listing layout, and permission suffixes can differ between systems. These portability choices still need execution testing on both platforms.
 
-Run blocks in order and inspect each result. Do not paste the whole lesson as a script: some commands deliberately fail, and deletion prompts need your answer. Stop on any **unexpected** failure. All exercise writes belong inside the newly created lab directory; do not use existing personal files, credentials, symlinks, or imported directory trees.
+Run blocks in order and inspect each result. Do not paste the whole lesson as a script: some commands deliberately fail, and deletion prompts need your answer. Stop on any **unexpected** failure. All exercise writes belong inside the newly created lab directory; do not use existing personal files, credentials, symlinks, or imported directory trees. [Start Here](../start-here.md#entering-a-code-block) explains how to enter code blocks, and [What STOP means](../start-here.md#what-stop-means) explains, for the whole course, expected failures, `STOP` lines, stopping, and getting help. The instructions in this module apply in addition, where they appear.
 
 ## Learning Objectives
 
@@ -76,7 +76,7 @@ In a long listing, the first character identifies the entry type (`d` for a dire
 
 ## Recommended Resources
 
-Use these selectively while working, not as a prerequisite reading marathon. All linked pages below and the utility references above were opened and reviewed on **2026-11-12**. They are free to read without an account; the local exercises require no paid infrastructure.
+Use these selectively while working; you do not need to read them all before you start. All linked pages below and the utility references above were opened and reviewed on **2026-11-12**. They are free to read without an account; the local exercises require no paid infrastructure.
 
 | Resource and publisher | Read for | Scope and limitations |
 | --- | --- | --- |
@@ -108,7 +108,7 @@ The second path identifies your home directory, often under `/home` on Linux or 
 
 If your home directory is shared, synchronized, managed, or a repository, ask an instructor or administrator to identify an existing writable local directory. To enter that directory, type `cd`, a space, and its actual absolute path in single quotes; then run `pwd -P` and confirm the location. Do not guess a path or change its permissions. If you cannot identify a suitable location, stop before setup.
 
-You have now practiced identifying and changing location before creating anything. The blocks that manage shell settings and error handling below are safety helpers: understand when to stop, but you do not need to memorize their control syntax to demonstrate file operations.
+You have now practiced identifying and changing location before creating anything. The blocks that manage shell settings and error handling below are safety checks: understand when to stop, but you do not need to memorize their control syntax to demonstrate file operations.
 
 #### 1. Establish an isolated workspace
 
@@ -136,7 +136,7 @@ else
 fi
 ```
 
-**Checkpoint:** the printed path ends in `/terminal-file-operations-lab`, and the directory mode begins `drwx------`. Record the path privately so you can find this workspace again. On failure, the shell stays open, but do not proceed to step 2. If the name already exists, do not delete it to make room: choose another personal parent, or use [resume an interrupted session](#resume-an-interrupted-session) if it is your recorded lab. Stop if the permission expectation fails. Do not use `sudo` or change permissions outside the lab.
+**Checkpoint:** the printed path ends in `/terminal-file-operations-lab`, and the directory mode begins `drwx------`. Record the path privately so you can find this workspace again. On failure, the shell stays open, but do not proceed to step 2. If the name already exists, do not delete it to free the name: choose another personal parent, or use [resume an interrupted session](#resume-an-interrupted-session) if it is your recorded lab. Stop if the permission expectation fails. Do not use `sudo` or change permissions outside the lab.
 
 #### 2. Create and inspect synthetic input
 
@@ -290,7 +290,7 @@ ls -a .
 
 **Checkpoint:** the lab root contains only `.` and `..`. If `rmdir` reports that a directory is not empty, it has still removed any of the other named directories that were empty: a nonzero status does not mean that nothing changed. Run `ls -a .` to see what remains, inspect the non-empty directory with `ls -a`, remove only known lab artifacts individually, then use `rmdir` on just the directories that remain. Do not add recursive or force flags. If the lab stopped partway through, remove only files that actually exist; a leftover `draft.txt`, for example, should be inspected before individual removal.
 
-Finally, use this safety helper to leave the lab and remove its now-empty directory. `test -n` requires a nonempty recorded path, and the next test requires your physical location to match it. Only then may the block change directory and remove that exact absolute path. The absence check, success message, and `exit` are reached only after successful removal; the parent directory's other contents remain untouched.
+Finally, use this safety check to leave the lab and remove its now-empty directory. `test -n` requires a nonempty recorded path, and the next test requires your physical location to match it. Only then may the block change directory and remove that exact absolute path. The absence check, success message, and `exit` are reached only after successful removal; the parent directory's other contents remain untouched.
 
 ```sh
 if test -n "$lab_root" &&
@@ -381,6 +381,6 @@ For remediation, explain the failed checkpoint and choose either [resume](#resum
 
 ## Next Steps
 
-[Local Access and Synthetic Secrets](local-access-and-secrets.md) builds on scoped files and permissions. [Local Git Change Management](git-change-management.md) builds on preserving, inspecting, and recovering changes. Both are available and have been run on Linux in the same kind of reference environment, each with documented limitations. Neither has been validated on macOS; read each module's verification status for what has and has not been checked before relying on its expected outputs. Both require this competency independently; neither is a prerequisite for the other. [Safe Shell Script Automation](shell-script-automation.md) also requires only this competency: it turns the conditionals, exit-status checks, variables, and child shell used here as safety helpers into a script you write and test; read its verification status first. [Local Processes and Logs](process-and-log-inspection.md) also requires only this competency: it uses your redirection and cleanup skills to keep one pair of log files per program run and to remove only identified lab files. It has been run on Linux only; read its verification status first. The [Foundations learning path](../learning-paths/foundations.md) shows all current modules and a suggested order.
+[Local Access and Synthetic Secrets](local-access-and-secrets.md) builds on scoped files and permissions. [Local Git Change Management](git-change-management.md) builds on preserving, inspecting, and recovering changes. Both are available and have been run on Linux in the same kind of reference environment, each with documented limitations. Neither has been validated on macOS; read each module's verification status for what has and has not been checked before relying on its expected outputs. Both require this competency independently; neither is a prerequisite for the other. [Safe Shell Script Automation](shell-script-automation.md) also requires only this competency: it turns the conditionals, exit-status checks, variables, and child shell used here as safety checks into a script you write and test; read its verification status first. [Local Processes and Logs](process-and-log-inspection.md) also requires only this competency: it uses your redirection and cleanup skills to keep one pair of log files per program run and to remove only identified lab files. It has been run on Linux only; read its verification status first. The [Foundations learning path](../learning-paths/foundations.md) shows all current modules and a suggested order.
 
 If paths still feel uncertain, draw the lab directory tree and predict reads from each child before running them. If safety checks feel mechanical, explain what each protects and what it leaves unprotected. For contributing improvements to this module, use the [curriculum authoring guide](../curriculum-authoring-guide.md).

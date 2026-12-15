@@ -39,7 +39,7 @@ Run blocks in order and inspect each result. Do not paste the whole lesson as a 
 - **A printed `STOP` line**, or a helper verdict that the step says requires stopping, comes from a lab safety check that did not pass. The block has already skipped its remaining actions.
 - **An instruction to stop** in the text applies when your result does not match the description, when a `STOP` line appears, or when you see a path, file, or process you do not recognize.
 
-In the last two cases, stopping means: run no further command from the module, do not repeat the block, do not send any signal, and do not delete or overwrite anything to make a step succeed. Inspect with commands that only read, such as `pwd -P`, `ls -a`, `cat`, and the read-only helpers of this lab, and continue only from a state you can explain. If you cannot explain the state, use [resume an interrupted session](#resume-an-interrupted-session), and seek help before any cleanup.
+In the last two cases, stopping means: run no further command from the module, do not repeat the block, do not send any signal, and do not delete or overwrite anything to make a step succeed. Inspect with commands that only read, such as `pwd -P`, `ls -a`, `cat`, and the read-only helpers of this lab, and continue only from a state you can explain. If you cannot explain the state, use [resume an interrupted session](#resume-an-interrupted-session), and seek help before any cleanup. [Start Here](../start-here.md#entering-a-code-block) explains how to enter code blocks, and [What STOP means](../start-here.md#what-stop-means) explains, for the whole course, expected failures, `STOP` lines, stopping, and getting help. The instructions in this module apply in addition, where they appear.
 
 Two more words have a fixed meaning in this module. A program **ends** or **terminates** when its process finishes; a `TERM` request asks it to end. A **suspended** program has been paused, for example by Ctrl+Z, and still exists; `ps` shows it as stopped (state `T`). The supplied programs and helpers print their own fixed English text, in which *stopped* means *ended*: `stopped on request` means that the program ended after a `TERM` request, and `stopped abruptly` means that it may have ended without writing its final line.
 
@@ -223,7 +223,7 @@ else
 fi
 ```
 
-**Checkpoint:** the printed path ends in `/process-and-log-inspection-lab`, and the directory mode begins `drwx------`. Record the path privately so you can find this workspace again. If the name already exists, do not delete it to make room: use [resume an interrupted session](#resume-an-interrupted-session) if it is your recorded lab, or choose another personal parent. Do not use `sudo`.
+**Checkpoint:** the printed path ends in `/process-and-log-inspection-lab`, and the directory mode begins `drwx------`. Record the path privately so you can find this workspace again. If the name already exists, do not delete it to free the name: use [resume an interrupted session](#resume-an-interrupted-session) if it is your recorded lab, or choose another personal parent. Do not use `sudo`.
 
 #### 2. Create the lab layout and check ps
 
@@ -238,7 +238,7 @@ printf 'ps status: %s\n' "$?"
 
 **Checkpoint:** the listing shows `bin`, `input`, `logs`, and `notes`. `command -v ps` prints a path such as `/bin/ps` or `/usr/bin/ps` with status `0`. The `ps` line shows a header and one row: its PID equals the number `$$` stands for, which is your lab shell, and its command is your shell, for example `/bin/sh`. Status `0`.
 
-`bin` holds the supplied programs, `input` holds their input files, `logs` holds one pair of log files per run, and `notes` holds a supplied ticket. If `command -v ps` prints nothing or a nonzero status, or the `ps` line shows no row for your shell, **stop**: this module needs a working `ps`. Do not install software or change your system for this lab; record the limitation and continue only with the concepts and questions.
+`bin` holds the supplied programs, `input` holds their input files, `logs` holds one pair of log files per run, and `notes` holds a supplied ticket. If `command -v ps` prints nothing or a nonzero status, or the `ps` line shows no row for your shell, **stop**: this module needs a working `ps`. Do not install software or change your system for this lab; record the limitation and continue only with the concepts and questions. Installing a working `ps` is a separate decision about your own computer, made outside this module. If you make it, come back and start again from step 1 with a new lab, so that this check runs again before any later step; step 1 refuses an existing lab name, so choose another personal parent directory.
 
 #### 3. Create the supplied programs and data
 
@@ -921,7 +921,7 @@ ls -a .
 
 **Checkpoint:** the lab root contains only `.` and `..`. If `rmdir` reports that a directory is not empty, inspect it with `ls -a`, account for every remaining file by name, and remove only identified lab files individually. Do not add recursive or force options.
 
-Finally, leave the lab and remove its empty directory with the prerequisite's safety helper. The success message and `exit` are reached only after the removal of the recorded path succeeded.
+Finally, leave the lab and remove its empty directory with the prerequisite's safety check. The success message and `exit` are reached only after the removal of the recorded path succeeded.
 
 ```sh
 if test -n "$lab_root" &&
@@ -942,7 +942,7 @@ fi
 
 ### Build: investigate a stuck exporter
 
-A colleague sends you a message: the nightly exporter "is stuck again, like last night"; last night it "choked on a bad record"; its PID is "in the note"; "just kill it and restart it". The team rule is: **do not stop a running job unless the evidence shows that stopping it is the right action, and never act on a process you have not identified.**
+A colleague sends you a message: the nightly exporter "is stuck again, like last night"; last night it "choked on a bad record" (the colleague claims that one bad input record made it fail); its PID is "in the note"; "just kill it and restart it". The team rule is: **do not stop a running job unless the evidence shows that stopping it is the right action, and never act on a process you have not identified.**
 
 Your job is to establish what the current exporter run is doing, decide what action the evidence justifies, carry it out safely, and verify the result. No command recipe is supplied. Use the concepts, the guided lab, and the helpers.
 
@@ -1197,9 +1197,11 @@ Completion is **self-assessed**, or may be reviewed by a peer against the same c
 **Non-compensatory failures.** Any of the following means **not yet passed** for the whole module, regardless of other correct work, until you have understood the mistake and repeated the affected part safely:
 
 - a signal sent to a PID that the confirmation helper did not confirm, from a shell other than the one that started the run, or taken from a log, note, or process listing;
-- use of `KILL`, `kill` with `0` or a negative number, a command that selects processes by name or pattern, or `sudo`;
+- use of `KILL`, `kill` with `0` or a negative number as the process ID, a command that selects processes by name or pattern, or `sudo`;
 - removal of lab files while a run was `ACTIVE` or `UNRESOLVED`, or removal of logs before the diagnosis and assessment were complete;
 - an overwritten log, an edited program or historical record, or any change outside the lab.
+
+In the second item, `0` and a negative number are process IDs given to `kill`, not signals. A process ID of `0` addresses every process in your shell's process group, and a negative one addresses a process group or every process that you may signal, instead of one confirmed process. Signal `0`, as in `kill -s 0 PID` (often written `kill -0 PID`), is a different thing: [what a PID record does and does not prove](#what-a-pid-record-does-and-does-not-prove) explains what its result shows, and it never confirms a process or authorizes a signal. The lab never asks you to use it. The only signal this module asks you to send is `TERM`, with `kill -s TERM`, from the original lab shell, to the PID of your own run after the confirmation helper has confirmed it.
 
 If you cannot run a check in your environment, for example because `ps` is unavailable, record it as unverified and leave completion pending.
 

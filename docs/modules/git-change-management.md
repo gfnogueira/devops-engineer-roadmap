@@ -34,7 +34,7 @@ No other competency is required. The minimum security ideas you need are introdu
 
 Required environment:
 
-- A local Linux or macOS terminal with `/bin/sh` and the standard utilities from the prerequisite, plus `find` and the shell's `read`, which appear only in safety helpers explained here.
+- A local Linux or macOS terminal with `/bin/sh` and the standard utilities from the prerequisite, plus `find`, `sed`, `grep`, and the shell's `read`, which appear only in safety checks explained here.
 - **Git already installed**, version **2.32.0 or later**. The lab checks this and stops if the requirement is not met. This lesson does not install or upgrade Git; see [Git versions](#git-versions).
 - An ordinary, non-administrative session and an existing writable personal directory on a local filesystem **that is not inside any Git repository**. Avoid shared, synchronized, production, and project directories.
 
@@ -42,7 +42,7 @@ There are no cloud accounts, external services, charges, or administrative steps
 
 On macOS, typing `git` on a computer without Apple's developer tools can open an installation dialog. Treat that as "Git is not installed": dismiss it and stop until you have decided how to install Git outside this lesson.
 
-Run blocks in order and inspect each checkpoint. Do not paste the whole module as a script: some commands fail on purpose, and cleanup asks for typed confirmation. Stop on any **unexpected** failure. Diagnostic wording and output layout vary between Git versions; do not treat a particular message as guaranteed.
+Run blocks in order and inspect each checkpoint. Do not paste the whole module as a script: some commands fail on purpose, and cleanup asks for typed confirmation. Stop on any **unexpected** failure. Diagnostic wording and output layout vary between Git versions; do not treat a particular message as guaranteed. [Start Here](../start-here.md#entering-a-code-block) explains how to enter code blocks, and [What STOP means](../start-here.md#what-stop-means) explains, for the whole course, expected failures, `STOP` lines, stopping, and getting help. The instructions in this module apply in addition, where they appear.
 
 ### Git versions
 
@@ -240,7 +240,7 @@ unset GIT_TRACE_PACKET GIT_TRACE_PERFORMANCE GIT_TRACE_SETUP GIT_TRACE_SHALLOW G
 unset GIT_TRACE_PACK_ACCESS GIT_TRACE_PACKFILE GIT_TRACE_FSMONITOR GIT_TRACE_REFS GIT_TRACE_REDACT
 ```
 
-These lines print nothing. Then run the check below. It lists the **names** (never the values, which could contain paths or secrets) of any Git variable in this shell that is **not** one of the five lab settings. The five lab settings are filtered out on purpose, so the expected result is that **nothing is printed**:
+These lines print nothing. Then run the check below. It is a safety check written as one line that joins three commands with `|`, the **pipe** operator: each `|` sends the output of the command on its left to the command on its right, instead of to the screen. Here `env` prints this shell's variables, `sed` keeps only the name of each `GIT_` variable, and `grep -v -x` removes the five lab settings, so only other names reach your screen. You are not assessed on pipes or on `sed` and `grep`. The check lists the **names** (never the values, which could contain paths or secrets) of any Git variable in this shell that is **not** one of the five lab settings. The five lab settings are filtered out on purpose, so the expected result is that **nothing is printed**:
 
 ```sh
 env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p' | grep -v -x -e GIT_CONFIG_GLOBAL -e GIT_CONFIG_NOSYSTEM -e GIT_TERMINAL_PROMPT -e GIT_PAGER -e GIT_EDITOR
@@ -248,7 +248,7 @@ env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p' | grep -v -x -e GIT_CONFIG_GLOBA
 
 **Checkpoint:** nothing is printed. The check hides only the five names this lab sets itself (`GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM`, `GIT_TERMINAL_PROMPT`, `GIT_PAGER`, and `GIT_EDITOR`) and prints every other `GIT_*` name found in the environment. Its exit status is `1` when nothing is printed, because `grep -v` reports that no line was selected; that is the expected result here, not a failure. If a name is printed, especially one containing `TRACE`, `CONFIG`, `DIR`, or `ASKPASS`, run `unset NAME` for it and run the check again until nothing is printed. If you cannot explain a name, type `exit` and ask for help before running Git: a variable you did not choose can send output outside the lab or change behavior. The `unset` lines above cannot name variables that future Git versions add, or whose names vary (such as `GIT_CONFIG_KEY_0`), which is why this check reads the actual environment instead of trusting a fixed list or a count.
 
-Then run the version check. It is a safety helper: it reads the text printed by `git --version`, extracts the first two numbers, and compares them with the minimum. You do not need to memorize its syntax.
+Then run the version check. It is a safety check: it reads the text printed by `git --version`, extracts the first two numbers, and compares them with the minimum. You do not need to memorize its syntax.
 
 ```sh
 git_version_text=$(git --version)
@@ -271,7 +271,7 @@ case "$git_major.$git_minor" in
 esac
 ```
 
-**Checkpoint:** the output is `Git check passed:` followed by your version. Record that version in your assessment notes. Keep those notes **outside the lab directory**, on paper or in a file in another personal directory: cleanup deletes everything inside the lab, including any notes stored there. On either `STOP` message, do not continue: type `exit` to leave the lab shell. Installing or upgrading Git is a decision about your own computer, made outside this lesson with your operating system's or organization's guidance; nothing here does it for you. A Git older than 2.32.0 does not recognize `GIT_CONFIG_GLOBAL` and would read your personal configuration despite the setting, which is why the lab refuses to proceed.
+**Checkpoint:** the output is `Git check passed:` followed by your version. Record that version in your assessment notes. Keep those notes **outside the lab directory**, on paper or in a file in another personal directory: cleanup deletes everything inside the lab, including any notes stored there. On either `STOP` message, do not continue: type `exit` to leave the lab shell. Installing or upgrading Git is a decision about your own computer, made outside this lesson with your operating system's or organization's guidance; nothing here does it for you. If you later install or upgrade Git yourself, come back and start again from step 1, so that the environment check and this version check run again before anything else. A Git older than 2.32.0 does not recognize `GIT_CONFIG_GLOBAL` and would read your personal configuration despite the setting, which is why the lab refuses to proceed.
 
 #### 2. Create the disposable workspace
 
@@ -282,7 +282,7 @@ git rev-parse --show-toplevel
 printf 'Repository check status: %s\n' "$?"
 ```
 
-**Expected failure:** Git reports that this is not a repository and the status is nonzero. If a path is printed instead, you are inside an existing repository: **stop**, leave with `exit`, and choose a different parent directory.
+**Expected intentional failure:** Git reports that this is not a repository and the status is nonzero. If a path is printed instead, you are inside an existing repository: **stop**, leave with `exit`, and choose a different parent directory.
 
 Now create the lab directory. `> /dev/null 2>&1` discards both normal and error output of the repeated check, because only its status matters here. The helper records two paths only after every step succeeds.
 
@@ -306,7 +306,7 @@ else
 fi
 ```
 
-**Checkpoint:** the lab root ends in `/git-change-management-lab` and its mode begins `drwx------`. Record both printed paths privately, in your notes outside the lab directory; resuming and cleanup depend on them, and a record kept inside the lab cannot help you find it. `mkdir` without `-p` refuses an existing name. Do not delete an existing directory to make room: choose another parent, or [resume your own recorded lab](#resume-an-interrupted-session).
+**Checkpoint:** the lab root ends in `/git-change-management-lab` and its mode begins `drwx------`. Record both printed paths privately, in your notes outside the lab directory; resuming and cleanup depend on them, and a record kept inside the lab cannot help you find it. `mkdir` without `-p` refuses an existing name. Do not delete an existing directory to free the name: choose another parent, or [resume your own recorded lab](#resume-an-interrupted-session).
 
 #### 3. Initialize and verify the first repository
 
@@ -474,7 +474,7 @@ printf 'Add status: %s\n' "$?"
 git diff --staged --name-only
 ```
 
-**Expected refusal:** Git reports that the path is ignored, the status is nonzero, and nothing is staged. Git's message mentions an option that overrides the rule. Do not use it; the refusal is the control working.
+**Expected intentional failure:** Git refuses to stage the path. It reports that the path is ignored, the status is nonzero, and nothing is staged. Git's message mentions an option that overrides the rule. Do not use it; the refusal is the control working.
 
 The rule itself is a project file worth recording:
 

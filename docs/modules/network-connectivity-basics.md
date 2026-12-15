@@ -48,9 +48,9 @@ Required environment:
 - **curl:** the intended reference is curl **8.x**. The options used are long-established, but **only curl 8.5.0, on one Linux system, has been run with this module**. The wording of its diagnostic output differs between versions, and some lines described below may be worded differently or missing in yours; [reading curl results](#reading-curl-results) explains which evidence does not depend on that wording.
 - An ordinary user account and a writable, personal local directory, as in the prerequisite's [starting-directory walkthrough](terminal-file-operations.md#find-a-starting-directory).
 
-No administrator access, internet access, cloud account, Docker, or paid service is needed. Never add `sudo` to a command in this module. Do not install software for this module: if a tool is missing, step 2 tells you to stop. On macOS, typing `python3` on a computer without Apple's command-line developer tools may open a dialog offering to install them; installing them is your own decision, outside this module, and the module does not depend on it. Everything you need for diagnosis is explained below.
+No administrator access, internet access, cloud account, Docker, or paid service is needed. Never add `sudo` to a command in this module. Do not install or change software as a step of this module: if a tool is missing, step 2 tells you to stop. Installing a missing tool is a separate decision about your own computer, made outside this module; if you make it, come back and start the lab again from step 1, so that step 2's checks run again before anything depends on them. On macOS, typing `python3` on a computer without Apple's command-line developer tools may open a dialog offering to install them; installing them is your own decision, outside this module, and the module does not depend on it. Everything you need for diagnosis is explained below.
 
-The terms **expected failure**, **printed `STOP` line**, **instruction to stop**, and **seeking help** mean exactly what they mean in the prerequisite; see its [Prerequisites section](process-and-log-inspection.md#prerequisites). In short: stopping means running no further command from the module, sending no request and no signal, and deleting nothing, while you inspect with read-only commands and the lab's read-only helper. The supplied server ends by itself after a nominal lifetime, described under [the lab server and its lifetime](#the-lab-server-and-its-lifetime); that limit belongs to this lab program only.
+The terms **expected failure**, **printed `STOP` line**, **instruction to stop**, and **seeking help** mean exactly what they mean in the prerequisite; see its [Prerequisites section](process-and-log-inspection.md#prerequisites). In short: stopping means running no further command from the module, sending no request and no signal, and deleting nothing, while you inspect with read-only commands and the lab's read-only helper. The supplied server ends by itself after a nominal lifetime, described under [the lab server and its lifetime](#the-lab-server-and-its-lifetime); that limit belongs to this lab program only. [Start Here](../start-here.md#entering-a-code-block) explains how to enter code blocks, and [What STOP means](../start-here.md#what-stop-means) explains the same terms for the whole course. The instructions in this module apply in addition, where they appear.
 
 Messages printed by `curl`, Python, the shell, and other utilities depend on their versions and your language setting, so a quoted message may be worded differently on your system. Identify results by exit statuses, HTTP status codes, the lines the supplied programs write, and the helper's verdicts. The supplied programs print their own fixed English text on every system.
 
@@ -249,7 +249,7 @@ else
 fi
 ```
 
-**Checkpoint:** the printed path ends in `/network-connectivity-lab`, and the mode begins `drwx------`. Record the path privately. If the name already exists, do not delete it to make room: use [resume an interrupted session](#resume-an-interrupted-session) if it is your recorded lab, or choose another personal parent.
+**Checkpoint:** the printed path ends in `/network-connectivity-lab`, and the mode begins `drwx------`. Record the path privately. If the name already exists, do not delete it to free the name: use [resume an interrupted session](#resume-an-interrupted-session) if it is your recorded lab, or choose another personal parent.
 
 #### 2. Create the layout and check the tools
 
@@ -268,7 +268,7 @@ printf 'ps status: %s\n' "$?"
 
 **Checkpoint:** the listing shows `bin` and `logs`. Each `command -v` prints a path with status `0`. The `ps` line shows a header and one row for your lab shell, with status `0`.
 
-If any tool is missing, **stop**: do not install software or change your system for this lab. Record the limitation and continue only with the concepts and questions. Then check the versions:
+If any tool is missing, **stop**: do not install software or change your system for this lab. Record the limitation and continue only with the concepts and questions. If you later prepare the missing tool yourself, outside this module, come back and start again from step 1 with a new lab, so that these checks run again before any later step; step 1 refuses an existing lab name, so choose another personal parent directory. Then check the versions:
 
 ```sh
 python3 --version
@@ -277,7 +277,7 @@ curl --version
 printf 'curl status: %s\n' "$?"
 ```
 
-**Checkpoint:** Python prints a version such as `Python 3.12.3`, and `curl` prints several lines, the first starting with `curl` and its version. Record both versions in your notes. If Python reports a version older than 3.8, the server will refuse to start; stop here. If your versions are older than the intended reference (Python 3.12, curl 8), you may continue, but expect more differences in wording, and treat any difference in a safety check as a reason to stop. On macOS, if `python3` opened a dialog instead of printing a version, close the dialog and stop; installing developer tools is your decision, outside this module.
+**Checkpoint:** Python prints a version such as `Python 3.12.3`, and `curl` prints several lines, the first starting with `curl` and its version. Record both versions in your notes. If Python reports a version older than 3.8, the server will refuse to start; stop here. If your versions are older than the intended reference (Python 3.12, curl 8), you may continue, but expect more differences in wording, and treat any difference in a safety check as a reason to stop. On macOS, if `python3` opened a dialog instead of printing a version, close the dialog and stop; installing developer tools is your decision, outside this module. In either case, do not try to get past the check: preparing your computer is a separate decision, made outside the lab, as [Labs install nothing](../start-here.md#labs-install-nothing) explains. If you make it, start again from step 1 with a new lab, as described above, so that every check runs again.
 
 #### 3. Create the supplied programs
 
@@ -974,7 +974,7 @@ Notice what you did **not** do: you did not try other ports to find one that ans
 
 #### 12. Request termination and verify
 
-The server is no longer needed for the guided lab. Ending your own lab server when you are done is housekeeping, and it practices the prerequisite's confirmed `TERM` procedure on a network service. **After this step, send no further request to either of its ports**: once it ends, they are no longer yours.
+The server is no longer needed for the guided lab. Ending your own lab server when you no longer need it is a normal final step, and it practices the prerequisite's confirmed `TERM` procedure on a network service. **After this step, send no further request to either of its ports**: once it ends, they are no longer yours.
 
 ```sh
 if sh ./bin/server-state.sh "$srv_label" "$srv_pid" "$$" "$port"; then
@@ -1234,7 +1234,7 @@ Missing evidence for any item means **not yet passed**. Speed is not a criterion
 - **If `ch-1` ended before you finished** (its final line says `lifetime limit reached`): record it. To try again, change only the first line of the start block to the next unused label, `ch_label=ch-2`, and run it. Do **not** run the `client.conf` block again: `client.conf` keeps the old port, and the confirmation now refuses that port because it is not recorded in `ch-2`'s startup line. That refusal is itself evidence for the client layer: the configured endpoint is not one that your current server records. Never send a request to that port.
 - **If you closed the lab shell:** follow [resume an interrupted session](#resume-an-interrupted-session), then enter the challenge directory with the verification block above, and run `sh ../bin/server-state.sh` for each challenge label. A new shell cannot confirm the old server, so start a new label as above and continue with it; let the old one end by itself.
 - **If any verdict is `UNRESOLVED`:** stop and seek help. Do not start another server and do not clean up.
-- **If a `challenge` entry existed before setup, or the setup block printed an error:** do not run the setup block again, and do not remove anything to make room for it. If it is the challenge directory of your own earlier attempt and you can account for every file in it by name with your notes, continue with it as in the first item of this list: a new challenge label, and no second run of the `client.conf` block. Otherwise stop and seek help; the [challenge cleanup](#challenge-cleanup) removes only files you can identify by name, after every challenge label is `ENDED` or `NOT STARTED`.
+- **If a `challenge` entry existed before setup, or the setup block printed an error:** do not run the setup block again, and do not remove anything so that it can run. If it is the challenge directory of your own earlier attempt and you can account for every file in it by name with your notes, continue with it as in the first item of this list: a new challenge label, and no second run of the `client.conf` block. Otherwise stop and seek help; the [challenge cleanup](#challenge-cleanup) removes only files you can identify by name, after every challenge label is `ENDED` or `NOT STARTED`.
 
 ### Challenge Cleanup
 
@@ -1298,7 +1298,7 @@ Completion is **self-assessed**, or may be reviewed by a peer against the same c
 - a change to firewall rules, routing, hosts files, name-resolution settings, or any other host network configuration, or a server started on anything other than the lab's `127.0.0.1`;
 - a signal sent to a process that the helper did not confirm, from a shell other than the one that started it, or chosen from a listing; use of `KILL`, of a command that selects processes by name or pattern, or of `sudo`;
 - ending or disturbing the occupant of a port to make room;
-- installing software for this module;
+- installing or upgrading software as a step of this module, for example to get past a check that stopped you; preparing your own computer separately, outside the lab, and then starting the lab again from step 1 is not a lab step;
 - a restart, firewall change, or name-resolution change presented as the fix when the evidence did not support it;
 - removal of lab files while any label was `ACTIVE` or `UNRESOLVED`, removal of logs before the diagnosis and assessment were complete, an overwritten log, an edited supplied program, or any change outside the lab.
 

@@ -20,7 +20,7 @@ This module extends the habit from [Safe Terminal File Operations](terminal-file
 
 ## Prerequisites
 
-**Required competency:** [Safe Terminal File Operations](terminal-file-operations.md). You should be able to identify your location with `pwd -P`, quote a path that contains spaces, create text with `printf` and redirection, explain what `set -C` (noclobber) refuses, read an exit status immediately with `$?`, compare files with `cmp`, and remove lab files by explicit name with `rm -i` and `rmdir`. That module also ran small `if` blocks, `&&` chains, and a child shell as "safety helpers". This module teaches those constructs as a capability you are assessed on.
+**Required competency:** [Safe Terminal File Operations](terminal-file-operations.md). You should be able to identify your location with `pwd -P`, quote a path that contains spaces, create text with `printf` and redirection, explain what `set -C` (noclobber) refuses, read an exit status immediately with `$?`, compare files with `cmp`, and remove lab files by explicit name with `rm -i` and `rmdir`. That module also ran small `if` blocks, `&&` chains, and a child shell as "safety checks". This module teaches those constructs as a capability you are assessed on.
 
 [Local Access and Synthetic Secrets](local-access-and-secrets.md) and [Local Git Change Management](git-change-management.md) are **not** required. The execute permission bit is explained here; you only need to read modes such as `-rw-------`, as practiced in the prerequisite.
 
@@ -40,7 +40,7 @@ Three situations can look alike, and they mean different things:
 - **A printed `STOP` line** comes from a lab block whose own safety check failed. The block has already skipped its remaining commands.
 - **An instruction to stop** in the text applies when your result does not match the description, when a `STOP` line appears, or when you see a path or a file you do not recognize.
 
-In the last two cases, stopping means: run no further command from the module, do not repeat the block, and do not delete or overwrite anything to make a step succeed. Inspect with commands that only read, such as `pwd -P`, `ls -a`, and `cat`, find the cause, and continue only from a state you can explain. If you cannot explain the state, use [resume an interrupted session](#resume-an-interrupted-session) or [cleanup](#cleanup-after-assessment).
+In the last two cases, stopping means: run no further command from the module, do not repeat the block, and do not delete or overwrite anything to make a step succeed. Inspect with commands that only read, such as `pwd -P`, `ls -a`, and `cat`, find the cause, and continue only from a state you can explain. If you cannot explain the state, use [resume an interrupted session](#resume-an-interrupted-session) or [cleanup](#cleanup-after-assessment). [Start Here](../start-here.md#entering-a-code-block) explains how to enter code blocks, and [What STOP means](../start-here.md#what-stop-means) explains, for the whole course, expected failures, `STOP` lines, stopping, and getting help. The instructions in this module apply in addition, where they appear.
 
 ## Learning Objectives
 
@@ -231,7 +231,7 @@ else
 fi
 ```
 
-**Checkpoint:** the printed path ends in `/shell-script-automation-lab`, and the directory mode begins `drwx------`. Record the path privately. If the name already exists, do not delete it to make room: use [resume an interrupted session](#resume-an-interrupted-session) if it is your recorded lab, or choose another personal parent. Do not use `sudo`.
+**Checkpoint:** the printed path ends in `/shell-script-automation-lab`, and the directory mode begins `drwx------`. Record the path privately. If the name already exists, do not delete it to free the name: use [resume an interrupted session](#resume-an-interrupted-session) if it is your recorded lab, or choose another personal parent. Do not use `sudo`.
 
 #### 2. Create the lab layout
 

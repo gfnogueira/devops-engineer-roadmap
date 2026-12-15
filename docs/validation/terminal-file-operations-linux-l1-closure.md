@@ -8,6 +8,8 @@
 
 *Later editorial successors (2026-12-09 to 2026-12-14): three further Next Steps revisions, none executed, are bound in [later editorial successors](#later-editorial-successors-m4-d2-to-m4-f5-2026-12-09-to-2026-12-14).*
 
+*Editorial successor (2026-12-15): a later prose-only revision, not executed, is bound in [editorial successor (M5-D.1)](#editorial-successor-m5-d1-2026-12-15).*
+
 ## Executive summary
 
 - **Scope.** The canonical [Terminal File Operations module](../modules/terminal-file-operations.md) (file hash `bda3b7ca60692ecaa54d0a9167221e515b84baeb891621e4541a409c23cfc965`, unchanged throughout) was exercised block by block in disposable Linux containers, through a real pseudo-terminal, with `dash` as the laboratory shell.
@@ -313,3 +315,14 @@ Everything above this section is unchanged, including the M4-C.2 execution bindi
 | Network Connectivity Diagnosis added (M4-F.2 to M4-F.5) | `78f06253432f98fa39ef0f9f7188c1d1d4154e1acd5c99244689783962c52fed` | Next Steps: "all five modules" became "all current modules". This is the current revision |
 
 Executable content: in every revision listed, the 13 fenced blocks are the same in count, order, info string, and content as in the executed revision; ordered block list SHA-256 `08bda8ff7876ad88efac16eca96455ee43d30943a79344a456786915723a9ada`. Block equality was checked one block at a time (info string and SHA-256 of the content), and the ordered block list hash below uses the convention of the [Local Processes and Logs closure report](process-and-log-inspection-linux-l1-closure.md#revision-chain-and-hash-bindings) (SHA-256 of each block's content, one hash per line). The competency record, `assessmentRevision` 2, the objectives, the questions, and the completion criteria are unchanged. The `pt-BR` draft remains outdated and unpublished; its translation evidence was not rebound.
+
+## Editorial successor (M5-D.1, 2026-12-15)
+
+The sections above are unchanged, including the execution bindings and the earlier editorial successors. The Foundations editorial remediation (M5-D.1) changed this module's prose only. **This revision was not executed.** Its full-file hash differs, so evidence recorded for earlier bytes does not apply to it automatically; what carries over is executable equivalence, established by comparison only.
+
+| Revision | Module SHA-256 | Change |
+| --- | --- | --- |
+| Previous current revision (commit `ae57175`) | `78f06253432f98fa39ef0f9f7188c1d1d4154e1acd5c99244689783962c52fed` | See above |
+| M5-D.1 editorial successor (uncommitted candidate) | `dac38877f1d7a1090a2fa67993a9e3ce362287f78b3159bd15493ded499e08eb` | Prerequisites: a link to the course-wide explanation of code blocks, `STOP`, and getting help in [Start Here](../start-here.md#what-stop-means). Recommended Resources: one idiom replaced. Find a starting directory (its closing note on the blocks that follow), Cleanup after assessment, and Next Steps: "safety helper" became "safety check". Step 1 checkpoint: "to make room" became "to free the name" |
+
+Executable content: the 13 fenced blocks are byte-identical in count, order, info string, and content to the previous revision, and therefore to the revision executed in M4-C.2; ordered block list SHA-256 `08bda8ff7876ad88efac16eca96455ee43d30943a79344a456786915723a9ada` (convention of the [Local Processes and Logs closure report](process-and-log-inspection-linux-l1-closure.md#revision-chain-and-hash-bindings)). The headings are unchanged. The competency record, `assessmentRevision` 2, the objectives, the questions, and the completion criteria are unchanged. This comparison shows that the commands are the same; it does not show that the learner experience is unchanged, and the new explanations have not been tried by a learner. The comparison inventories are stored outside this repository in the maintainer's private evidence store, under `foundations-lab-validation/phase-m5-d1-foundations-editorial-remediation/`; earlier evidence was not modified.

@@ -6,7 +6,7 @@ A free, step-by-step curriculum for learning the practical skills behind DevOps 
 >
 > - **Available now:** the **Foundations** learning path, with **six instructional modules**. The rest of the curriculum is incomplete and will evolve.
 > - **Where it has been checked:** Linux is the main environment for technical validation. In one documented Linux reference environment, the guided lab and the challenge (solved with a reference solution) of each of the six modules have been run, with documented limitations; not every possible path has been tested, and no learner has been observed working through a module. macOS has not received equivalent validation. Native Windows and WSL are not validated or supported in this beta.
-> - **How to work safely:** follow each checkpoint, and stop when a step says **STOP** or when your output does not match what is described.
+> - **How to work safely:** follow each checkpoint, and stop when a step says **STOP** or when your output does not match what is described. [What STOP means](docs/start-here.md#what-stop-means) explains what to do then.
 > - **No certification:** taking part in the beta, or finishing a module, does not grant a certification.
 > - **Feedback is welcome:** see [How to give feedback](#how-to-give-feedback).
 
@@ -30,11 +30,11 @@ People with basic computer skills who are new to DevOps or the command line, and
 The Foundations level currently has six modules. After working through them you will be able to:
 
 - move around the file system, copy, rename, and remove files without touching anything you did not intend to;
-- read file ownership and permissions, give a program only the access it needs, and decide what is safe to put in a report;
+- read file ownership and permissions, limit the files you own to the access their purpose needs, and decide what is safe to put in a report (separate service accounts are not part of Foundations);
 - record, inspect, and undo changes in a local Git repository, and keep a (fake) secret out of the history;
 - write and test a small shell script that checks its input, reports failures honestly, and refuses to overwrite existing work;
 - find out which program a process is, read its logs as evidence, and stop it only when the evidence justifies it and you have confirmed it is the right one;
-- find out why a request to a small service on your own computer fails, telling name, connection, and application problems apart, without changing network settings or guessing.
+- find out, from evidence, why a request to a small service on your own computer fails, telling name, connection, and application problems apart, without changing network settings or guessing. The practice uses only your computer's own loopback interface: it includes no real DNS failure, and a timeout while connecting is taught as a concept only.
 
 Finishing a module is something you judge yourself against written criteria. It is not a certification.
 
@@ -69,11 +69,11 @@ All exercises use fictional data. Nothing needs real credentials.
 2. Read the [Foundations learning path](docs/learning-paths/foundations.md) for the full picture.
 3. Begin with the first module, [Safe Terminal File Operations](docs/modules/terminal-file-operations.md).
 
-You only need this repository and a terminal. No other application is required.
+You need a terminal with a POSIX shell and the standard utilities of Linux or macOS. Some modules need more: Git 2.32.0 or later for the Git module, a plain-text editor for the shell script module, and Python 3 and curl for the network module. [What you need](docs/start-here.md#what-you-need) lists the tools of each module. No lab installs software: if a required tool is missing, the lab tells you to stop, and installing it is your own decision, made outside the lab.
 
 ## Available modules
 
-Take them in this order. Time needed varies by learner, so no estimates are given.
+This is the recommended order. Only the prerequisites stated below the table are required. Time needed varies by learner, so no estimates are given.
 
 | Order | Module | Availability | What has been checked | Languages |
 | --- | --- | --- | --- | --- |
@@ -84,7 +84,7 @@ Take them in this order. Time needed varies by learner, so no estimates are give
 | 5 | [Local Processes and Logs](docs/modules/process-and-log-inspection.md) | Available | Guided lab, challenge (with a reference solution), and failure, signal, recovery, and cleanup checks run on Linux; two defects in the challenge's reference solution and one in a safety helper were found, fixed, and checked again. A narrow (80-column) terminal, a real terminal closure, and Bash as the lab shell were not tested. Not yet run on macOS. Details: [validation report](docs/validation/process-and-log-inspection-linux-l1-closure.md). | English |
 | 6 | [Network Connectivity Diagnosis](docs/modules/network-connectivity-basics.md) | Available | Guided lab, challenge (with a reference solution), and failure, signal, lifetime, recovery, and cleanup checks run on Linux in one setup with Python 3.12 and curl 8.5; five findings (the server's handling of one unusual file type, two of its messages, and several explanations) were corrected and checked again. A real terminal closure, other Python and curl versions, and the optional listener observations were not tested. Not yet run on macOS. Needs Python 3 and curl already installed. Details: [validation report](docs/validation/network-connectivity-basics-linux-l1-net-closure.md). | English |
 
-Module 1 comes first. Modules 2, 3, 4, and 5 each need module 1, but not each other. Module 6 needs module 5.
+Required prerequisites: module 1 comes first. Modules 2, 3, 4, and 5 each require module 1, but not each other, so after module 1 you can take them in any order. Module 6 requires module 5.
 
 ### How to read the status
 

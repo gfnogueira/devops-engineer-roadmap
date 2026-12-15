@@ -221,6 +221,17 @@ The sections above are unchanged, including the execution bindings and the M4-E.
 
 Executable content: the 31 fenced blocks are byte-identical in count, order, info string, and content to the M4-E.3D executed revision and to the M4-E.5 revision, with the ordered block list hash `f364d221fb7b0684535e3e9ca2872991f33fcb81198409a0553df23cab3c2019` recorded above, so the four supplied programs are unchanged. The specification is unchanged (`4273c0663ff9fba90c60f91a9a41224cfd8af1d4d3e7500111ff45357658ebf4`, R-PLI-1 `25dad174…`). The competency record, `assessmentRevision` 1, the objectives, the questions, and the completion criteria are unchanged. No translation exists.
 
+## Editorial successor (M5-D.1, 2026-12-15)
+
+The sections above are unchanged, including the execution bindings and the earlier editorial successors. The Foundations editorial remediation (M5-D.1) changed this module's prose only. **This revision was not executed.** Its full-file hash differs, so evidence recorded for earlier bytes does not apply to it automatically; what carries over is executable equivalence, established by comparison only.
+
+| Revision | Module SHA-256 | Change |
+| --- | --- | --- |
+| Previous current revision (commit `ae57175`) | `55b753d44947c3b07845f4c350506c3045a6e45535d4294f9639507cf843764e` | See above |
+| M5-D.1 editorial successor (uncommitted candidate) | `0e9032376904429f44574962cda84dc4be9b37d972b6da5d11cd189d67b4b2d5` | Prerequisites: a link to the course-wide explanation of code blocks, `STOP`, and getting help in [Start Here](../start-here.md#what-stop-means). Step 1 checkpoint: "to make room" became "to free the name". Step 2: a route back after a missing `ps`. Cleanup: "safety helper" became "safety check". Challenge: the colleague's idiom "choked on a bad record" glossed. Completion Criteria: see below |
+
+Executable content: the 31 fenced blocks (30 `sh` and 1 `text`) are byte-identical in count, order, info string, and content to the previous revision, and therefore to the M4-E.3D executed revision, with the ordered block list hash `f364d221fb7b0684535e3e9ca2872991f33fcb81198409a0553df23cab3c2019` recorded above, so the four supplied programs are unchanged. The headings are unchanged. The specification is unchanged (`4273c0663ff9fba90c60f91a9a41224cfd8af1d4d3e7500111ff45357658ebf4`, R-PLI-1 `25dad174…`). The competency record, `assessmentRevision` 1, the objectives, the questions, and the completion criteria are unchanged. One item of the non-compensatory failures was clarified without a change of meaning: "`kill` with `0` or a negative number" now reads "as the process ID", matching the specification's static check PLI-N15 ("no `kill` with `0` or a negative PID"), and a following paragraph distinguishes those process IDs from signal `0`, which the module explains but never asks the learner to use, and from the authorized `TERM` request. No case was added, removed, or reinterpreted as permitted. This comparison shows that the commands are the same; it does not show that the learner experience is unchanged, and the new explanations have not been tried by a learner. The comparison inventories are stored outside this repository in the maintainer's private evidence store, under `foundations-lab-validation/phase-m5-d1-foundations-editorial-remediation/`; earlier evidence was not modified.
+
 ## Objective-to-evidence coverage (mechanical only)
 
 | Objective | Mechanical evidence |
