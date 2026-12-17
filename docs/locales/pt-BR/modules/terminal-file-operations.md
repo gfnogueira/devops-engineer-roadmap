@@ -4,13 +4,41 @@
 
 **Competência:** `terminal-file-operations` · **Nível:** Fundamentos · **Revisão da avaliação:** 2
 
-Você está preparando uma pequena pasta de entrega (handoff, a passagem de informações de uma pessoa ou equipe para outra) para um serviço fictício. É preciso preservar as anotações originais, organizar uma cópia de trabalho, recuperar o acesso quando um arquivo parece ter sumido e remover seu trabalho temporário sem tocar em mais nada.
+Um serviço está falhando, e um colega pede que você prepare as anotações dele para quem vai assumir o trabalho. Você executa um comando na pasta errada, e a única cópia boa das anotações é substituída. Esta lição ensina o hábito que evita isso.
 
-Siga **Aprender → Praticar → Construir → Validar**: leia os conceitos, conclua o laboratório guiado, resolva um desafio de entrega diferente e, por fim, confira as evidências de cada critério de conclusão. O objetivo é explicar e verificar suas ações, não decorar comandos.
+Ao final, você será capaz de:
 
-**Situação da verificação:** a documentação e as fontes indicadas foram revisadas em 2026-11-12. **Somente em Linux**, em um único ambiente de referência descartável e documentado (Ubuntu 24.04, `dash`, utilitários GNU, uma única arquitetura de processador), o laboratório guiado foi executado na ordem documentada, o desafio foi resolvido com uma solução de referência, e não por uma pessoa que estivesse aprendendo, e algumas recusas de segurança selecionadas foram verificadas; os comandos foram enviados por um script, não digitados por uma pessoa, e todas as verificações passaram. Essas execuções usaram uma revisão do módulo em inglês cujos blocos de comandos são idênticos aos desta; mudanças de redação posteriores, incluindo esta nota, as orientações de recuperação e de retomada e as instruções de limpeza, não alteraram nenhum bloco de comandos nem critério de conclusão. Nem todos os caminhos foram executados: a recuperação do passo 5 depois de uma falha real e algumas situações de retomada não foram exercitadas. **Não validados:** macOS, WSL, outros ambientes Linux e outros shells, as perguntas de conhecimento e a autoavaliação, e a solução própria ou a compreensão de quem aprende. O [relatório de validação em Linux](../../../validation/terminal-file-operations-linux-l1-closure.md) (em inglês) registra as evidências e suas limitações documentadas. As saídas abaixo são resultados esperados, não transcrições registradas; se o seu sistema for diferente, investigue antes de supor um erro.
+- chegar ao mesmo arquivo a partir de pastas diferentes e explicar por que um caminho funciona ou falha;
+- alterar uma cópia e provar que o original continua intacto;
+- encontrar um arquivo que parece ter sumido e limpar tudo sem tocar em mais nada.
 
-*Nota sobre os blocos de código: comandos e as mensagens que eles imprimem (como as linhas `STOP: …`) permanecem em inglês, exatamente como no módulo canônico, para que você possa compará-los com manuais e com o que o seu terminal mostra. Já as mensagens do próprio sistema, como um erro do `cat`, podem aparecer em português ou em inglês, conforme a configuração do seu computador. O texto em português ao redor explica o que cada bloco faz. Neste módulo, “sintético” significa fictício: criado apenas para o exercício e sem valor real. A tradução em português não teve uma validação de execução própria; a evidência de execução descrita na situação da verificação refere-se ao laboratório do módulo em inglês.*
+### Experimente primeiro
+
+Estes três comandos apenas mostram informações; eles não alteram os seus arquivos. [Abra um terminal](../../../start-here.pt-BR.md#abra-um-terminal), digite a primeira linha, pressione Enter e veja a resposta. Depois, faça o mesmo com as outras duas:
+
+```sh
+pwd
+ls
+printf '%s\n' 'Hello, terminal'
+```
+
+| Você digita | Sua pergunta | A resposta que você vê |
+| --- | --- | --- |
+| `pwd` | Onde estou? | O endereço da sua pasta atual, como `/home/learner` |
+| `ls` | O que há aqui? | Os nomes dos arquivos e das pastas que estão nela, ou nada, se não houver o que mostrar |
+| `printf '%s\n' 'Hello, terminal'` | Consigo fazer o terminal mostrar um texto? | `Hello, terminal` |
+
+Se aparecer uma mensagem como `command not found` (comando não encontrado), compare a sua linha com o bloco e digite de novo. Aqui isso é seguro, porque estes comandos não alteram nada.
+
+Você acaba de usar o hábito desta lição inteira: perguntar, executar e olhar a resposta. Agora, vai usá-lo para proteger um arquivo.
+
+### O que você vai fazer
+
+Você vai preparar uma pequena pasta de entrega (handoff, os arquivos que uma pessoa passa para outra) para um serviço fictício. Siga **Aprender → Praticar → Construir → Validar**: leia os conceitos, conclua o laboratório guiado, resolva um desafio de entrega diferente e, por fim, confira as evidências de cada critério de conclusão. Leia os conceitos uma vez, sem decorar; o laboratório usa cada um deles de novo. O objetivo é explicar e verificar suas ações.
+
+**Situação da verificação:** um script executou o laboratório guiado e o desafio **somente em Linux**, em um único ambiente de referência. O macOS não foi testado, o WSL não é suportado e ninguém foi observado fazendo a lição ainda. Se o seu resultado for diferente do descrito, pare e investigue. Veja os [detalhes da verificação](#detalhes-da-verificação).
+
+*Nota: os comandos e as mensagens que eles imprimem, como as linhas `STOP: …`, ficam em inglês, para você comparar com o que o seu terminal mostra. Já as mensagens do próprio sistema, como um erro do `cat`, podem aparecer em português ou em inglês, conforme a configuração do seu computador. Nesta lição, “sintético” significa fictício: criado apenas para o exercício.*
 
 ## Por que isso importa
 
@@ -386,3 +414,7 @@ Para corrigir uma reprovação, explique o ponto de verificação que falhou e e
 [Acesso Local e Segredos de Teste](local-access-and-secrets.md) baseia-se em arquivos com escopo definido e em permissões. [Gerenciamento de Mudanças Locais com Git](git-change-management.md) baseia-se em preservar, inspecionar e recuperar mudanças. Ambos estão disponíveis e foram executados em Linux no mesmo tipo de ambiente de referência, cada um com limitações documentadas. As traduções desses dois módulos estão desatualizadas em relação ao inglês. Até que sejam atualizadas, siga as versões em inglês, [Local Access and Synthetic Secrets](../../../modules/local-access-and-secrets.md) e [Local Git Change Management](../../../modules/git-change-management.md), para as instruções de laboratório e de segurança. Nenhum foi validado em macOS; leia a situação da verificação de cada módulo, que diz o que foi e o que não foi verificado, antes de confiar nas saídas esperadas. Os dois exigem esta competência de forma independente; nenhum é pré-requisito do outro. [Safe Shell Script Automation](../../../modules/shell-script-automation.md) (em inglês) também exige apenas esta competência: ele transforma as condicionais, as verificações de status de saída, as variáveis e o shell filho, usados aqui como verificações de segurança, em um script que você escreve e testa; leia primeiro a situação da verificação dele. [Local Processes and Logs](../../../modules/process-and-log-inspection.md) (em inglês) também exige apenas esta competência: ele usa suas habilidades de redirecionamento e limpeza para manter um par de arquivos de log por execução de um programa e remover somente arquivos identificados do laboratório. Ele foi executado somente em Linux; leia primeiro a situação da verificação dele. A [trilha de aprendizagem de Fundamentos](../../../learning-paths/foundations.md) (em inglês) mostra todos os módulos atuais e uma ordem sugerida.
 
 Se os caminhos ainda parecerem incertos, desenhe a árvore de diretórios do laboratório e preveja as leituras a partir de cada diretório filho antes de executá-las. Se as verificações de segurança parecerem mecânicas, explique o que cada uma protege e o que deixa desprotegido. Para contribuir com melhorias neste módulo, use o [guia de autoria do currículo](../../../curriculum-authoring-guide.md) (em inglês).
+
+### Detalhes da verificação
+
+A documentação e as fontes indicadas foram revisadas em 2026-11-12. **Somente em Linux**, em um único ambiente de referência descartável e documentado (Ubuntu 24.04, `dash`, utilitários GNU, uma única arquitetura de processador), o laboratório guiado foi executado na ordem documentada, o desafio foi resolvido com uma solução de referência, e não por uma pessoa que estivesse aprendendo, e algumas recusas de segurança selecionadas foram verificadas; os comandos foram enviados por um script, não digitados por uma pessoa, e todas as verificações passaram. Essas execuções usaram uma revisão do módulo em inglês cujos blocos de comandos do laboratório são idênticos aos desta; mudanças posteriores acrescentaram o bloco de abertura [Experimente primeiro](#experimente-primeiro) e alteraram a redação, mas nenhum bloco de comandos do laboratório nem critério de conclusão. Em 2026-12-17, um script também verificou, no mesmo ambiente, esse bloco de abertura, a verificação ao retomar o laboratório e a recuperação do passo 5 depois de uma sobrescrita real. Nem todos os caminhos foram executados: algumas situações de retomada não foram exercitadas. **Não validados:** macOS, WSL, outros ambientes Linux e outros shells, as perguntas de conhecimento e a autoavaliação, e a solução própria ou a compreensão de quem aprende. O [relatório de validação em Linux](../../../validation/terminal-file-operations-linux-l1-closure.md) (em inglês) registra as evidências e suas limitações documentadas. As saídas desta lição são resultados esperados, não transcrições registradas; se o seu sistema for diferente, investigue antes de supor um erro. A tradução em português não teve uma validação de execução própria; essas evidências se referem ao módulo em inglês.
