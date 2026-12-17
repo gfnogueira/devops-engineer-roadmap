@@ -8,7 +8,7 @@ You are preparing a small handoff folder for a fictional service. You need to pr
 
 Follow **Learn → Practice → Build → Validate**: read the concepts, work through the guided lab, solve a different handoff challenge, then inspect the evidence against every completion criterion. The goal is to explain and verify your actions, not memorize commands.
 
-**Verification status:** documentation and linked sources reviewed on 2026-11-12. On **Linux only**, in one documented disposable reference environment (Ubuntu 24.04, `dash`, GNU utilities, one processor architecture), the guided laboratory was run in its documented order, the challenge was solved with a reference solution rather than by a learner, and selected safety refusals were checked; commands were sent by a script, not typed by a person, and every check passed. Those runs used a revision whose commands are identical to this one; later wording changes, including this note and the cleanup checkpoint, changed no command or completion criterion. Not every path was run: step 5's recovery after a real fault and some resume situations were not exercised. **Not validated:** macOS, WSL, other Linux environments and shells, the knowledge questions and self-assessment, and a learner's own solution or understanding. The [Linux validation report](../validation/terminal-file-operations-linux-l1-closure.md) records the evidence and its documented limitations. The outputs below are expected results, not recorded transcripts; if your system differs, investigate before assuming a mistake.
+**Verification status:** documentation and linked sources reviewed on 2026-11-12. On **Linux only**, in one documented disposable reference environment (Ubuntu 24.04, `dash`, GNU utilities, one processor architecture), the guided laboratory was run in its documented order, the challenge was solved with a reference solution rather than by a learner, and selected safety refusals were checked; commands were sent by a script, not typed by a person, and every check passed. Those runs used a revision whose command blocks are identical to this one; later wording changes, including this note, the recovery and resume guidance, and the cleanup instructions, changed no command block or completion criterion. Not every path was run: step 5's recovery after a real fault and some resume situations were not exercised. **Not validated:** macOS, WSL, other Linux environments and shells, the knowledge questions and self-assessment, and a learner's own solution or understanding. The [Linux validation report](../validation/terminal-file-operations-linux-l1-closure.md) records the evidence and its documented limitations. The outputs below are expected results, not recorded transcripts; if your system differs, investigate before assuming a mistake.
 
 ## Why It Matters
 
@@ -26,7 +26,7 @@ Required environment:
 - An ordinary user account and a writable, personal local directory in which to create the lab. The [starting-directory walkthrough](#find-a-starting-directory) shows how to locate one without a file-manager shortcut. Avoid shared, synchronized, production, or repository directories.
 - A filesystem supporting ordinary Unix permissions. If organizational policies or inherited access-control lists affect permissions, stop at the security checkpoint and seek environment-specific guidance; do not change system policy.
 
-No cloud account, paid service, Docker, package installation, or elevated privilege is needed. Commands use POSIX-compatible syntax and options, without GNU-only flags. Exact prompts, diagnostic wording, listing layout, and permission suffixes can differ between systems. These portability choices still need execution testing on both platforms.
+No cloud account, paid service, Docker, package installation, or elevated privilege is needed. Commands use POSIX-compatible syntax and options, without GNU-only flags. Exact prompts, diagnostic wording, listing layout, and permission suffixes can differ between systems. These choices have been exercised only in the Linux reference environment; macOS and other environments still need execution testing.
 
 Run blocks in order and inspect each result. Do not paste the whole lesson as a script: some commands deliberately fail, and deletion prompts need your answer. Stop on any **unexpected** failure. All exercise writes belong inside the newly created lab directory; do not use existing personal files, credentials, symlinks, or imported directory trees. [Start Here](../start-here.md#entering-a-code-block) explains how to enter code blocks, and [What STOP means](../start-here.md#what-stop-means) explains, for the whole course, expected failures, `STOP` lines, stopping, and getting help. The instructions in this module apply in addition, where they appear.
 
@@ -112,7 +112,7 @@ You have now practiced identifying and changing location before creating anythin
 
 #### 1. Establish an isolated workspace
 
-From the personal parent directory selected in Prerequisites, start the lab shell. The empty environment values below suppress an `ENV` startup file and persistent shell history for this child shell; they do not edit your configuration files. [`env`](https://man7.org/linux/man-pages/man1/env.1p.html) supplies these values only to the invoked shell. Do not change them to paths elsewhere.
+From the personal parent directory selected in [Find a starting directory](#find-a-starting-directory), start the lab shell. The empty environment values below suppress an `ENV` startup file and persistent shell history for this child shell; they do not edit your configuration files. [`env`](https://man7.org/linux/man-pages/man1/env.1p.html) supplies these values only to the invoked shell. Do not change them to paths elsewhere.
 
 ```sh
 env ENV= HISTFILE= /bin/sh
@@ -211,7 +211,7 @@ cmp './inbox/service notes.txt' './backup/service notes.txt'
 printf 'Comparison status: %s\n' "$?"
 ```
 
-**Expected intentional failure:** noclobber rejects the redirection with a nonzero status. The comparison remains silent with status `0`. If the overwrite succeeds, the guard was not active: mark this checkpoint failed, inspect the files, and recover from the known-good backup. Do not report the protection check as passed merely because you repaired the result.
+**Expected intentional failure:** noclobber rejects the redirection with a nonzero status. The comparison remains silent with status `0`. If the overwrite succeeds, the guard was not active: mark this checkpoint failed and inspect both files with `cat`. If the backup contains exactly the two specified lines, restore the original with `cp -i './backup/service notes.txt' './inbox/service notes.txt'`, answering `y` to confirm, run `set -C` to turn the guard on, and repeat this step. If the backup also differs, stop. Do not report the protection check as passed merely because you repaired the result.
 
 For an accidental change to the working copy, inspect the backup with `cat`, then restore only the working file with `cp -i './backup/service notes.txt' './work/handoff notes.txt'`. Confirm replacement only after reading both paths. Compare the restored copy with the backup, then append the review line once and recheck all three lines. This is recovery guidance, not an additional command to run on a correct result.
 
@@ -223,7 +223,7 @@ Keep the same shell open and the lab directory in place. Continue to the [indepe
 
 #### Resume an interrupted session
 
-Use this route after losing a session or when fresh setup refuses your own recorded, existing lab. If your lab shell is still open and `test -n "$lab_root"` succeeds, return with `cd "$lab_root"`, confirm that `pwd -P` prints the same path before any relative filename is used, and then inspect the state using the table below. If `lab_root` is empty or the paths differ, do not use relative names; use the restoration block below. Resuming does not recreate files or repeat appends.
+Use this route after losing a session or when fresh setup refuses your own recorded, existing lab. If your lab shell is still open, run `printf '%s\n' "$lab_root"`. If it prints the path you recorded, return with `cd "$lab_root"`, confirm that `pwd -P` prints the same path before any relative filename is used, and then inspect the state using the table below. If it prints an empty line or the paths differ, do not use relative names; use the restoration block below. Resuming does not recreate files or repeat appends.
 
 If the lab shell closed, start a new one with the following command. If you just received a setup failure message and that child shell is still open, skip this command and use the restoration block directly; do not nest another shell.
 
@@ -277,7 +277,7 @@ else
 fi
 ```
 
-Remove challenge artifacts first if you created them, using [challenge cleanup](#challenge-cleanup). Remove any extra lab-owned report only after inspecting its explicit filename. Then run each of these commands separately, answering each prompt only after checking its target. `rm -i` permanently removes these named entries when you affirm; answer `n` when uncertain.
+Remove challenge artifacts first if you created them, using [challenge cleanup](#challenge-cleanup). Remove any extra lab-owned report only after inspecting its explicit filename. Then run each of these commands separately, answering each prompt only after checking its target. `rm -i` permanently removes these named entries when you confirm. To confirm, type `y` and press Enter; answer `n` when uncertain. Any other answer may keep the file without a message.
 
 ```sh
 rm -i './work/handoff notes.txt'
@@ -333,7 +333,7 @@ Produce this state using your own command sequence:
 
 ### Challenge Cleanup
 
-After evidence review, return to the lab root and inspect `./challenge/source`, `./challenge/backup`, and `./challenge/output`. Remove the four final files with individual `rm -i` commands: `./challenge/source/release checklist.txt`, `./challenge/source/earlier draft.txt`, `./challenge/backup/release checklist.txt`, and `./challenge/output/release ready.txt`. Quote each spaced path. Remove the now-empty child directories with `rmdir`, then `./challenge`. Inspect unexpected leftovers individually rather than deleting the entire tree. Finish with the [guided lab cleanup](#cleanup-after-assessment). A reviewer should assess your choices and evidence before these artifacts are removed.
+Before removing anything, check your choices and evidence. If someone else will review your work, wait for that review. Then return to the lab root and inspect `./challenge/source`, `./challenge/backup`, and `./challenge/output`. Remove the four final files with individual `rm -i` commands: `./challenge/source/release checklist.txt`, `./challenge/source/earlier draft.txt`, `./challenge/backup/release checklist.txt`, and `./challenge/output/release ready.txt`. Quote each spaced path. Remove the now-empty child directories with `rmdir`, then `./challenge`. Inspect unexpected leftovers individually rather than deleting the entire tree. Finish with the [guided lab cleanup](#cleanup-after-assessment).
 
 ## Knowledge Assessment
 
