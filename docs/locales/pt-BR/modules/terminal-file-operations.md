@@ -6,11 +6,11 @@
 
 Você está preparando uma pequena pasta de entrega (handoff, a passagem de informações de uma pessoa ou equipe para outra) para um serviço fictício. É preciso preservar as anotações originais, organizar uma cópia de trabalho, recuperar o acesso quando um arquivo parece ter sumido e remover seu trabalho temporário sem tocar em mais nada.
 
-Siga **Aprender → Praticar → Construir → Validar**: leia os conceitos, conclua o laboratório guiado, resolva um desafio de entrega diferente e, por fim, inspecione as evidências em relação a cada critério de conclusão. O objetivo é explicar e verificar suas ações, não decorar comandos.
+Siga **Aprender → Praticar → Construir → Validar**: leia os conceitos, conclua o laboratório guiado, resolva um desafio de entrega diferente e, por fim, confira as evidências de cada critério de conclusão. O objetivo é explicar e verificar suas ações, não decorar comandos.
 
-**Situação da verificação:** a documentação e as fontes indicadas foram revisadas em 2026-11-12. O laboratório e o desafio foram executados depois, bloco a bloco, **somente em Linux**, em contêineres descartáveis (Ubuntu 24.04, `dash`, utilitários GNU, uma única arquitetura de processador). Dos 25 casos planejados, 24 passaram e 1 não se aplica (exige a injeção deliberada de uma falha); nenhum falhou. O [relatório de encerramento em Linux](../../../validation/terminal-file-operations-linux-l1-closure.md) (em inglês) registra as evidências e seus limites. Essas evidências se aplicam a uma revisão anterior deste módulo; alterações editoriais posteriores incluem uma explicação sobre o shell do laboratório no passo 1, a orientação de guardar as anotações pessoais fora do laboratório (limpeza, entregáveis e perguntas) e a seção Próximos passos, e a revisão atual não foi executada novamente de forma independente. **Ainda não validados:** macOS, outros ambientes Linux e outros shells, as perguntas de conhecimento e as tabelas de autoavaliação, e a solução própria do desafio feita por quem aprende. As saídas abaixo são resultados esperados, não transcrições registradas; se o seu sistema for diferente, investigue antes de supor um erro.
+**Situação da verificação:** a documentação e as fontes indicadas foram revisadas em 2026-11-12. **Somente em Linux**, em um único ambiente de referência descartável e documentado (Ubuntu 24.04, `dash`, utilitários GNU, uma única arquitetura de processador), o laboratório guiado foi executado na ordem documentada, o desafio foi resolvido com uma solução de referência, e não por uma pessoa que estivesse aprendendo, e algumas recusas de segurança selecionadas foram verificadas; os comandos foram enviados por um script, não digitados por uma pessoa, e todas as verificações passaram. Essas execuções usaram uma revisão do módulo em inglês cujos blocos de comandos são idênticos aos desta; mudanças de redação posteriores, incluindo esta nota, as orientações de recuperação e de retomada e as instruções de limpeza, não alteraram nenhum bloco de comandos nem critério de conclusão. Nem todos os caminhos foram executados: a recuperação do passo 5 depois de uma falha real e algumas situações de retomada não foram exercitadas. **Não validados:** macOS, WSL, outros ambientes Linux e outros shells, as perguntas de conhecimento e a autoavaliação, e a solução própria ou a compreensão de quem aprende. O [relatório de validação em Linux](../../../validation/terminal-file-operations-linux-l1-closure.md) (em inglês) registra as evidências e suas limitações documentadas. As saídas abaixo são resultados esperados, não transcrições registradas; se o seu sistema for diferente, investigue antes de supor um erro.
 
-*Nota sobre os blocos de código: comandos e as mensagens que eles imprimem (como as linhas `STOP: …`) permanecem em inglês, exatamente como no módulo canônico, para que você possa compará-los com manuais e com o que o seu terminal mostra. O texto em português ao redor explica o que cada bloco faz. Neste módulo, “sintético” significa fictício: criado apenas para o exercício e sem valor real. A tradução em português não teve uma validação de execução própria; a evidência de execução descrita na situação da verificação refere-se ao laboratório do módulo em inglês.*
+*Nota sobre os blocos de código: comandos e as mensagens que eles imprimem (como as linhas `STOP: …`) permanecem em inglês, exatamente como no módulo canônico, para que você possa compará-los com manuais e com o que o seu terminal mostra. Já as mensagens do próprio sistema, como um erro do `cat`, podem aparecer em português ou em inglês, conforme a configuração do seu computador. O texto em português ao redor explica o que cada bloco faz. Neste módulo, “sintético” significa fictício: criado apenas para o exercício e sem valor real. A tradução em português não teve uma validação de execução própria; a evidência de execução descrita na situação da verificação refere-se ao laboratório do módulo em inglês.*
 
 ## Por que isso importa
 
@@ -20,7 +20,7 @@ Use um hábito repetível: estabeleça sua localização, identifique a origem e
 
 ## Pré-requisitos
 
-Não há competências pré-requisito. Você deve ser capaz de abrir um aplicativo de terminal e digitar ou colar um comando por vez. O terminal é a janela que recebe o que você digita e mostra as saídas; o shell é o programa que interpreta os comandos.
+Este módulo não exige nenhuma competência anterior. Você deve ser capaz de abrir um aplicativo de terminal e digitar ou colar um comando por vez. O terminal é a janela que recebe o que você digita e mostra as saídas; o shell é o programa que interpreta os comandos.
 
 Ambiente necessário:
 
@@ -28,9 +28,9 @@ Ambiente necessário:
 - Uma conta de usuário comum e um diretório local, pessoal e gravável, no qual criar o laboratório. O [passo a passo do diretório inicial](#encontre-um-diretório-inicial) mostra como encontrar um sem usar atalhos do gerenciador de arquivos. Evite diretórios compartilhados, sincronizados, de produção ou de repositórios.
 - Um sistema de arquivos com suporte a permissões Unix comuns. Se políticas da organização ou listas de controle de acesso (ACLs) herdadas afetarem as permissões, pare no ponto de verificação de segurança e busque orientação específica para o seu ambiente; não altere a política do sistema.
 
-Não é necessário ter conta de nuvem, serviço pago, Docker, instalação de pacotes nem privilégios elevados. Os comandos usam sintaxe e opções compatíveis com POSIX, sem opções exclusivas do GNU. Prompts, mensagens de diagnóstico, formato das listagens e sufixos de permissão exatos podem variar entre sistemas. Essas escolhas de portabilidade ainda precisam de testes de execução nas duas plataformas.
+Não é necessário ter conta de nuvem, serviço pago, Docker, instalação de pacotes nem privilégios elevados. Os comandos usam sintaxe e opções compatíveis com POSIX, sem opções exclusivas do GNU. Prompts, mensagens de diagnóstico, formato das listagens e sufixos de permissão exatos podem variar entre sistemas. Essas escolhas foram testadas somente no ambiente Linux de referência; ainda faltam testes de execução em macOS e em outros ambientes.
 
-Execute os blocos em ordem e inspecione cada resultado. Não cole a lição inteira como se fosse um script: alguns comandos falham de propósito e os pedidos de confirmação de exclusão precisam da sua resposta. Pare diante de qualquer falha **inesperada**. Todas as escritas do exercício devem ficar dentro do diretório de laboratório recém-criado; não use arquivos pessoais existentes, credenciais, links simbólicos nem árvores de diretórios importadas.
+Execute os blocos em ordem e inspecione cada resultado. Não cole a lição inteira como se fosse um script: alguns comandos falham de propósito e os pedidos de confirmação de exclusão precisam da sua resposta. Pare diante de qualquer falha **inesperada**. Todas as escritas do exercício devem ficar dentro do diretório de laboratório recém-criado; não use arquivos pessoais existentes, credenciais, links simbólicos nem árvores de diretórios importadas. O guia [Comece aqui](../../../start-here.pt-BR.md#como-inserir-um-bloco-de-código) explica como inserir blocos de código, e [O que significa STOP](../../../start-here.pt-BR.md#o-que-significa-stop) explica, para o curso inteiro, as falhas esperadas, as linhas `STOP`, como parar e como pedir ajuda. As instruções deste módulo valem além dessas, nos pontos em que aparecem.
 
 ## Objetivos de aprendizagem
 
@@ -50,7 +50,7 @@ Um diretório contém entradas com nome. Um caminho absoluto começa em `/`; um 
 
 A partir da raiz do laboratório, `./inbox/service notes.txt` seleciona as anotações. A partir de `./work`, o mesmo arquivo é `../inbox/service notes.txt`. Preveja os dois resultados antes de tentar. Um erro de caminho inexistente pode significar que o diretório de partida está errado, não que o arquivo foi apagado.
 
-`ls` lista as entradas; `ls -a` inclui nomes que começam com ponto. `ls -l` acrescenta detalhes, e `ls -ld .` descreve o próprio diretório atual. Um nome oculto é apenas uma convenção de exibição, não uma barreira de segurança. Inspecionamos as listagens como pessoas, em vez de escrever código que dependa do formato delas. Veja [ls](https://man7.org/linux/man-pages/man1/ls.1p.html).
+`ls` lista as entradas; `ls -a` inclui nomes que começam com ponto. `ls -l` acrescenta detalhes, e `ls -ld .` descreve o próprio diretório atual. Um nome oculto é apenas uma convenção de exibição, não uma barreira de segurança. Aqui, você lê as listagens com os próprios olhos; não escrevemos código que dependa do formato delas. Veja [ls](https://man7.org/linux/man-pages/man1/ls.1p.html).
 
 ### O shell interpreta sua entrada antes de um utilitário rodar
 
@@ -60,7 +60,7 @@ Mais adiante, `lab_root=$(pwd -P)` guarda a saída de `pwd -P` em uma variável.
 
 `printf '%s\n' 'service=demo'` imprime um texto seguido de uma quebra de linha. O `>` do shell redireciona a saída para um arquivo, normalmente substituindo seu conteúdo; `>>` acrescenta ao final. `cat` exibe os pequenos arquivos de texto que criamos. Uma opção de cópia não consegue proteger um arquivo contra um redirecionamento do shell. Veja [printf](https://man7.org/linux/man-pages/man1/printf.1p.html), [cat](https://man7.org/linux/man-pages/man1/cat.1p.html) e a referência do shell abaixo.
 
-Ativamos [`set -C`](https://man7.org/linux/man-pages/man1/set.1p.html) (noclobber) para recusar sobrescritas comuns com `>` de arquivos regulares existentes. É uma trava de segurança, não um backup: ela não impede acréscimos, cópias, movimentações nem exclusões. Não a contorne para fazer um exemplo que falha passar.
+Ativamos [`set -C`](https://man7.org/linux/man-pages/man1/set.1p.html) (noclobber) para que o shell se recuse a substituir, com um `>` comum, arquivos regulares que já existem. É uma trava de segurança, não um backup: ela não impede acréscimos, cópias, movimentações nem exclusões. Não a contorne para fazer um exemplo que falha passar.
 
 ### Copiar, mover e verificar são operações diferentes
 
@@ -78,7 +78,7 @@ Em uma listagem longa, o primeiro caractere identifica o tipo da entrada (`d` pa
 
 ## Recursos recomendados
 
-Use-os de forma seletiva enquanto trabalha, não como uma maratona de leitura obrigatória antes de começar. Todas as páginas indicadas abaixo e as referências dos utilitários acima foram abertas e revisadas em **2026-11-12**. Elas podem ser lidas gratuitamente e sem conta; os exercícios locais não exigem infraestrutura paga. Os recursos estão em inglês.
+Use-os de forma seletiva enquanto trabalha; você não precisa ler todos antes de começar. Todas as páginas indicadas abaixo e as referências dos utilitários acima foram abertas e revisadas em **2026-11-12**. Elas podem ser lidas gratuitamente e sem conta; os exercícios locais não exigem infraestrutura paga. Os recursos estão em inglês.
 
 | Recurso e publicador | Leia para | Escopo e limitações |
 | --- | --- | --- |
@@ -110,11 +110,11 @@ O segundo caminho identifica seu diretório pessoal, geralmente em `/home` no Li
 
 Se o seu diretório pessoal for compartilhado, sincronizado, gerenciado ou um repositório, peça a um instrutor ou administrador que indique um diretório local gravável já existente. Para entrar nele, digite `cd`, um espaço e o caminho absoluto real entre aspas simples; depois execute `pwd -P` e confirme a localização. Não adivinhe um caminho nem altere as permissões desse diretório. Se não conseguir identificar um local adequado, pare antes da preparação.
 
-Você acaba de praticar como identificar e mudar de localização antes de criar qualquer coisa. Os blocos que controlam configurações do shell e o tratamento de erros, mais adiante, são auxiliares de segurança: entenda quando parar, mas você não precisa memorizar a sintaxe de controle deles para demonstrar as operações com arquivos.
+Você acaba de praticar como identificar e mudar de localização antes de criar qualquer coisa. Os blocos que controlam configurações do shell e o tratamento de erros, mais adiante, são verificações de segurança: entenda quando parar, mas você não precisa memorizar a sintaxe de controle deles para demonstrar as operações com arquivos.
 
 #### 1. Estabeleça um espaço de trabalho isolado
 
-A partir do diretório pai pessoal escolhido nos Pré-requisitos, inicie o shell do laboratório. Os valores de ambiente vazios abaixo suprimem um arquivo de inicialização `ENV` e o histórico persistente do shell neste shell filho; eles não editam seus arquivos de configuração. [`env`](https://man7.org/linux/man-pages/man1/env.1p.html) fornece esses valores somente ao shell que ele invoca. Não os altere para caminhos em outros lugares.
+A partir do diretório pai pessoal escolhido em [Encontre um diretório inicial](#encontre-um-diretório-inicial), inicie o shell do laboratório. Os valores de ambiente vazios abaixo suprimem um arquivo de inicialização `ENV` e o histórico persistente do shell neste shell filho; eles não editam seus arquivos de configuração. [`env`](https://man7.org/linux/man-pages/man1/env.1p.html) fornece esses valores somente ao shell que ele invoca. Não os altere para caminhos em outros lugares.
 
 ```sh
 env ENV= HISTFILE= /bin/sh
@@ -138,7 +138,7 @@ else
 fi
 ```
 
-**Ponto de verificação:** o caminho impresso termina em `/terminal-file-operations-lab` e o modo do diretório começa com `drwx------`. Anote o caminho de forma privada para poder encontrar este espaço de trabalho novamente. Se houver falha, o shell continua aberto, mas não avance para o passo 2. Se o nome já existir, não o apague para abrir espaço: escolha outro diretório pai pessoal ou use [retomar uma sessão interrompida](#retomar-uma-sessão-interrompida) se for o laboratório que você registrou. Pare se a expectativa de permissão não se confirmar. Não use `sudo` nem altere permissões fora do laboratório.
+**Ponto de verificação:** o caminho impresso termina em `/terminal-file-operations-lab` e o modo do diretório começa com `drwx------`. Anote o caminho nas suas anotações pessoais para poder encontrar este espaço de trabalho novamente. Se houver falha, o shell continua aberto, mas não avance para o passo 2. Se o nome já existir, não apague o que já existe para liberar o nome: escolha outro diretório pai pessoal ou use [retomar uma sessão interrompida](#retomar-uma-sessão-interrompida) se for o laboratório que você registrou. Pare se as permissões não forem as esperadas. Não use `sudo` nem altere permissões fora do laboratório.
 
 #### 2. Crie e inspecione a entrada sintética
 
@@ -168,13 +168,13 @@ cat './work/handoff notes.txt'
 ls -a ./work
 ```
 
-**Ponto de verificação:** a comparação é silenciosa, com status `0`; o arquivo de entrega (handoff) tem três linhas, com `review=complete` por último; `draft.txt` não existe mais. Explique por que modificar a cópia não modificou o original. Em uma execução limpa, não deve haver pedidos de substituição. Se um pedido aparecer inesperadamente, responda `n` e inspecione antes de continuar; repetir um bloco pode acrescentar linhas duplicadas.
+**Ponto de verificação:** a comparação é silenciosa, com status `0`; o arquivo de entrega (handoff) tem três linhas, com `review=complete` por último; `draft.txt` não existe mais. Explique por que modificar a cópia não modificou o original. Em uma execução começada do zero, não deve haver pedidos de substituição. Se um pedido aparecer inesperadamente, responda `n` e inspecione antes de continuar; repetir um bloco pode acrescentar linhas duplicadas.
 
 O conteúdo especificado de duas linhas do original o torna a referência para a preservação. O arquivo de entrega de três linhas serve a outro propósito. Ao escolher uma entrada ou uma cópia de recuperação, inspecione o conteúdo em relação ao estado exigido, em vez de confiar em um nome tranquilizador como `backup` ou `ready`.
 
 #### 4. Diagnostique a falha segura
 
-Um colega diz que as anotações desapareceram depois de entrar no diretório de trabalho. Primeiro, preveja o resultado a seguir. Execute `cd` separadamente e confirme que teve sucesso antes das demais linhas:
+Um colega entrou no diretório `work` e diz que as anotações desapareceram. Primeiro, preveja o resultado a seguir. Execute `cd` separadamente e confirme que teve sucesso antes das demais linhas:
 
 ```sh
 cd ./work
@@ -213,7 +213,7 @@ cmp './inbox/service notes.txt' './backup/service notes.txt'
 printf 'Comparison status: %s\n' "$?"
 ```
 
-**Falha intencional esperada:** o noclobber rejeita o redirecionamento com um status diferente de zero. A comparação continua silenciosa, com status `0`. Se a sobrescrita tiver sucesso, a proteção não estava ativa: marque este ponto de verificação como reprovado, inspecione os arquivos e recupere a partir do backup íntegro. Não declare a verificação de proteção como aprovada apenas porque você reparou o resultado.
+**Falha intencional esperada:** o noclobber rejeita o redirecionamento com um status diferente de zero. A comparação continua silenciosa, com status `0`. Se a sobrescrita tiver sucesso, a proteção não estava ativa: marque este ponto de verificação como reprovado e inspecione os dois arquivos com `cat`. Se o backup tiver exatamente as duas linhas especificadas, restaure o original com `cp -i './backup/service notes.txt' './inbox/service notes.txt'`, respondendo `y` para confirmar, execute `set -C` para ativar a proteção e repita este passo. Se o backup também estiver diferente, pare. Não declare a verificação de proteção como aprovada apenas porque você reparou o resultado.
 
 Para uma alteração acidental na cópia de trabalho, inspecione o backup com `cat` e restaure somente o arquivo de trabalho com `cp -i './backup/service notes.txt' './work/handoff notes.txt'`. Confirme a substituição somente depois de ler os dois caminhos. Compare a cópia restaurada com o backup, depois acrescente a linha de revisão uma única vez e confira novamente as três linhas. Esta é uma orientação de recuperação, não um comando adicional para executar quando o resultado está correto.
 
@@ -225,7 +225,7 @@ Mantenha o mesmo shell aberto e o diretório do laboratório no lugar. Continue 
 
 #### Retomar uma sessão interrompida
 
-Use este caminho depois de perder uma sessão ou quando uma nova preparação se recusa a prosseguir porque o laboratório que você registrou já existe. Se o shell do laboratório ainda estiver aberto e `test -n "$lab_root"` tiver sucesso, volte com `cd "$lab_root"`, confirme que `pwd -P` imprime o mesmo caminho antes de usar qualquer nome de arquivo relativo e, então, inspecione o estado usando a tabela abaixo. Se `lab_root` estiver vazia ou os caminhos forem diferentes, não use nomes relativos; use o bloco de restauração abaixo. Retomar não recria arquivos nem repete acréscimos.
+Use este caminho depois de perder uma sessão ou quando uma nova preparação se recusa a prosseguir porque o laboratório que você registrou já existe. Se o shell do laboratório ainda estiver aberto, execute `printf '%s\n' "$lab_root"`. Se aparecer o caminho que você registrou, volte com `cd "$lab_root"`, confirme que `pwd -P` imprime o mesmo caminho antes de usar qualquer nome de arquivo relativo e, então, inspecione o estado usando a tabela abaixo. Se aparecer uma linha em branco ou os caminhos forem diferentes, não use nomes relativos; use o bloco de restauração abaixo. Retomar não recria arquivos nem repete acréscimos.
 
 Se o shell do laboratório foi fechado, inicie um novo com o comando a seguir. Se você acabou de receber uma mensagem de falha na preparação e esse shell filho ainda estiver aberto, pule este comando e use o bloco de restauração diretamente; não aninhe outro shell.
 
@@ -264,7 +264,7 @@ Escolha um ponto de verificação para retomar e registre o que já estava prese
 
 #### Limpeza após a avaliação
 
-Use esta seção depois do [desafio](#desafios-práticos), das [perguntas](#perguntas) e da [revisão das evidências](#critérios-de-conclusão), ou para interromper com segurança uma tentativa incompleta. Termine de inspecionar as evidências antes de remover. Mantenha evidências pessoais em privado; não envie transcrições do terminal com nomes de usuário ou caminhos absolutos pessoais. Antes de apagar o laboratório, você pode escrever um breve resumo das suas observações, com dados sensíveis omitidos, nas suas anotações pessoais, que ficam fora do laboratório. Não mova arquivos do laboratório para fora dele para guardá-los e não copie credenciais nem saídas sensíveis do terminal para as suas anotações.
+Use esta seção depois do [desafio](#desafios-práticos), das [perguntas](#perguntas) e da [revisão das evidências](#critérios-de-conclusão), ou para interromper com segurança uma tentativa incompleta. Termine de inspecionar as evidências antes de remover. Mantenha evidências pessoais em privado; não publique nem envie a ninguém transcrições do terminal com nomes de usuário ou caminhos absolutos pessoais. Antes de apagar o laboratório, você pode escrever um breve resumo das suas observações, com dados sensíveis omitidos, nas suas anotações pessoais, que ficam fora do laboratório. Não mova arquivos do laboratório para fora dele para guardá-los e não copie credenciais nem saídas sensíveis do terminal para as suas anotações.
 
 Primeiro, volte ao espaço de trabalho conhecido e inspecione-o. `test -n` exige um caminho registrado não vazio, porque um shell pode tratar `cd ""` como sucesso sem mudar de diretório. `&&` interrompe a sequência quando qualquer verificação falha, e a comparação confirma que sua localização física é igual ao caminho registrado antes de qualquer listagem. Se o diretório exibido não for o seu laboratório, ou se aparecer uma linha `STOP`, **pare**.
 
@@ -279,7 +279,7 @@ else
 fi
 ```
 
-Remova primeiro os artefatos do desafio, se você os criou, usando a [limpeza do desafio](#limpeza-do-desafio). Remova qualquer relatório extra do laboratório somente depois de inspecionar o nome explícito do arquivo. Depois, execute cada um destes comandos separadamente, respondendo a cada pergunta somente depois de conferir o alvo. `rm -i` remove permanentemente estas entradas indicadas pelo nome quando você confirma; responda `n` se o alvo da exclusão for incerto.
+Remova primeiro os artefatos do desafio, se você os criou, usando a [limpeza do desafio](#limpeza-do-desafio). Remova qualquer relatório extra do laboratório somente depois de inspecionar o nome explícito do arquivo. Depois, execute cada um destes comandos separadamente, respondendo a cada pergunta somente depois de conferir o alvo. `rm -i` remove permanentemente estas entradas indicadas pelo nome quando você confirma. Para confirmar, digite `y` e pressione Enter; em caso de dúvida, responda `n`. Qualquer outra resposta pode manter o arquivo sem avisar.
 
 ```sh
 rm -i './work/handoff notes.txt'
@@ -290,9 +290,9 @@ rmdir ./work ./backup ./inbox
 ls -a .
 ```
 
-**Ponto de verificação:** a raiz do laboratório contém apenas `.` e `..`. Se algum diretório não estiver vazio, inspecione-o com `ls -a` e remova individualmente apenas artefatos conhecidos do laboratório. Não acrescente opções recursivas nem de forçar. Se o laboratório parou no meio, remova somente os arquivos que realmente existem; um `draft.txt` que tenha sobrado, por exemplo, deve ser inspecionado antes de ser removido individualmente.
+**Ponto de verificação:** a raiz do laboratório contém apenas `.` e `..`. Se `rmdir` relatar que um diretório não está vazio, ele ainda assim terá removido os outros diretórios indicados que estavam vazios: um status diferente de zero não significa que nada mudou. Execute `ls -a .` para ver o que resta, inspecione o diretório não vazio com `ls -a`, remova individualmente apenas artefatos conhecidos do laboratório e, depois, use `rmdir` somente nos diretórios que restarem. Não acrescente opções recursivas nem de forçar. Se o laboratório parou no meio, remova somente os arquivos que realmente existem; um `draft.txt` que tenha sobrado, por exemplo, deve ser inspecionado antes de ser removido individualmente.
 
-Por fim, use este auxiliar de segurança para sair do laboratório e remover seu diretório, agora vazio. `test -n` exige um caminho registrado não vazio, e o teste seguinte exige que sua localização física coincida com ele. Somente então o bloco pode mudar de diretório e remover exatamente esse caminho absoluto. A verificação de ausência, a mensagem de sucesso e o `exit` só são alcançados depois de uma remoção bem-sucedida; o restante do conteúdo do diretório pai permanece intocado.
+Por fim, use esta verificação de segurança para sair do laboratório e remover seu diretório, agora vazio. `test -n` exige um caminho registrado não vazio, e o teste seguinte exige que sua localização física coincida com ele. Somente então o bloco pode mudar de diretório e remover exatamente esse caminho absoluto. A verificação de ausência, a mensagem de sucesso e o `exit` só são alcançados depois de uma remoção bem-sucedida; o restante do conteúdo do diretório pai permanece intocado.
 
 ```sh
 if test -n "$lab_root" &&
@@ -329,13 +329,13 @@ Produza este estado usando sua própria sequência de comandos:
 
 **Aceitação:** as cinco condições acima são atendidas, a escolha da entrada é justificada pelo conteúdo, as duas falhas esperadas são explicadas, os dois originais permanecem inalterados e a limpeza é bem-sucedida sem tocar em arquivos que não pertencem ao laboratório. Uma diferença inesperada, evidência ausente, falha sem explicação ou escrita fora do escopo significa **ainda não aprovado**. Resolva o problema e repita as verificações afetadas.
 
-**Dicas opcionais:** esboce primeiro os diretórios desejados; distinga o nome de um arquivo do que o conteúdo dele diz sobre seu uso; crie o backup antes de alterar uma cópia. Verifique os resultados em vez de confiar apenas no sucesso do status dos comandos.
+**Dicas opcionais:** esboce primeiro os diretórios desejados; distinga o nome de um arquivo do que o conteúdo dele diz sobre seu uso; crie o backup antes de alterar uma cópia. Verifique os resultados em vez de confiar apenas no status de sucesso dos comandos.
 
 **Próximo passo:** responda às [perguntas da avaliação](#perguntas) e revise os [critérios de conclusão](#critérios-de-conclusão) enquanto os arquivos ainda existem. A limpeza é a verificação prática final.
 
 ### Limpeza do desafio
 
-Depois da revisão das evidências, volte à raiz do laboratório e inspecione `./challenge/source`, `./challenge/backup` e `./challenge/output`. Remova os quatro arquivos finais com comandos `rm -i` individuais: `./challenge/source/release checklist.txt`, `./challenge/source/earlier draft.txt`, `./challenge/backup/release checklist.txt` e `./challenge/output/release ready.txt`. Coloque entre aspas cada caminho com espaços. Remova os diretórios filhos, agora vazios, com `rmdir` e depois `./challenge`. Inspecione individualmente quaisquer sobras inesperadas em vez de apagar a árvore inteira. Termine com a [limpeza do laboratório guiado](#limpeza-após-a-avaliação). Uma pessoa revisora deve avaliar suas escolhas e evidências antes que esses artefatos sejam removidos.
+Antes de remover qualquer coisa, confira suas escolhas e evidências. Se outra pessoa for revisar o seu trabalho, espere a revisão dela. Depois, volte à raiz do laboratório e inspecione `./challenge/source`, `./challenge/backup` e `./challenge/output`. Remova os quatro arquivos finais com comandos `rm -i` individuais: `./challenge/source/release checklist.txt`, `./challenge/source/earlier draft.txt`, `./challenge/backup/release checklist.txt` e `./challenge/output/release ready.txt`. Coloque entre aspas cada caminho com espaços. Remova os diretórios filhos, agora vazios, com `rmdir` e depois `./challenge`. Inspecione individualmente quaisquer sobras inesperadas em vez de apagar a árvore inteira. Termine com a [limpeza do laboratório guiado](#limpeza-após-a-avaliação).
 
 ## Avaliação de conhecimentos
 
@@ -375,14 +375,14 @@ A conclusão é **autoavaliada**, ou pode ser revisada por um colega com base no
 | O4 | Passos 1, 2 e 5 do laboratório | Item 5 do desafio; Q3–Q5 | Nomes de arquivo com espaços intactos, modos de diretório/arquivo, status da sobrescrita rejeitada e comparação após a tentativa | Os bits de modo básicos de grupo/outros estão ausentes; a sobrescrita falha e a origem continua igual ao backup; quem aprende explica os limites dos controles |
 | O5 | Limpeza guiada e do desafio | Revisão da limpeza; Q6 | Inspeção antes da remoção, alvos exatos da exclusão, observações de diretório vazio e de ausência final | Somente artefatos do laboratório são removidos; o diretório do laboratório está ausente; quem aprende explica a recusa e o comportamento de recuperação |
 
-**Aprovação:** todas as linhas passam e toda resposta da avaliação contém o raciocínio da orientação ou uma explicação correta equivalente. Não há pontuação compensatória: uma verificação de segurança ou de limpeza ausente não pode ser compensada por outros sucessos. **Ainda não aprovado:** qualquer linha sem evidência, qualquer origem alterada sem intenção ou qualquer operação que toque em arquivos não relacionados. Se você não conseguir executar uma verificação no seu ambiente, registre-a como não verificada e deixe a conclusão pendente.
+**Aprovação:** todas as linhas da tabela foram atendidas e toda resposta da avaliação contém o raciocínio da orientação ou uma explicação correta equivalente. Não há pontuação compensatória: uma verificação de segurança ou de limpeza ausente não pode ser compensada por outros sucessos. **Ainda não aprovado:** qualquer linha sem evidência, qualquer origem alterada sem intenção ou qualquer operação que toque em arquivos não relacionados. Se você não conseguir executar uma verificação no seu ambiente, registre-a como não verificada e deixe a conclusão pendente.
 
 Revise O1–O4 e suas explicações antes de apagar os artefatos. Depois, execute a [limpeza do desafio](#limpeza-do-desafio) e a [limpeza do laboratório guiado](#limpeza-após-a-avaliação) e use os resultados para concluir o O5. Não marque o módulo como concluído enquanto a limpeza estiver pendente.
 
-Para remediar, explique o ponto de verificação que falhou e escolha entre [retomar](#retomar-uma-sessão-interrompida), para um espaço de trabalho conhecido, ou uma limpeza inspecionada seguida de [nova preparação](#encontre-um-diretório-inicial). Não repita às cegas comandos de criação ou de acréscimo. Um resultado reparado deve vir acompanhado de evidência de que o ponto de verificação que falhou agora passa.
+Para corrigir uma reprovação, explique o ponto de verificação que falhou e escolha entre [retomar](#retomar-uma-sessão-interrompida), para um espaço de trabalho conhecido, ou uma limpeza inspecionada seguida de [nova preparação](#encontre-um-diretório-inicial). Não repita às cegas comandos de criação ou de acréscimo. Um resultado reparado deve vir acompanhado de evidência de que o ponto de verificação que falhou agora passa.
 
 ## Próximos passos
 
-[Acesso Local e Segredos de Teste](local-access-and-secrets.md) baseia-se em arquivos com escopo definido e em permissões. [Gerenciamento de Mudanças Locais com Git](git-change-management.md) baseia-se em preservar, inspecionar e recuperar mudanças. Ambos estão disponíveis, mas a validação deles difere: o Acesso Local e Segredos de Teste tem validação Linux L1 com limitações documentadas, enquanto o Gerenciamento de Mudanças Locais com Git está apenas parcialmente validado. Nenhum foi validado em macOS; leia a situação da verificação de cada módulo, que diz o que foi e o que não foi verificado, antes de confiar nas saídas esperadas. Os dois exigem esta competência de forma independente; nenhum é pré-requisito do outro. A [trilha de aprendizagem de Fundamentos](../../../learning-paths/foundations.md) (em inglês) mostra os três módulos e uma ordem sugerida.
+[Acesso Local e Segredos de Teste](local-access-and-secrets.md) baseia-se em arquivos com escopo definido e em permissões. [Gerenciamento de Mudanças Locais com Git](git-change-management.md) baseia-se em preservar, inspecionar e recuperar mudanças. Ambos estão disponíveis e foram executados em Linux no mesmo tipo de ambiente de referência, cada um com limitações documentadas. As traduções desses dois módulos estão desatualizadas em relação ao inglês. Até que sejam atualizadas, siga as versões em inglês, [Local Access and Synthetic Secrets](../../../modules/local-access-and-secrets.md) e [Local Git Change Management](../../../modules/git-change-management.md), para as instruções de laboratório e de segurança. Nenhum foi validado em macOS; leia a situação da verificação de cada módulo, que diz o que foi e o que não foi verificado, antes de confiar nas saídas esperadas. Os dois exigem esta competência de forma independente; nenhum é pré-requisito do outro. [Safe Shell Script Automation](../../../modules/shell-script-automation.md) (em inglês) também exige apenas esta competência: ele transforma as condicionais, as verificações de status de saída, as variáveis e o shell filho, usados aqui como verificações de segurança, em um script que você escreve e testa; leia primeiro a situação da verificação dele. [Local Processes and Logs](../../../modules/process-and-log-inspection.md) (em inglês) também exige apenas esta competência: ele usa suas habilidades de redirecionamento e limpeza para manter um par de arquivos de log por execução de um programa e remover somente arquivos identificados do laboratório. Ele foi executado somente em Linux; leia primeiro a situação da verificação dele. A [trilha de aprendizagem de Fundamentos](../../../learning-paths/foundations.md) (em inglês) mostra todos os módulos atuais e uma ordem sugerida.
 
 Se os caminhos ainda parecerem incertos, desenhe a árvore de diretórios do laboratório e preveja as leituras a partir de cada diretório filho antes de executá-las. Se as verificações de segurança parecerem mecânicas, explique o que cada uma protege e o que deixa desprotegido. Para contribuir com melhorias neste módulo, use o [guia de autoria do currículo](../../../curriculum-authoring-guide.md) (em inglês).
