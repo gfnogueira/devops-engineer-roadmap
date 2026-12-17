@@ -4,11 +4,39 @@
 
 **Competency:** `terminal-file-operations` · **Level:** Foundations · **Assessment revision:** 2
 
-You are preparing a small handoff folder for a fictional service. You need to preserve the original notes, organize a working copy, recover when a file appears to be missing, and remove your temporary work without touching anything else.
+A service is failing, and a teammate asks you to prepare its notes for the person taking over. You run a command in the wrong folder, and the only good copy of the notes is replaced. This lesson teaches the habit that prevents that.
 
-Follow **Learn → Practice → Build → Validate**: read the concepts, work through the guided lab, solve a different handoff challenge, then inspect the evidence against every completion criterion. The goal is to explain and verify your actions, not memorize commands.
+By the end, you can:
 
-**Verification status:** documentation and linked sources reviewed on 2026-11-12. On **Linux only**, in one documented disposable reference environment (Ubuntu 24.04, `dash`, GNU utilities, one processor architecture), the guided laboratory was run in its documented order, the challenge was solved with a reference solution rather than by a learner, and selected safety refusals were checked; commands were sent by a script, not typed by a person, and every check passed. Those runs used a revision whose command blocks are identical to this one; later wording changes, including this note, the recovery and resume guidance, and the cleanup instructions, changed no command block or completion criterion. Not every path was run: step 5's recovery after a real fault and some resume situations were not exercised. **Not validated:** macOS, WSL, other Linux environments and shells, the knowledge questions and self-assessment, and a learner's own solution or understanding. The [Linux validation report](../validation/terminal-file-operations-linux-l1-closure.md) records the evidence and its documented limitations. The outputs below are expected results, not recorded transcripts; if your system differs, investigate before assuming a mistake.
+- reach the same file from different folders, and explain why a path works or fails;
+- change a copy and prove that the original is intact;
+- find a file that seems to have disappeared, and clean up without touching anything else.
+
+### Try this first
+
+These three commands only show information; they do not change your files. [Open a terminal](../start-here.md#open-a-terminal), type the first line, press Enter, and look at the answer. Then do the same with the other two:
+
+```sh
+pwd
+ls
+printf '%s\n' 'Hello, terminal'
+```
+
+| You type | Your question | The answer you see |
+| --- | --- | --- |
+| `pwd` | Where am I? | The address of your current folder, such as `/home/learner` |
+| `ls` | What is here? | The names of the files and folders in it, or nothing if it has none to show |
+| `printf '%s\n' 'Hello, terminal'` | Can I make the terminal print a text? | `Hello, terminal` |
+
+If you see a message such as `command not found`, compare your line with the block and type it again. That is safe here, because these commands change nothing.
+
+You have just used the habit of this whole lesson: ask, run, and look at the answer. Next, you will use it to protect a file.
+
+### What you will do
+
+You will prepare a small handoff folder, the files one person passes to another, for a fictional service. Follow **Learn → Practice → Build → Validate**: read the concepts, work through the guided lab, solve a different handoff challenge, then inspect the evidence against every completion criterion. Read the concepts once without memorizing them; the lab uses each of them again. The goal is to explain and verify your actions.
+
+**Verification status:** a script ran the guided lab and the challenge on **Linux only**, in one reference environment. macOS has not been tested, WSL is not supported, and no learner has been observed yet. If your result differs from the description, stop and investigate. See the [verification details](#verification-details).
 
 ## Why It Matters
 
@@ -384,3 +412,7 @@ For remediation, explain the failed checkpoint and choose either [resume](#resum
 [Local Access and Synthetic Secrets](local-access-and-secrets.md) builds on scoped files and permissions. [Local Git Change Management](git-change-management.md) builds on preserving, inspecting, and recovering changes. Both are available and have been run on Linux in the same kind of reference environment, each with documented limitations. Neither has been validated on macOS; read each module's verification status for what has and has not been checked before relying on its expected outputs. Both require this competency independently; neither is a prerequisite for the other. [Safe Shell Script Automation](shell-script-automation.md) also requires only this competency: it turns the conditionals, exit-status checks, variables, and child shell used here as safety checks into a script you write and test; read its verification status first. [Local Processes and Logs](process-and-log-inspection.md) also requires only this competency: it uses your redirection and cleanup skills to keep one pair of log files per program run and to remove only identified lab files. It has been run on Linux only; read its verification status first. The [Foundations learning path](../learning-paths/foundations.md) shows all current modules and a suggested order.
 
 If paths still feel uncertain, draw the lab directory tree and predict reads from each child before running them. If safety checks feel mechanical, explain what each protects and what it leaves unprotected. For contributing improvements to this module, use the [curriculum authoring guide](../curriculum-authoring-guide.md).
+
+### Verification details
+
+Documentation and linked sources reviewed on 2026-11-12. On **Linux only**, in one documented disposable reference environment (Ubuntu 24.04, `dash`, GNU utilities, one processor architecture), the guided laboratory was run in its documented order, the challenge was solved with a reference solution rather than by a learner, and selected safety refusals were checked; commands were sent by a script, not typed by a person, and every check passed. Those runs used a revision whose lab command blocks are identical to this one; later changes added the opening [Try this first](#try-this-first) block and changed wording, but no lab command block or completion criterion. On 2026-12-17 a script also checked that opening block, the resume check, and step 5's recovery after a real overwrite in the same environment. Not every path was run: some resume situations were not exercised. **Not validated:** macOS, WSL, other Linux environments and shells, the knowledge questions and self-assessment, and a learner's own solution or understanding. The [Linux validation report](../validation/terminal-file-operations-linux-l1-closure.md) records the evidence and its documented limitations. The outputs in this lesson are expected results, not recorded transcripts; if your system differs, investigate before assuming a mistake.

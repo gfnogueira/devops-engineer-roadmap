@@ -150,7 +150,7 @@ The [curriculum contract](curriculum-contract.md) and [canonical JSON Schema](..
 | `curriculum/tracks/<id>.json` | Track identity, membership, and suggested learning order |
 | `docs/learning-paths/<id>.md` | Human-readable navigation for a track; links to modules without repeating their lessons |
 
-There are currently six production competency records, one for each approved Foundations competency, a manifest at curriculum version `0.4.2`, and one track, `foundations`. Each record's `id` must equal its file name without `.json`, and the two record directories may contain nothing else. The catalog is [aggregated in memory](curriculum-contract.md#production-catalog-and-aggregation) from these files; do not create or commit a combined catalog file.
+There are currently six production competency records, one for each approved Foundations competency, a manifest at curriculum version `0.4.3`, and one track, `foundations`. Each record's `id` must equal its file name without `.json`, and the two record directories may contain nothing else. The catalog is [aggregated in memory](curriculum-contract.md#production-catalog-and-aggregation) from these files; do not create or commit a combined catalog file.
 
 A track's `competencyIds` order is the suggested learning order shown on its learning-path page. It never adds a requirement: only `prerequisites` do. The Foundations track must also contain every prerequisite of its members.
 

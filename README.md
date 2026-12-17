@@ -69,7 +69,7 @@ All exercises use fictional data. Nothing needs real credentials.
 2. Read the [Foundations learning path](docs/learning-paths/foundations.md) for the full picture.
 3. Begin with the first module, [Safe Terminal File Operations](docs/modules/terminal-file-operations.md).
 
-You need a terminal with a POSIX shell and the standard utilities of Linux or macOS. Some modules need more: Git 2.32.0 or later for the Git module, a plain-text editor for the shell script module, and Python 3 and curl for the network module. [What you need](docs/start-here.md#what-you-need) lists the tools of each module. No lab installs software: if a required tool is missing, the lab tells you to stop, and installing it is your own decision, made outside the lab.
+You need a terminal with a POSIX shell and the standard utilities of Linux or macOS. Some modules need more: Git 2.32.0 or later for the Git module, a plain-text editor for the shell script module, and Python 3 and curl for the network module. [Tools each module uses](docs/course-guide.md#tools-each-module-uses) lists the tools of each module. No lab installs software: if a required tool is missing, the lab tells you to stop, and installing it is your own decision, made outside the lab.
 
 ## Available modules
 
@@ -89,7 +89,7 @@ Required prerequisites: module 1 comes first. Modules 2, 3, 4, and 5 each requir
 ### How to read the status
 
 - **"Run on Linux"** means the commands were sent by a script, block by block, in a disposable Linux test environment and behaved as the module describes. It does not mean they were tested on every system or every path, that a learner completed the module, or that learner understanding was assessed.
-- **Each module begins with a "Verification status" note** that states exactly what was and was not checked. Read it before you rely on an expected output.
+- **Each module begins with a "Verification status" note** that states what was and was not checked; in module 1, the note links to the details at the end. Read it before you rely on an expected output.
 - **English is the official text.** The Portuguese versions are drafts made with machine assistance and are **waiting for human review**, and they may lag behind recent changes to the English text; if they differ from the English, follow the English.
 
 ## How to give feedback
