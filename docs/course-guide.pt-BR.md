@@ -21,7 +21,7 @@ English: [Course Guide](course-guide.md).
 
 ## Ferramentas e sistemas
 
-Os laboratórios foram escritos para Linux e macOS, mas só foram executados em Linux, em uma única configuração de referência: Ubuntu 24.04 em um contêiner descartável, com `dash` como `/bin/sh` e as versões GNU dos utilitários padrão. O macOS não foi testado. WSL e Windows nativo não são suportados nesta versão beta.
+Os laboratórios foram escritos para Linux e macOS, e foram executados em Linux, em uma única configuração de referência: Ubuntu 24.04 em um contêiner descartável, com `dash` como `/bin/sh` e as versões GNU dos utilitários padrão. No macOS, só Operações Seguras com Arquivos no Terminal foi executado, por um script, em um único Mac; os outros módulos não foram testados nele. WSL e Windows nativo não são suportados nesta versão beta.
 
 ### Ferramentas que cada módulo usa
 
@@ -65,7 +65,7 @@ Trabalhe em um módulo assim:
 
 1. **Execute os blocos na ordem em que o módulo os apresenta**, um bloco por vez. Nunca cole vários blocos, nem uma lição inteira, de uma só vez: alguns comandos falham de propósito e alguns fazem uma pergunta que você precisa responder.
 2. **Insira um comando composto como uma unidade completa**, da primeira à última linha. Cole todas as linhas juntas, ou digite todas, antes de esperar qualquer resultado.
-3. **Responda às perguntas uma por vez.** Quando um bloco de comandos independentes contiver um que faz uma pergunta, como `rm -i`, execute esses comandos uma linha por vez e responda a cada pergunta antes de inserir a linha seguinte. Para confirmar, digite `y` (de *yes*, sim) e pressione Enter; para recusar, digite `n` e pressione Enter. Use `y` mesmo que o seu sistema esteja em português: qualquer outra resposta, como `s` ou apenas Enter, pode manter o arquivo sem avisar. Caso contrário, a próxima linha colada pode ser lida como a sua resposta. Uma pergunta feita dentro de um comando composto, como uma confirmação digitada, só aparece depois que você inseriu a unidade inteira.
+3. **Responda às perguntas uma por vez.** Quando um bloco de comandos independentes contiver um que faz uma pergunta, como `rm -i`, execute esses comandos uma linha por vez e responda a cada pergunta antes de inserir a linha seguinte. Para confirmar, digite `y` (de *yes*, sim) e pressione Enter; para recusar, digite `n` e pressione Enter. Apenas Enter recusa. Outras respostas dependem do sistema: a maioria mantém o arquivo sem avisar, mas em alguns sistemas configurados em português `s` também confirma. Caso contrário, a próxima linha colada pode ser lida como a sua resposta. Uma pergunta feita dentro de um comando composto, como uma confirmação digitada, só aparece depois que você inseriu a unidade inteira.
 4. **Inspecione o resultado antes de continuar.** Compare-o com o ponto de verificação depois do bloco (veja a próxima seção).
 
 Enquanto um comando composto está incompleto, o shell mostra um **prompt de continuação** no início de cada nova linha, muitas vezes `>`, em vez do prompt habitual. Isso significa que o shell está esperando o restante do comando. O prompt de continuação não faz parte do comando: nunca o digite. Se ele aparecer quando você esperava que o comando estivesse completo, falta alguma coisa, muitas vezes uma aspa de fechamento. Nada do comando incompleto foi executado ainda, embora comandos anteriores do mesmo bloco possam ter sido. Pressione Ctrl+C para descartar o comando incompleto e, depois, confira o bloco e o estado atual antes de inserir qualquer coisa de novo.

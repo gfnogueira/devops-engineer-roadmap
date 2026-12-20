@@ -12,7 +12,7 @@ A maioria dos servidores, das ferramentas de automação e dos serviços de nuve
 
 ## O que você precisa
 
-- Um computador com Linux ou macOS. Os laboratórios só foram executados em Linux; o macOS não foi testado, e Windows e WSL não são suportados nesta versão beta.
+- Um computador com Linux ou macOS. Os laboratórios foram executados em Linux. No macOS, só a primeira lição foi executada, por um script, em um único Mac. Windows e WSL não são suportados nesta versão beta.
 - Uma conta de usuário comum e uma pasta pessoal em que você possa criar arquivos. Você nunca precisa de acesso de administrador.
 - Nenhuma conta de nuvem, nenhum software pago e nenhuma senha real. Tudo nos exercícios é fictício.
 
@@ -46,7 +46,7 @@ Nas lições, os comandos aparecem em blocos separados. Quatro regras bastam par
 1. **Não digite o símbolo do prompt.** O curso já o omite. Espaços, aspas e letras maiúsculas importam.
 2. **Execute um bloco por vez, na ordem.** Nunca cole uma lição inteira.
 3. **Mantenha junto um comando que ocupa várias linhas,** como um que começa com `if` e termina com `fi`. Se o prompt mudar para `>`, o shell está esperando o restante. Pressione Ctrl+C para descartar o que digitou e confira o bloco antes de tentar de novo.
-4. **Responda às perguntas uma por vez.** Para confirmar, digite `y` (de *yes*, sim) e pressione Enter; para recusar, digite `n` e pressione Enter. Use `y` mesmo que o seu sistema esteja em português. Execute uma linha por vez quando o bloco fizer perguntas, para que a linha seguinte não seja lida como a sua resposta.
+4. **Responda às perguntas uma por vez.** Para confirmar, digite `y` (de *yes*, sim) e pressione Enter; para recusar, digite `n` e pressione Enter. Em alguns sistemas configurados em português, `s` também confirma; por isso, use `n` sempre que estiver em dúvida. Execute uma linha por vez quando o bloco fizer perguntas, para que a linha seguinte não seja lida como a sua resposta.
 
 Depois, compare o resultado com o **Ponto de verificação** que vem após o bloco. O guia do curso traz as [regras completas, com exemplos](course-guide.pt-BR.md#como-inserir-um-bloco-de-código).
 
