@@ -19,7 +19,7 @@ Português (Brasil): [Guia do curso](course-guide.pt-BR.md) (draft translation, 
 
 ## Tools and systems
 
-The labs are written for Linux and macOS, but they have been run on Linux only, in one reference setup: Ubuntu 24.04 in a disposable container, with `dash` as `/bin/sh` and the GNU versions of the standard utilities. macOS has not been tested. WSL and native Windows are not supported in this beta.
+The labs are written for Linux and macOS, and they have been run on Linux, in one reference setup: Ubuntu 24.04 in a disposable container, with `dash` as `/bin/sh` and the GNU versions of the standard utilities. On macOS, only Safe Terminal File Operations has been run, by a script on one Mac; the other modules have not been tested there. WSL and native Windows are not supported in this beta.
 
 ### Tools each module uses
 
@@ -63,7 +63,7 @@ Work through a module like this:
 
 1. **Run the blocks in the order the module gives**, one block at a time. Never paste several blocks, or a whole lesson, at once: some commands fail on purpose, and some ask a question that you must answer.
 2. **Enter a compound command as one complete unit**, from its first line to its last. Paste all of its lines together, or type them all, before you expect any result.
-3. **Answer questions one at a time.** When a block of standalone commands contains one that asks a question, such as `rm -i`, run those commands one line at a time and answer each question before you enter the next line. To confirm, type `y` and press Enter; to decline, type `n` and press Enter. Any other answer, including an empty one, may leave the file in place without a message. Otherwise the next pasted line can be read as your answer. A question asked inside a compound command, such as a typed confirmation, appears only after you have entered the whole unit.
+3. **Answer questions one at a time.** When a block of standalone commands contains one that asks a question, such as `rm -i`, run those commands one line at a time and answer each question before you enter the next line. To confirm, type `y` and press Enter; to decline, type `n` and press Enter. An empty answer declines. Other answers depend on the system: most leave the file in place without a message, but a local word for yes, such as `s` on a system set to Portuguese, may confirm. Otherwise the next pasted line can be read as your answer. A question asked inside a compound command, such as a typed confirmation, appears only after you have entered the whole unit.
 4. **Inspect the result before you continue.** Compare it with the checkpoint after the block (see the next section).
 
 While a compound command is still incomplete, the shell shows a **continuation prompt** at the start of each further line, often `>`, instead of its usual prompt. It means that the shell is waiting for the rest of the command. The continuation prompt is not part of the command: never type it. If it appears when you expected the command to be complete, something is missing, often a closing quotation mark. Nothing in the incomplete command has run yet, although earlier commands of the same block may have. Press Ctrl+C to discard the incomplete command, then check the block and your current state before you enter anything again.

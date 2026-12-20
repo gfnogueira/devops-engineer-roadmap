@@ -10,7 +10,7 @@ Most servers, automation tools, and cloud services are controlled by typing comm
 
 ## What you need
 
-- A computer with Linux or macOS. The labs have been run on Linux only; macOS has not been tested, and Windows and WSL are not supported in this beta.
+- A computer with Linux or macOS. The labs have been run on Linux. On macOS, only the first lesson has been run, by a script on one Mac. Windows and WSL are not supported in this beta.
 - An ordinary user account and a personal folder where you can create files. You never need administrator access.
 - No cloud account, paid software, or real password. Everything in the exercises is fictional.
 
@@ -44,7 +44,7 @@ In the lessons, commands appear in separate blocks. Four rules are enough to beg
 1. **Do not type the prompt symbol.** The course leaves it out. Spaces, quotation marks, and capital letters matter.
 2. **Run one block at a time, in order.** Never paste a whole lesson.
 3. **Keep a command that spans several lines together,** such as one that starts with `if` and ends with `fi`. If the prompt changes to `>`, the shell is waiting for the rest. Press Ctrl+C to discard what you typed, then check the block before you try again.
-4. **Answer questions one at a time.** To confirm, type `y` and press Enter; to decline, type `n` and press Enter. Run a block that asks questions one line at a time, so that the next line is not read as your answer.
+4. **Answer questions one at a time.** To confirm, type `y` and press Enter; to decline, type `n` and press Enter. On a system set to another language, a local word for yes may also confirm, so use `n` whenever you are unsure. Run a block that asks questions one line at a time, so that the next line is not read as your answer.
 
 Then compare the result with the **Checkpoint** after the block. The course guide has the [full rules and examples](course-guide.md#entering-a-code-block).
 

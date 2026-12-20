@@ -5,7 +5,7 @@ A free, step-by-step curriculum for learning the practical skills behind DevOps 
 > **Public beta.** Welcome! This project is in public beta, so it is still growing and may contain mistakes.
 >
 > - **Available now:** the **Foundations** learning path, with **six instructional modules**. The rest of the curriculum is incomplete and will evolve.
-> - **Where it has been checked:** Linux is the main environment for technical validation. In one documented Linux reference environment, the guided lab and the challenge (solved with a reference solution) of each of the six modules have been run, with documented limitations; not every possible path has been tested, and no learner has been observed working through a module. macOS has not received equivalent validation. Native Windows and WSL are not validated or supported in this beta.
+> - **Where it has been checked:** Linux is the main environment for technical validation. In one documented Linux reference environment, the guided lab and the challenge (solved with a reference solution) of each of the six modules have been run, with documented limitations; not every possible path has been tested, and no learner has been observed working through a module. On macOS, only the first module has been run, by a script on one Mac; the other five have not. Native Windows and WSL are not validated or supported in this beta.
 > - **How to work safely:** follow each checkpoint, and stop when a step says **STOP** or when your output does not match what is described. [What STOP means](docs/start-here.md#what-stop-means) explains what to do then.
 > - **No certification:** taking part in the beta, or finishing a module, does not grant a certification.
 > - **Feedback is welcome:** see [How to give feedback](#how-to-give-feedback).
@@ -60,7 +60,7 @@ All exercises use fictional data. Nothing needs real credentials.
 | System | Status |
 | --- | --- |
 | Linux | Written for it, and the main environment for technical validation. The labs of all six modules have been run on one Linux reference setup (Ubuntu 24.04, in a disposable container; for the sixth module, with Python 3.12 and curl 8.5 added). See the table below for limits. |
-| macOS | Written for it, but **not yet tested**. Small differences in output are possible. |
+| macOS | Written for it. Only the first module has been run there, by a script on one Mac ([report](docs/validation/terminal-file-operations-macos-validation.md)); the other five are **not yet tested**. Small differences in output are possible. |
 | Windows (native) and WSL | **Not validated or supported** in this beta. |
 
 ## How to start
@@ -77,7 +77,7 @@ This is the recommended order. Only the prerequisites stated below the table are
 
 | Order | Module | Availability | What has been checked | Languages |
 | --- | --- | --- | --- | --- |
-| 1 | [Safe Terminal File Operations](docs/modules/terminal-file-operations.md) | Available | Guided lab, challenge (with a reference solution) and safety checks run on Linux with no failures; some recovery and resume paths not run. Not yet run on macOS. Details: [validation report](docs/validation/terminal-file-operations-linux-l1-closure.md). | English; [Portuguese draft](docs/locales/pt-BR/modules/terminal-file-operations.md) |
+| 1 | [Safe Terminal File Operations](docs/modules/terminal-file-operations.md) | Available | Guided lab, challenge (with a reference solution) and safety checks run on Linux with no failures; some resume paths not run. Also run on one Mac with no failures. Details: [Linux report](docs/validation/terminal-file-operations-linux-l1-closure.md), [macOS report](docs/validation/terminal-file-operations-macos-validation.md). | English; [Portuguese draft](docs/locales/pt-BR/modules/terminal-file-operations.md) |
 | 2 | [Local Access and Synthetic Secrets](docs/modules/local-access-and-secrets.md) | Available | Guided lab, challenge (with a reference solution) and safety checks run on Linux with no failures; one extra check (running as an administrator) is still pending, and some repair and resume paths were not run. Not yet run on macOS. Details: [validation report](docs/validation/local-access-and-secrets-linux-l1-closure.md). | English; [Portuguese draft](docs/locales/pt-BR/modules/local-access-and-secrets.md) |
 | 3 | [Local Git Change Management](docs/modules/git-change-management.md) | Available | Guided lab, challenge (with a reference solution) and cleanup safeguards run on Linux with no failures; a filesystem mounted inside the lab and some recovery paths were not tested. Not yet run on macOS. Details: [validation note](docs/validation/git-change-management-validation-status.md). | English; [Portuguese draft](docs/locales/pt-BR/modules/git-change-management.md) |
 | 4 | [Safe Shell Script Automation](docs/modules/shell-script-automation.md) | Available | Guided lab, challenge (with a reference solution), failure scenarios and cleanup run on Linux with no failures, with `dash` and Bash compared; real text editors and their backup files were not tested. Not yet run on macOS. Details: [validation report](docs/validation/shell-script-automation-linux-l1-closure.md). | English |
