@@ -10,7 +10,7 @@ Most servers, automation tools, and cloud services are controlled by typing comm
 
 ## What you need
 
-- A computer with Linux or macOS. The labs have been run on Linux. On macOS, only the first three lessons have been run, by a script on one Mac. Windows and WSL are not supported in this beta.
+- A computer with Linux or macOS. The labs have been run on Linux. On macOS, only the first four lessons have been run, by a script on one Mac. Windows and WSL are not supported in this beta.
 - An ordinary user account and a personal folder where you can create files. You never need administrator access.
 - No cloud account, paid software, or real password. Everything in the exercises is fictional.
 

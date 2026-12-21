@@ -301,6 +301,17 @@ The sections above are unchanged, including the execution bindings and the earli
 
 Executable content: the 33 fenced blocks (32 `sh` and 1 `text`) are byte-identical in count, order, info string, and content to every revision in the [revision chain](#revision-chain), including the revision executed in M4-D.3; the SHA-256 of the ordered list of block hashes is `a923437b5f975892d43a74adb47458b320a9707595e01911366a15f947185147`, computed with the same convention as there. The three supplied scripts written by here-documents are unchanged. The headings are unchanged. The specification and R-SSA-1 are unchanged. The competency record, `assessmentRevision` 1, the objectives, the questions, and the completion criteria are unchanged. This comparison shows that the commands are the same; it does not show that the learner experience is unchanged, and the new explanations have not been tried by a learner. The comparison inventories are stored outside this repository in the maintainer's private evidence store, under `foundations-lab-validation/phase-m5-d1-foundations-editorial-remediation/`; earlier evidence was not modified.
 
+## macOS run and status revision (M9-D, 2026-12-21)
+
+The sections above are unchanged. On 2026-12-21 a script ran the guided lab, the challenge with reference solution R-SSA-1, and negative and recovery scenarios on one Mac; every check passed, with one documentation finding (SSA-MAC-1). The [macOS validation report](shell-script-automation-macos-validation.md) has the environment, the results, and the limits. That run is not equivalent to M4-D.3: it used no container and no pinned image.
+
+| Revision | Module SHA-256 | Change |
+| --- | --- | --- |
+| Executed on macOS (commit `cdd5fb9`) | `267c978686a7c28f4238df1cecb9d60bbd3adeafed2564b7223f5a2544112bae` | The M5-D.1 editorial successor above, now committed |
+| Status revision (curriculum 0.4.7) | `2fb4515b0ffe202dad5234d9a70d203fc3822b0370e925183f78114039a32a4f` | Verification status now describes the macOS run; the step 4 checkpoint says how `od -c` shows typographic quotes on macOS. This is the current revision; it was not executed |
+
+Executable content: the 33 fenced blocks of the status revision are byte-identical in count, order, info string, and content to the revision executed on macOS. The competency record, `assessmentRevision` 1, the objectives, the questions, and the completion criteria are unchanged. The statement above that nothing was validated on macOS describes the state after M4-D.5.
+
 ## Evidence references
 
 Raw evidence is stored outside this repository in the maintainer's private evidence store, under `foundations-lab-validation/phase-m4-d3-ssa-validation/`. It contains the authorization note, the candidate inventory and block hashes, the driver (copied from the M4-C.2 driver, whose source hash is recorded), every command sent, raw terminal transcripts, per-run JSON results with filesystem snapshots, isolation records, and the Docker resource inventories before and after the campaign. No credential or personal data is included. The M4-D.5 evidence is stored separately in the same store, under `foundations-lab-validation/phase-m4-d5-ssa-consolidation/`: the authorization note, the candidate and block inventories before and after the remediation, the SSA-S03 driver, the commands sent, raw terminal transcripts, per-run results with filesystem snapshots, isolation records, and the Docker resource inventories. The M4-D.3 evidence was not modified.

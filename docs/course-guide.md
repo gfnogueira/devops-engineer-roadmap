@@ -19,7 +19,7 @@ Português (Brasil): [Guia do curso](course-guide.pt-BR.md) (draft translation, 
 
 ## Tools and systems
 
-The labs are written for Linux and macOS, and they have been run on Linux, in one reference setup: Ubuntu 24.04 in a disposable container, with `dash` as `/bin/sh` and the GNU versions of the standard utilities. On macOS, only Safe Terminal File Operations, Local Access and Synthetic Secrets, and Local Git Change Management have been run, by a script on one Mac; the other modules have not been tested there. WSL and native Windows are not supported in this beta.
+The labs are written for Linux and macOS, and they have been run on Linux, in one reference setup: Ubuntu 24.04 in a disposable container, with `dash` as `/bin/sh` and the GNU versions of the standard utilities. On macOS, only the first four modules have been run, by a script on one Mac; Local Processes and Logs and Network Connectivity Diagnosis have not been tested there. WSL and native Windows are not supported in this beta.
 
 ### Tools each module uses
 
@@ -138,7 +138,7 @@ The recommended order:
 
 The [Foundations learning path](learning-paths/foundations.md) explains why this order is recommended.
 
-Every module has been run on Linux, and the first three also on one Mac, with documented limitations. Before you rely on a module's expected outputs, read the **Verification status** at the start of that module. It says what has and has not been tested, and on which systems. The Portuguese versions of the modules are drafts that are waiting for human review.
+Every module has been run on Linux, and the first four also on one Mac, with documented limitations. Before you rely on a module's expected outputs, read the **Verification status** at the start of that module. It says what has and has not been tested, and on which systems. The Portuguese versions of the modules are drafts that are waiting for human review.
 
 ## Glossary
 
