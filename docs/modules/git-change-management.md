@@ -10,13 +10,14 @@ Everything happens in a disposable directory on your own computer. No remote rep
 
 Follow **Learn → Practice → Build → Validate**: read the concepts, complete the guided lab in `guided-repo`, solve a different situation in `challenge-repo`, then review your evidence against every completion criterion before cleanup. The goal is to predict and verify what Git will do, not to memorize commands.
 
-**Verification status:** the resources listed below were opened and their relevant content inspected on **2026-11-13**. It has been run on **Linux only**, with documented limitations.
+**Verification status:** the resources listed below were opened and their relevant content inspected on **2026-11-13**. It has been run on **Linux** and on **one Mac**, with documented limitations.
 
-- **What has been checked (Linux only, one documented disposable reference environment with Git 2.43.0):** the complete guided lab in its documented order, including an interruption and resume; the challenge, solved with a reference solution rather than by a learner; and the cleanup procedure, including its refusals of altered or unsafe laboratories. Commands and the cleanup confirmation were sent by a script, not typed by a person, and every check passed. Those runs used a revision whose commands are identical to this one; later wording changes, including this note and the cleanup checkpoint about mounted filesystems, changed no command or completion criterion.
-- **What has not been verified:** no learner has been observed working through the module, and the knowledge questions and written answers have not been assessed; macOS, WSL, other Linux setups, and other Git versions; a filesystem mounted inside the lab; an interruption during the removal itself; and some recovery paths listed in the validation note.
+- **What has been checked on Linux (one documented disposable reference environment with Git 2.43.0):** the complete guided lab in its documented order, including an interruption and resume; the challenge, solved with a reference solution rather than by a learner; and the cleanup procedure, including its refusals of altered or unsafe laboratories. Commands and the cleanup confirmation were sent by a script, not typed by a person, and every check passed. Those runs used a revision whose commands are identical to this one; later wording changes, including this note and the cleanup checkpoint about mounted filesystems, changed no command or completion criterion.
+- **What has been checked on macOS (one Mac with Apple's Git 2.54.0, on 2026-12-21):** a script ran the complete guided lab in its documented order, including an interruption and resume; the challenge with a reference solution; and safety checks, including the refusals in a terminal without the lab's settings, the version check's refusal of an older or missing Git (with a stand-in program, not a real older Git), and the cleanup procedure's refusals. Every check passed. The lab used a new, empty home directory, not a real one.
+- **What has not been verified:** no learner has been observed working through the module, and the knowledge questions and written answers have not been assessed; WSL, other Linux setups, other macOS versions, a real home directory on macOS, and other Git versions; a filesystem mounted inside the lab; an interruption during the removal itself; and some recovery paths listed in the validation note.
 - **If your output differs:** checkpoints describe expected results, not recorded transcripts. If what you see does not match, stop, read the recovery notes next to that step, and do not improvise. If you are still unsure, report it using [How to give feedback](../../README.md#how-to-give-feedback).
 
-The technical details are in the [validation note](../validation/git-change-management-validation-status.md).
+The technical details are in the [validation note](../validation/git-change-management-validation-status.md) and the [macOS report](../validation/git-change-management-macos-validation.md).
 
 ## Why It Matters
 
@@ -50,7 +51,7 @@ Run blocks in order and inspect each checkpoint. Do not paste the whole module a
 | --- | --- | --- |
 | Minimum supported | Git 2.32.0 | Determined from the features this lab requires, checked against official Git documentation |
 | Recommended | The current stable release provided by your operating system vendor or the Git project | Git has no long-term-support channel; the Git project listed 2.56.1 (2026-10-26) as its latest release when reviewed |
-| Practically tested | Git 2.43.0, Linux L1 only | The complete guided laboratory, the challenge (with a reference solution) and the cleanup safeguards were executed with this version, on a revision whose commands are identical to the current text. The refusal of a Git version older than 2.32.0 has not been executed, and no other Git version or macOS run has been tested |
+| Practically tested | Git 2.43.0 on Linux L1; Apple's Git 2.54.0 on one Mac | The complete guided laboratory, the challenge (with a reference solution) and the cleanup safeguards were executed with each of these versions, on revisions whose commands are identical to the current text. The refusal of a Git version older than 2.32.0 has been executed only on the Mac, with a stand-in program that prints an older version line; no real Git older than 2.32.0 and no other Git version has been tested |
 
 | Required feature | First available | Documentation inspected |
 | --- | --- | --- |

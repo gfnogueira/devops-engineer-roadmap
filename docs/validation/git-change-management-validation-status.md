@@ -4,7 +4,7 @@ This note records, for maintainers and reviewers, what has and has not been veri
 
 The detailed evidence files and results records are kept outside this repository and are not copied here. Phase labels (P46, P47, P48, M4-C.1) refer to those separate maintainer records.
 
-**Environment for every run listed below:** Linux only; a disposable container (Ubuntu 24.04, Git 2.43.0, `dash`). M4-C.1 used the image and run baseline of the [Linux L1 environment](foundations-linux-environment.md): no network, non-root user 1000, all capabilities dropped, no privilege escalation, read-only root filesystem, a private temporary filesystem as the only writable location, no host mounts, and no Docker socket. These properties were checked for each container before any laboratory command ran.
+**Environment for every run listed below, except the macOS run in its own section:** Linux only; a disposable container (Ubuntu 24.04, Git 2.43.0, `dash`). M4-C.1 used the image and run baseline of the [Linux L1 environment](foundations-linux-environment.md): no network, non-root user 1000, all capabilities dropped, no privilege escalation, read-only root filesystem, a private temporary filesystem as the only writable location, no host mounts, and no Docker socket. These properties were checked for each container before any laboratory command ran.
 
 ## What has been executed
 
@@ -109,6 +109,17 @@ The sections above are unchanged, including the execution bindings and the earli
 
 Executable content: the 39 fenced blocks, including both cleanup actions, are byte-identical in count, order, info string, and content to the previous revision, and therefore to the revision executed in M4-C.1; ordered block list SHA-256 `8d67a836791730bbc1460287463fd4ebdd5429c0fbca39dea65079a4110cb76f` (convention of the [Local Processes and Logs closure report](process-and-log-inspection-linux-l1-closure.md#revision-chain-and-hash-bindings)). The headings are unchanged. The known limitations and the "Not validated" list below apply unchanged. The competency record, `assessmentRevision` 1, the objectives, the questions, and the completion criteria are unchanged. This comparison shows that the commands are the same; it does not show that the learner experience is unchanged, and the new explanations have not been tried by a learner. The comparison inventories are stored outside this repository in the maintainer's private evidence store, under `foundations-lab-validation/phase-m5-d1-foundations-editorial-remediation/`; earlier evidence was not modified.
 
+## macOS run and status revision (M9-C, 2026-12-21)
+
+The sections above are unchanged. On 2026-12-21 a script ran the guided lab, the challenge with a reference solution, and negative and recovery scenarios on one Mac with Apple's Git 2.54.0; every check passed and no finding was recorded. The [macOS validation report](git-change-management-macos-validation.md) has the environment, the results, and the limits. That run is not equivalent to M4-C.1: it used no container and no pinned image.
+
+| Revision | Module SHA-256 | Change |
+| --- | --- | --- |
+| Executed on macOS (commit `8cf8ae4`) | `ded97b5c91e6b7b74b04c6854b6ea7c82f703018de5509b5240c41ad49a19390` | The M5-D.1 editorial successor above, now committed |
+| Status revision (curriculum 0.4.6) | `d74940ff6704bbd42f42b2bba04e32e98b297ca34034703fd4de3baee7317c57` | Overview verification status and the "Practically tested" row now describe the macOS run. This is the current revision; it was not executed |
+
+Executable content: the 39 fenced blocks of the status revision are byte-identical in count, order, info string, and content to the revision executed on macOS, and therefore to the revision executed in M4-C.1. The competency record, `assessmentRevision` 1, the objectives, the questions, and the completion criteria are unchanged. The `pt-BR` draft remains outdated and unpublished.
+
 ## Known limitations
 
 - **Symbolic links inside the laboratory.** The cleanup verification lists them but does not stop, and the removal action does not check for them again. The human checkpoint after verification is what stops the learner. M4-C.1 confirmed this at runtime and measured the effect of ignoring the checkpoint on one synthetic fixture: the removal deleted the three links together with the lab, while the linked file, the linked directory, and the directory's content stayed byte-identical outside the lab. This was observed with GNU coreutils 9.4 only.
@@ -123,10 +134,10 @@ Executable content: the 39 fenced blocks, including both cleanup actions, are by
 - The knowledge questions.
 - Behavior with a filesystem mounted inside the laboratory.
 - An interruption during the removal itself, and recovery from a partial removal.
-- The version check's refusal on a Git older than 2.32.0 (only the accepting side, on 2.43.0, has been executed).
+- The version check's refusal on a real Git older than 2.32.0. The accepting side has been executed on 2.43.0 and 2.54.0; the refusing side only on macOS, against a stand-in program that prints an older version line.
 - `git revert --abort` after an unexpected revert conflict (no conflict was provoked).
-- Recovery before the first commit (a concept-section procedure): last executed in P46, before a later wording correction; not part of M4-C.1.
-- macOS, native Windows, and WSL.
-- Other Linux environments and other Git versions (the module requires Git 2.32.0 or later; only 2.43.0 was exercised).
+- Recovery before the first commit (a concept-section procedure) on Linux: last executed in P46, before a later wording correction; not part of M4-C.1. It was executed on macOS.
+- Native Windows and WSL. On macOS, only the scripted run on one Mac described above.
+- Other Linux environments and other Git versions (the module requires Git 2.32.0 or later; only 2.43.0 was exercised on Linux).
 
 Checkpoints in the module describe expected results, not recorded transcripts. A shell syntax check does not establish that a Git command behaves as described.

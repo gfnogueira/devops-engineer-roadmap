@@ -19,7 +19,7 @@ Português (Brasil): [Guia do curso](course-guide.pt-BR.md) (draft translation, 
 
 ## Tools and systems
 
-The labs are written for Linux and macOS, and they have been run on Linux, in one reference setup: Ubuntu 24.04 in a disposable container, with `dash` as `/bin/sh` and the GNU versions of the standard utilities. On macOS, only Safe Terminal File Operations and Local Access and Synthetic Secrets have been run, by a script on one Mac; the other modules have not been tested there. WSL and native Windows are not supported in this beta.
+The labs are written for Linux and macOS, and they have been run on Linux, in one reference setup: Ubuntu 24.04 in a disposable container, with `dash` as `/bin/sh` and the GNU versions of the standard utilities. On macOS, only Safe Terminal File Operations, Local Access and Synthetic Secrets, and Local Git Change Management have been run, by a script on one Mac; the other modules have not been tested there. WSL and native Windows are not supported in this beta.
 
 ### Tools each module uses
 
@@ -29,7 +29,7 @@ Every module runs commands in a POSIX shell (`/bin/sh`) and uses standard utilit
 | --- | --- | --- |
 | Safe Terminal File Operations | Nothing more | — |
 | Local Access and Synthetic Secrets | `id`, `chmod`, `grep` | — |
-| Local Git Change Management | **Git**, plus `find`, `sed`, `grep` | Git 2.32.0 or later is required, and the lab checks it. Only Git 2.43.0 has been run with the module. |
+| Local Git Change Management | **Git**, plus `find`, `sed`, `grep` | Git 2.32.0 or later is required, and the lab checks it. Only Git 2.43.0 (on Linux) and Apple's Git 2.54.0 (on one Mac) have been run with the module. |
 | Safe Shell Script Automation | A **plain-text editor** of your choice, plus `chmod`, `od` | Any plain-text editor works; a word processor is not suitable. |
 | Local Processes and Logs | `ps`, `kill`, `head`, `tail`, `sleep` | The lab checks `ps`. `grep` is used only in optional steps. |
 | Network Connectivity Diagnosis | **Python 3** and **curl**, plus `ps`, `kill`, `head`, `tail`, `sleep` | The lab's server refuses Python older than 3.8; the intended reference is Python 3.12 or later and curl 8. Only Python 3.12.3 and curl 8.5.0 have been run with the module. `ss` or `lsof` appear only in an optional observation. |
@@ -138,7 +138,7 @@ The recommended order:
 
 The [Foundations learning path](learning-paths/foundations.md) explains why this order is recommended.
 
-Every module has been run on Linux, and the first two also on one Mac, with documented limitations. Before you rely on a module's expected outputs, read the **Verification status** at the start of that module. It says what has and has not been tested, and on which systems. The Portuguese versions of the modules are drafts that are waiting for human review.
+Every module has been run on Linux, and the first three also on one Mac, with documented limitations. Before you rely on a module's expected outputs, read the **Verification status** at the start of that module. It says what has and has not been tested, and on which systems. The Portuguese versions of the modules are drafts that are waiting for human review.
 
 ## Glossary
 
