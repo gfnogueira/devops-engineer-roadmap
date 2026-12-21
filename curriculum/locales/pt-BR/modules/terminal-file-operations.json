@@ -5,8 +5,8 @@
   "id": "terminal-file-operations",
   "status": "draft",
   "provenance": {
-    "sourceHash": "sha256:e690a98ed70cc26ee9e8a222d5a156f7410d0371bc4bc42df284c70e7faef29b",
+    "sourceHash": "sha256:865bd49d14fb63f9e3e7b8b601ee2efdba92151c676cac59ed7217ec35bd42f2",
     "method": "machine-assisted",
-    "translatedBy": "claude-sonnet-5-5 (AI-generated draft); revised by claude-sonnet-5-5 (AI review); synchronized with curriculum 0.4.5 by claude-fable-5-2 (AI); no human translator or reviewer"
+    "translatedBy": "claude-sonnet-5-5 (AI-generated draft); revised by claude-sonnet-5-5 (AI review); synchronized with curriculum 0.4.6 by claude-fable-5-2 (AI); no human translator or reviewer"
   }
 }

@@ -21,7 +21,7 @@ English: [Course Guide](course-guide.md).
 
 ## Ferramentas e sistemas
 
-Os laboratórios foram escritos para Linux e macOS, e foram executados em Linux, em uma única configuração de referência: Ubuntu 24.04 em um contêiner descartável, com `dash` como `/bin/sh` e as versões GNU dos utilitários padrão. No macOS, só Operações Seguras com Arquivos no Terminal e Acesso Local e Segredos de Teste foram executados, por um script, em um único Mac; os outros módulos não foram testados nele. WSL e Windows nativo não são suportados nesta versão beta.
+Os laboratórios foram escritos para Linux e macOS, e foram executados em Linux, em uma única configuração de referência: Ubuntu 24.04 em um contêiner descartável, com `dash` como `/bin/sh` e as versões GNU dos utilitários padrão. No macOS, só Operações Seguras com Arquivos no Terminal, Acesso Local e Segredos de Teste e Gerenciamento de Mudanças Locais com Git foram executados, por um script, em um único Mac; os outros módulos não foram testados nele. WSL e Windows nativo não são suportados nesta versão beta.
 
 ### Ferramentas que cada módulo usa
 
@@ -31,7 +31,7 @@ Todos os módulos executam comandos em um shell que segue o padrão POSIX (`/bin
 | --- | --- | --- |
 | Operações Seguras com Arquivos no Terminal | Nada mais | — |
 | Acesso Local e Segredos de Teste | `id`, `chmod`, `grep` | — |
-| Gerenciamento de Mudanças Locais com Git | **Git**, além de `find`, `sed`, `grep` | É necessário o Git 2.32.0 ou posterior, e o laboratório verifica isso. Somente o Git 2.43.0 foi executado com o módulo. |
+| Gerenciamento de Mudanças Locais com Git | **Git**, além de `find`, `sed`, `grep` | É necessário o Git 2.32.0 ou posterior, e o laboratório verifica isso. Somente o Git 2.43.0 (em Linux) e o Git 2.54.0 da Apple (em um único Mac) foram executados com o módulo. |
 | Safe Shell Script Automation | Um **editor de texto puro** à sua escolha, além de `chmod`, `od` | Qualquer editor de texto puro serve; um processador de texto, como o Word, não é adequado. |
 | Local Processes and Logs | `ps`, `kill`, `head`, `tail`, `sleep` | O laboratório verifica o `ps`. O `grep` é usado apenas em passos opcionais. |
 | Network Connectivity Diagnosis | **Python 3** e **curl**, além de `ps`, `kill`, `head`, `tail`, `sleep` | O servidor do laboratório recusa versões do Python anteriores à 3.8; a referência pretendida é Python 3.12 ou posterior e curl 8. Somente o Python 3.12.3 e o curl 8.5.0 foram executados com o módulo. `ss` ou `lsof` aparecem apenas em uma observação opcional. |
@@ -142,7 +142,7 @@ A tradução do módulo 3 está desatualizada em relação ao inglês. Até que 
 
 A [trilha de aprendizagem de Fundamentos](learning-paths/foundations.md) (em inglês) explica por que esta ordem é recomendada.
 
-Todos os módulos foram executados em Linux, e os dois primeiros também em um único Mac, com limitações documentadas. Antes de confiar nas saídas esperadas de um módulo, leia a **Situação da verificação** (**Verification status**, nos módulos em inglês) no início dele. Ela diz o que foi e o que não foi testado, e em quais sistemas. As versões em português dos módulos são rascunhos que aguardam revisão humana.
+Todos os módulos foram executados em Linux, e os três primeiros também em um único Mac, com limitações documentadas. Antes de confiar nas saídas esperadas de um módulo, leia a **Situação da verificação** (**Verification status**, nos módulos em inglês) no início dele. Ela diz o que foi e o que não foi testado, e em quais sistemas. As versões em português dos módulos são rascunhos que aguardam revisão humana.
 
 ## Glossário
 
