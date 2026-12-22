@@ -273,6 +273,17 @@ A learner pilot (matrix identifier H01) should observe, without changing the saf
 
 Everything above is automated technical validation in one environment: a script sent the commands and compared the results with the module's statements. It shows that the commands, programs, and helpers behave as described there. It is not evidence that the module teaches effectively, that its cognitive load is appropriate, or that a learner reaches the objectives. Completion of the module remains self-assessed, as its completion criteria state.
 
+## macOS run and status revision (M9-E, 2026-12-22)
+
+The sections above are unchanged. On 2026-12-21 a script ran the guided lab, the challenge with reference solution R-PLI-1, and negative and recovery scenarios on one Mac; every check passed, with no finding. The [macOS validation report](process-and-log-inspection-macos-validation.md) has the environment, the results, and the limits. That run is not equivalent to the Linux validation above: it used no container and no pinned image.
+
+| Revision | Module SHA-256 | Change |
+| --- | --- | --- |
+| Executed on macOS (commit `9bf7aa9`) | `0e9032376904429f44574962cda84dc4be9b37d972b6da5d11cd189d67b4b2d5` | The M5-D.1 editorial successor above, as committed |
+| Status revision (curriculum 0.4.8) | `e3e34f7d21d3a75fe9a80b381681ec3452ff77291833e3e38ba313f4d0f42d1c` | Verification status now describes the macOS run. This is the current revision; it was not executed |
+
+Executable content: the 31 fenced blocks of the status revision, which include the supplied programs, are byte-identical in count, order, info string, and content to the revision executed on macOS. The competency record, `assessmentRevision` 1, the objectives, the questions, and the completion criteria are unchanged. Statements above that macOS, a narrow terminal, and Bash as the lab shell were not validated describe the Linux work: on macOS the lab shell was `bash` 3.2 as `sh`, and the worker's `ps` row was printed whole on terminals 80 and 60 columns wide, so a shortened command was still not observed.
+
 ## Evidence references
 
 Raw evidence is stored outside this repository in the maintainer's private evidence store, under `foundations-lab-validation/`, in the directories `phase-m4-e3a-pli-environment-preflight/`, `phase-m4-e3b-pli-validation/`, `phase-m4-e3c-pli-remediation/`, `phase-m4-e3d-pli-lifecycle-remediation/`, and `phase-m4-e5-pli-consolidation/`. They contain the candidate inventories and block hashes, the drivers, the sources of discarded attempts, raw terminal transcripts, per-run results, isolation records, ledgers, static-check outputs, and the Docker resource inventories before and after each phase. No credential or personal data is included. Earlier phases' evidence was not modified by later phases.

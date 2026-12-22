@@ -416,3 +416,5 @@ A status revision (curriculum 0.4.5, 2026-12-20) has module SHA-256 `f1513b433a7
 A status revision (curriculum 0.4.6, 2026-12-21) has module SHA-256 `26ab350c717f6f7664cccadb485f78f034812a4a894baa0244c17175e6a91f9a`. Only one sentence under Next Steps changed: it now says that the Git module has also been run on one Mac. The 14 fenced blocks are byte-identical to the previous revision; it was not run again on Linux or macOS.
 
 A status revision (curriculum 0.4.7, 2026-12-21) has module SHA-256 `0ac6a6860dd221dd3cbe1a79377bac33918c65495d49196086729191c5a26fb5`. Only one sentence under Next Steps changed: it now says that the shell script module has also been run on one Mac. The 14 fenced blocks are byte-identical to the previous revision; it was not run again on Linux or macOS.
+
+A status revision (curriculum 0.4.8, 2026-12-22) has module SHA-256 `070d2062aaa706d7e14a69971cdc45a8aa7f27dc83b7aaba7e6d04fefbd451fa`. Only one sentence under Next Steps changed: it now says that Local Processes and Logs has also been run on one Mac. The 14 fenced blocks are byte-identical to the previous revision; it was not run again on Linux or macOS.
