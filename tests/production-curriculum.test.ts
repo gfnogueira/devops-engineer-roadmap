@@ -43,8 +43,8 @@ function production() {
 }
 
 describe('production curriculum', () => {
-  it('declares schema version 1 and curriculum version 0.4.8', () => {
-    expect(production().catalog.manifest).toEqual({ schemaVersion: 1, curriculumVersion: '0.4.8' });
+  it('declares schema version 1 and curriculum version 0.4.9', () => {
+    expect(production().catalog.manifest).toEqual({ schemaVersion: 1, curriculumVersion: '0.4.9' });
   });
 
   it('contains exactly the six approved Foundations competencies', () => {
@@ -99,7 +99,7 @@ describe('production curriculum', () => {
     expect(validateCurriculumRepository(root, PREREQUISITE_CLOSED_TRACK_IDS)).toMatchObject({
       valid: true,
       summary: {
-        curriculumVersion: '0.4.8',
+        curriculumVersion: '0.4.9',
         competencyIds: Object.keys(APPROVED_COMPETENCIES),
         tracks: [{ id: 'foundations', competencyIds: FOUNDATIONS_ORDER }],
       },
@@ -110,7 +110,7 @@ describe('production curriculum', () => {
     const output = execFileSync(process.execPath, ['scripts/validate-curriculum-cli.ts'], {
       cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
     });
-    expect(output).toContain('Curriculum 0.4.8 is valid.');
+    expect(output).toContain('Curriculum 0.4.9 is valid.');
     expect(output).toContain(`Track "foundations" (6): ${FOUNDATIONS_ORDER.join(', ')}`);
   });
 });
