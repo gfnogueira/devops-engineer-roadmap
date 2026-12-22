@@ -12,7 +12,7 @@ A maioria dos servidores, das ferramentas de automação e dos serviços de nuve
 
 ## O que você precisa
 
-- Um computador com Linux ou macOS. Os laboratórios foram executados em Linux. No macOS, só as cinco primeiras lições foram executadas, por um script, em um único Mac. Windows e WSL não são suportados nesta versão beta.
+- Um computador com Linux ou macOS. Os laboratórios foram executados em Linux. No macOS, as seis lições foram executadas, por um script, em um único Mac. Windows e WSL não são suportados nesta versão beta.
 - Uma conta de usuário comum e uma pasta pessoal em que você possa criar arquivos. Você nunca precisa de acesso de administrador.
 - Nenhuma conta de nuvem, nenhum software pago e nenhuma senha real. Tudo nos exercícios é fictício.
 
