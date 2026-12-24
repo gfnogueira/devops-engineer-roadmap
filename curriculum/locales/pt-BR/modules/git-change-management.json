@@ -5,8 +5,8 @@
   "id": "git-change-management",
   "status": "draft",
   "provenance": {
-    "sourceHash": "sha256:0247a991d698dec4b359773d148b784dae1368110a2370afd21fb6b7c6d72bd0",
+    "sourceHash": "sha256:d74940ff6704bbd42f42b2bba04e32e98b297ca34034703fd4de3baee7317c57",
     "method": "machine-assisted",
-    "translatedBy": "claude-sonnet-5-5 (AI-generated draft); revised by claude-opus-5-5 (AI review); no human translator or reviewer"
+    "translatedBy": "claude-sonnet-5-5 (AI-generated draft); revised by claude-opus-5-5 (AI review); synchronized with curriculum 0.4.9 and revised by claude-fable-5-2 (AI); no human translator or reviewer"
   }
 }

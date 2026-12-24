@@ -134,11 +134,9 @@ A ordem recomendada:
 1. **Comece agora:** [Encontre um diretório inicial](locales/pt-BR/modules/terminal-file-operations.md#encontre-um-diretório-inicial), no primeiro módulo, [Operações Seguras com Arquivos no Terminal](locales/pt-BR/modules/terminal-file-operations.md). Leia antes a Visão geral e os Pré-requisitos, se ainda não leu.
 2. [Acesso Local e Segredos de Teste](locales/pt-BR/modules/local-access-and-secrets.md) (quem pode ler ou alterar um arquivo e o que compartilhar). Exige o módulo 1.
 3. [Gerenciamento de Mudanças Locais com Git](locales/pt-BR/modules/git-change-management.md) (registrar e desfazer mudanças). Exige o módulo 1.
-4. [Safe Shell Script Automation](modules/shell-script-automation.md) (em inglês; escrever um pequeno script que confere a própria entrada e se recusa a sobrescrever trabalho existente). Exige o módulo 1.
+4. [Automação Segura com Scripts de Shell](locales/pt-BR/modules/shell-script-automation.md) (escrever um pequeno script que confere a própria entrada e se recusa a sobrescrever trabalho existente). Exige o módulo 1.
 5. [Local Processes and Logs](modules/process-and-log-inspection.md) (em inglês; descobrir a qual programa um processo corresponde, ler os logs dele como evidência e encerrá-lo somente quando isso for justificado). Exige o módulo 1.
 6. [Network Connectivity Diagnosis](modules/network-connectivity-basics.md) (em inglês; descobrir por que uma requisição a um pequeno serviço no seu próprio computador falha, uma camada por vez, sem alterar as configurações de rede). Exige o módulo 5.
-
-A tradução do módulo 3 está desatualizada em relação ao inglês. Até que seja atualizada, siga a versão em inglês, [Local Git Change Management](modules/git-change-management.md), para as instruções de laboratório e de segurança.
 
 A [trilha de aprendizagem de Fundamentos](learning-paths/foundations.md) (em inglês) explica por que esta ordem é recomendada.
 

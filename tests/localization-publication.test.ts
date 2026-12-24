@@ -873,11 +873,11 @@ describe('publication evidence loading and repository integration', () => {
 
 describe('production Foundations module translations', () => {
   const root = fileURLToPath(new URL('..', import.meta.url));
-  const MODULES = ['git-change-management', 'local-access-and-secrets', 'terminal-file-operations'];
+  const MODULES = ['git-change-management', 'local-access-and-secrets', 'shell-script-automation', 'terminal-file-operations'];
 
   // A draft may honestly be stale (contract: a `draft` with a stale hash is a warning in both modes), so the
   // expected reason is derived from the recorded source hash rather than accepting either value.
-  it('19. keeps the three real module translations as unpublished version 1 drafts with no publication record', () => {
+  it('19. keeps the four real module translations as unpublished version 1 drafts with no publication record', () => {
     expect(readdirSync(new URL('../curriculum/locales/pt-BR/modules/', import.meta.url)).sort()).toEqual(MODULES.map((id) => `${id}.json`));
     const stale = new Set<string>();
     for (const id of MODULES) {
@@ -900,7 +900,7 @@ describe('production Foundations module translations', () => {
       .toEqual(MODULES.map((id) => `${id} false ${stale.has(id) ? 'outdated' : 'draft'}`));
     expect(result.warnings.filter(({ code }) => code === 'STALE_TRANSLATION').map(({ file }) => file).sort())
       .toEqual([...stale].map((id) => `curriculum/locales/pt-BR/modules/${id}.json`).sort());
-    expect(result.summary.locales[0]!.modules).toMatchObject({ publishable: 0, draft: 3, outdated: stale.size });
+    expect(result.summary.locales[0]!.modules).toMatchObject({ publishable: 0, draft: MODULES.length, outdated: stale.size });
   });
 });
 

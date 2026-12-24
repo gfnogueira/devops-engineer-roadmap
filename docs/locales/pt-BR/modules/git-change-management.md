@@ -4,29 +4,30 @@
 
 **Competência:** `git-change-management` · **Nível:** Fundamentos · **Revisão da avaliação:** 1
 
-Você mantém algumas anotações de um `demo-service` fictício. É preciso registrar mudanças selecionadas, conferir exatamente o que cada registro vai conter, desfazer três erros comuns e manter uma credencial falsa fora dos novos registros. Você também investiga a afirmação de que uma regra de ignorar tornou seguro um arquivo que já havia sido registrado.
+Você mantém algumas anotações de um `demo-service` fictício. Você precisa registrar mudanças selecionadas, conferir exatamente o que cada registro vai conter, desfazer três erros comuns e manter uma credencial falsa fora dos novos registros. Você também investiga a afirmação de que uma regra de ignorar tornou seguro um arquivo que já havia sido registrado.
 
 Tudo acontece em um diretório descartável no seu próprio computador. Não há repositório remoto, conta, acesso à rede nem credencial real envolvidos. Branches, remotos e reescrita de histórico ficam deliberadamente fora deste módulo.
 
-Siga **Aprender → Praticar → Construir → Validar**: leia os conceitos, conclua o laboratório guiado em `guided-repo`, resolva uma situação diferente em `challenge-repo` e, antes da limpeza, revise suas evidências em relação a cada critério de conclusão. O objetivo é prever e verificar o que o Git fará, não decorar comandos.
+Siga **Aprender → Praticar → Construir → Validar**: leia os conceitos, conclua o laboratório guiado em `guided-repo`, resolva uma situação diferente em `challenge-repo` e, antes da limpeza, confira suas evidências com cada critério de conclusão. O objetivo é prever e verificar o que o Git fará, não decorar comandos.
 
-**Situação da verificação:** os recursos listados abaixo foram abertos e seu conteúdo relevante foi inspecionado em **2026-11-13**. **Este módulo está apenas parcialmente validado.**
+**Situação da verificação:** os recursos listados abaixo foram abertos e seu conteúdo relevante foi inspecionado em **2026-11-13**. O módulo foi executado em **Linux** e em **um único Mac**, com limitações documentadas.
 
-- **O que foi verificado (somente Linux, um ambiente de teste com Git 2.43.0):** uma versão anterior do laboratório guiado foi executada, e verificações posteriores cobriram as partes alteradas desde então e o procedimento de limpeza. Uma revisão anterior do desafio foi executada com uma solução de referência, e não por quem aprende; frases explicativas foram acrescentadas depois aos itens 1, 4 e 5 do desafio, e essa redação revisada não foi executada novamente. A confirmação da limpeza foi digitada por um script, não por uma pessoa.
-- **O que não foi verificado:** a maior parte do laboratório guiado, como está escrito hoje, não foi executada de novo; não se observou quem aprende realizando o desafio ou a limpeza; macOS, outros ambientes Linux, outras versões do Git e as perguntas de conhecimento não foram verificados.
-- **Se a sua saída for diferente:** os pontos de verificação descrevem resultados esperados, não transcrições registradas. Se o que você vê não corresponde, pare, leia as orientações de recuperação junto ao passo e não improvise. Se ainda tiver dúvida, relate usando [How to give feedback](../../../../README.md#how-to-give-feedback) (em inglês).
+- **O que foi verificado em Linux (um único ambiente de referência descartável e documentado, com Git 2.43.0):** o laboratório guiado completo, na ordem documentada, incluindo uma interrupção e uma retomada; o desafio, resolvido com uma solução de referência, e não por uma pessoa que estivesse aprendendo; e o procedimento de limpeza, incluindo as recusas diante de laboratórios alterados ou inseguros. Os comandos e a confirmação da limpeza foram enviados por um script, não digitados por uma pessoa, e todas as verificações passaram. Essas execuções usaram uma revisão do módulo em inglês cujos comandos são idênticos aos desta; mudanças posteriores de redação, incluindo esta nota e o ponto de verificação da limpeza sobre sistemas de arquivos montados, não alteraram nenhum comando nem critério de conclusão.
+- **O que foi verificado em macOS (um único Mac com o Git 2.54.0 da Apple, em 2026-12-21):** um script executou o laboratório guiado completo, na ordem documentada, incluindo uma interrupção e uma retomada; o desafio, com uma solução de referência; e verificações de segurança, incluindo as recusas em um terminal sem as configurações do laboratório, a recusa da verificação de versão diante de um Git mais antigo ou ausente (com um programa substituto, não com um Git antigo de verdade) e as recusas do procedimento de limpeza. Todas as verificações passaram. O laboratório usou um diretório pessoal novo e vazio, não um real.
+- **O que não foi verificado:** ninguém foi observado fazendo o módulo, e as perguntas de conhecimento e as respostas escritas não foram avaliadas; WSL, outros ambientes Linux, outras versões do macOS, um diretório pessoal real no macOS e outras versões do Git; um sistema de arquivos montado dentro do laboratório; uma interrupção durante a própria remoção; e alguns caminhos de recuperação listados na nota de validação.
+- **Se a sua saída for diferente:** os pontos de verificação descrevem resultados esperados, não transcrições registradas. Se o que você vê não bate com o esperado, pare, leia as orientações de recuperação junto ao passo e não improvise. Se a dúvida continuar, relate o problema seguindo [How to give feedback](../../../../README.md#how-to-give-feedback) (em inglês).
 
-Os detalhes técnicos estão na [nota de validação](../../../validation/git-change-management-validation-status.md) (em inglês).
+Os detalhes técnicos estão na [nota de validação](../../../validation/git-change-management-validation-status.md) e no [relatório do macOS](../../../validation/git-change-management-macos-validation.md) (ambos em inglês).
 
-*Nota sobre os blocos de código: comandos, as mensagens que eles imprimem (como as linhas `STOP: …`) e as saídas de exemplo permanecem em inglês, exatamente como no módulo canônico, para que você possa compará-los com manuais e com o que o seu terminal mostra. O texto em português ao redor explica o que cada bloco faz. Neste módulo, “sintético” significa fictício: criado apenas para o exercício e sem valor real. A tradução em português não teve uma validação de execução própria; a evidência de execução descrita na situação da verificação refere-se ao módulo em inglês. Termos como `commit`, `branch` e `merge` ficam em inglês. Os demais termos do Git aparecem em português; os principais trazem o original entre parênteses na primeira ocorrência, como em “área de preparação (staging area)”.*
+*Nota sobre os blocos de código: comandos, as mensagens que eles imprimem (como as linhas `STOP: …`) e as saídas de exemplo permanecem em inglês, exatamente como no módulo canônico, para que você possa compará-los com manuais e com o que o seu terminal mostra. O texto em português ao redor explica o que cada bloco faz. Neste módulo, “sintético” significa fictício: criado apenas para o exercício e sem valor real. A tradução em português não teve uma validação de execução própria; a evidência de execução descrita na situação da verificação refere-se ao módulo em inglês. Termos como `commit`, `branch` e `merge` ficam em inglês. Os demais termos do Git aparecem, em geral, em português; os principais trazem o original entre parênteses na primeira ocorrência, como em “área de preparação (staging area)”.*
 
 ## Por que isso importa
 
-O trabalho de infraestrutura e de entrega consiste, em grande parte, em mudanças em texto: configurações, scripts, listas de verificação e documentação. O Git registra essas mudanças como um histórico em que outras pessoas e sistemas automatizados passam a confiar. Um registro é útil quando contém uma mudança compreensível e nada além dela.
+O trabalho de infraestrutura e de entrega consiste, em grande parte, em mudanças em texto: configurações, scripts, listas de verificação e documentação. O Git registra essas mudanças como um histórico do qual outras pessoas e sistemas automatizados passam a depender. Um registro é útil quando contém uma mudança compreensível e nada além dela.
 
-Dois erros comuns causam a maior parte dos problemas iniciais. O primeiro é registrar mais do que o pretendido, como um rascunho não relacionado ou uma credencial que estava no mesmo diretório. O segundo é achar que uma correção posterior apagou o registro anterior. O Git foi projetado para manter o histórico; é isso que torna a recuperação possível e também é por isso que um segredo registrado deve ser tratado como exposto.
+Dois erros comuns causam a maior parte dos problemas de quem está começando. O primeiro é registrar mais do que o pretendido, como um rascunho não relacionado ou uma credencial que estava no mesmo diretório. O segundo é achar que uma correção posterior apagou o registro anterior. O Git foi projetado para manter o histórico; é isso que torna a recuperação possível e também é por isso que um segredo registrado deve ser tratado como exposto.
 
-O hábito a construir é curto: **inspecionar, selecionar, revisar, registrar, verificar.** Ele vale para todos os fluxos de trabalho com Git que você encontrará depois, inclusive em repositórios compartilhados.
+O hábito a desenvolver é curto: **inspecionar, selecionar, revisar, registrar, verificar.** Ele vale para todos os fluxos de trabalho com Git que você encontrará depois, inclusive em repositórios compartilhados.
 
 ## Pré-requisitos
 
@@ -36,7 +37,7 @@ Nenhuma outra competência é exigida. As ideias mínimas de segurança de que v
 
 Ambiente necessário:
 
-- Um terminal local Linux ou macOS com `/bin/sh` e os utilitários padrão do pré-requisito, além de `find` e do `read` do shell, que aparecem apenas em auxiliares de segurança explicados aqui.
+- Um terminal local Linux ou macOS com `/bin/sh` e os utilitários padrão do pré-requisito, além de `find`, `sed`, `grep` e do `read` do shell, que aparecem apenas em verificações de segurança explicadas aqui.
 - **Git já instalado**, na versão **2.32.0 ou posterior**. O laboratório verifica isso e para se o requisito não for atendido. Esta lição não instala nem atualiza o Git; veja [Versões do Git](#versões-do-git).
 - Uma sessão comum, sem privilégios administrativos, e um diretório pessoal existente e gravável em um sistema de arquivos local **que não esteja dentro de nenhum repositório Git**. Evite diretórios compartilhados, sincronizados, de produção e de projetos.
 
@@ -44,15 +45,15 @@ Não há contas de nuvem, serviços externos, cobranças nem etapas administrati
 
 No macOS, digitar `git` em um computador sem as ferramentas de desenvolvedor da Apple pode abrir uma janela de instalação. Trate isso como “o Git não está instalado”: feche a janela e pare até decidir como instalar o Git fora desta lição.
 
-Execute os blocos em ordem e inspecione cada ponto de verificação. Não cole o módulo inteiro como se fosse um script: alguns comandos falham de propósito e a limpeza pede uma confirmação digitada. Pare diante de qualquer falha **inesperada**. A redação dos diagnósticos e o formato das saídas variam entre versões do Git; não trate uma mensagem específica como garantida.
+Execute os blocos em ordem e inspecione cada ponto de verificação. Não cole o módulo inteiro como se fosse um script: alguns comandos falham de propósito e a limpeza pede uma confirmação digitada. Pare diante de qualquer falha **inesperada**. A redação dos diagnósticos e o formato das saídas variam entre versões do Git; não trate uma mensagem específica como garantida. O guia [Comece aqui](../../../start-here.pt-BR.md#como-inserir-um-bloco-de-código) explica como inserir blocos de código, e [O que significa STOP](../../../start-here.pt-BR.md#o-que-significa-stop) explica, para o curso inteiro, as falhas esperadas, as linhas `STOP`, como parar e como pedir ajuda. As instruções deste módulo valem além dessas, nos pontos em que aparecem.
 
 ### Versões do Git
 
 | Categoria | Versão | Base |
 | --- | --- | --- |
 | Mínima suportada | Git 2.32.0 | Determinada a partir dos recursos que este laboratório exige, conferidos na documentação oficial do Git |
-| Recomendada | A versão estável atual fornecida pelo fabricante do seu sistema operacional ou pelo projeto Git | O Git não tem canal de suporte de longo prazo; o projeto Git listava a 2.56.1 (2026-10-26) como a versão mais recente na data da revisão |
-| Testada na prática | Git 2.43.0, somente Linux L1, parcial | Uma revisão anterior do laboratório foi executada com esta versão, e verificações direcionadas posteriores cobriram as mudanças desde então, o procedimento de limpeza e uma revisão anterior do desafio (com uma solução de referência). As mudanças explicativas posteriores nos itens 1, 4 e 5 do desafio e o texto atual completo não foram executados, e nenhuma outra versão do Git nem execução em macOS foi testada |
+| Recomendada | A versão estável atual disponibilizada pelo fornecedor do seu sistema operacional ou pelo projeto Git | O Git não tem canal de suporte de longo prazo; o projeto Git listava a 2.56.1 (2026-10-26) como a versão mais recente na data da revisão |
+| Testada na prática | Git 2.43.0 em Linux L1; Git 2.54.0 da Apple em um único Mac | O laboratório guiado completo, o desafio (com uma solução de referência) e as proteções da limpeza foram executados com cada uma dessas versões, em revisões cujos comandos são idênticos aos do texto atual. A recusa de uma versão do Git anterior à 2.32.0 foi executada apenas no Mac, com um programa substituto que imprime uma linha de versão mais antiga; nenhum Git real anterior à 2.32.0 e nenhuma outra versão do Git foram testados |
 
 | Recurso necessário | Primeira disponibilidade | Documentação inspecionada |
 | --- | --- | --- |
@@ -63,17 +64,17 @@ Execute os blocos em ordem e inspecione cada ponto de verificação. Não cole o
 | `GIT_TERMINAL_PROMPT` | 2.3.0 | Notas de versão da 2.3.0 |
 | `git config --show-origin` | 2.8.0 | Notas de versão da 2.8.0 |
 
-Não foi auditado para esta lição qual versão do Git cada distribuição Linux ou versão do macOS inclui. Verifique a sua própria instalação em vez de presumir. Uma versão igual ou superior ao mínimo é uma expectativa baseada em documentação, não uma garantia testada.
+Esta lição não levantou qual versão do Git vem em cada distribuição Linux ou versão do macOS. Confira a sua própria instalação em vez de presumir. Que uma versão igual ou superior à mínima funcione é uma expectativa baseada na documentação, não uma garantia testada.
 
 ## Objetivos de aprendizagem
 
 Ao final, você será capaz de:
 
-- **O1 — Registrar:** criar um repositório local, explicar a árvore de trabalho (working tree), a área de preparação (staging area) e os commits, e registrar mudanças selecionadas preparando para o commit (stage) caminhos explícitos e escrevendo mensagens de commit descritivas.
+- **O1 — Registrar:** criar um repositório local, explicar a árvore de trabalho (working tree), a área de preparação (staging area) e os commits, e registrar mudanças selecionadas, preparando (stage) caminhos explícitos para o commit e escrevendo mensagens de commit descritivas.
 - **O2 — Inspecionar:** inspecionar as mudanças da árvore de trabalho, as mudanças preparadas e o histórico de commits antes e depois de registrar, e prever o que um commit conterá com base nessa evidência.
-- **O3 — Recuperar:** recuperar-se de uma preparação não intencional, de uma edição não registrada indesejada e de uma mudança registrada que precisa ser retirada, escolhendo a operação correspondente e dizendo o que cada uma não consegue recuperar.
+- **O3 — Recuperar:** recuperar-se de uma preparação feita por engano, de uma edição indesejada ainda não registrada e de uma mudança registrada que precisa ser retirada, escolhendo a operação adequada a cada caso e dizendo o que cada uma não consegue recuperar.
 - **O4 — Proteger:** manter segredos sintéticos fora de novos commits revisando o conteúdo preparado, e demonstrar que uma regra de ignorar não interrompe o rastreamento de um arquivo já registrado nem remove seu conteúdo do histórico.
-- **O5 — Limpar:** verificar qual repositório um comando afetará, confirmar que nenhum remoto e nenhuma alteração na configuração pessoal ou do sistema do Git foram introduzidos, e remover apenas o laboratório descartável depois que suas verificações de segurança forem aprovadas.
+- **O5 — Limpar:** verificar qual repositório um comando afetará, confirmar que nenhum remoto e nenhuma alteração na configuração pessoal ou do sistema do Git foram introduzidos, e remover apenas o laboratório descartável depois que as verificações de segurança dele passarem.
 
 ## Conceitos fundamentais
 
@@ -83,7 +84,7 @@ Um **repositório** Git é um diretório comum, chamado de **árvore de trabalho
 
 O Git decide qual repositório um comando afeta procurando `.git` no seu diretório atual e, depois, em cada diretório pai. Isso importa para a segurança: se você executar um comando Git em um diretório comum que por acaso esteja dentro do projeto de alguém, o Git opera sobre esse projeto. `git rev-parse --show-toplevel` imprime o diretório de nível superior do repositório que seu comando afetaria, ou falha quando você não está dentro de um. Veja [git rev-parse](https://git-scm.com/docs/git-rev-parse). Neste laboratório, você o verifica antes de registrar qualquer coisa.
 
-Um repositório colocado dentro da árvore de trabalho de outro repositório é chamado de aninhado e causa resultados confusos. Este laboratório evita isso: um diretório comum contém dois repositórios irmãos separados.
+Um repositório colocado dentro da árvore de trabalho de outro repositório é chamado de aninhado e produz resultados confusos. Este laboratório evita isso: um diretório comum contém dois repositórios separados, lado a lado.
 
 ### Três lugares em que uma mudança pode estar
 
@@ -97,11 +98,11 @@ O Git distingue três lugares. Mantê-los separados explica quase todos os coman
 
 Um arquivo que o Git foi instruído a acompanhar é **rastreado** (tracked); um arquivo que o Git apenas vê no diretório é **não rastreado** (untracked). Preparar um arquivo para o commit (stage) seleciona o *conteúdo naquele momento*, não um nome de arquivo: se você prepara um arquivo e depois o edita de novo, o commit contém a versão preparada, não a edição posterior.
 
-Um **commit** é identificado por um ID hexadecimal longo; `git log --oneline` mostra uma forma curta. Os IDs dependem do conteúdo, do autor e do horário, então os seus serão diferentes dos de qualquer outra pessoa e de qualquer exemplo. `HEAD` indica o commit sobre o qual seu trabalho se apoia no momento. `HEAD~1` significa o commit anterior a ele e `HEAD~2`, o anterior a esse. Veja o [glossário do Git](https://git-scm.com/docs/gitglossary).
+Um **commit** é identificado por um ID hexadecimal longo; `git log --oneline` mostra uma forma curta. Os IDs dependem do conteúdo, do autor e do horário, então os seus serão diferentes dos de qualquer outra pessoa e de qualquer exemplo. `HEAD` indica o commit em que o seu trabalho se baseia no momento. `HEAD~1` significa o commit anterior a ele e `HEAD~2`, o anterior a esse. Veja o [glossário do Git](https://git-scm.com/docs/gitglossary).
 
-Três nomes são usados com precisão nesta lição. **HEAD** é o commit mais recente. O **índice (index)** é a área de preparação. A **árvore de trabalho** são os arquivos que você edita. Um caminho pode ter uma versão diferente em cada um. Um repositório sem nenhum commit tem um **HEAD não nascido (unborn HEAD)**: `HEAD` não nomeia nada, `git status` informa `No commits yet` e `git log` falha com uma mensagem dizendo que a branch ainda não tem commits.
+Três nomes são usados com precisão nesta lição. **HEAD** é o commit mais recente. O **índice (index)** é a área de preparação. A **árvore de trabalho** são os arquivos que você edita. Um caminho pode ter uma versão diferente em cada um. Um repositório que ainda não tem nenhum commit está com o **HEAD sem commit (unborn HEAD)**: `HEAD` não nomeia nada, `git status` informa `No commits yet` e `git log` falha com uma mensagem dizendo que a branch ainda não tem commits.
 
-Aqui, a área de preparação é uma simplificação: o glossário descreve outros usos durante merges, que estão fora desta lição.
+A área de preparação, como descrita aqui, é uma simplificação: o glossário descreve outros usos durante merges, que estão fora desta lição.
 
 ### Inspecione antes e depois de registrar
 
@@ -119,7 +120,7 @@ Cada pergunta tem seu próprio comando. Use o que responde ao que você precisa 
 
 Um diff marca as linhas adicionadas com `+` e as removidas com `-`. `git diff` compara a árvore de trabalho com o índice apenas para arquivos **rastreados**; ele nunca lista arquivos não rastreados. Um `git diff` vazio, portanto, não significa que nada será registrado e também não prova que todas as mudanças estão preparadas: ele pode estar vazio enquanto um arquivo novo continua não rastreado. Leia `git status` para os arquivos não rastreados, `git diff` para as edições não preparadas e `git diff --staged` para o que o próximo commit registrará. `git diff --staged` é a revisão que importa antes de um commit e é o controle de segurança deste módulo.
 
-Prepare para o commit **caminhos explícitos**, como `git add ./service-notes.txt`. As formas que preparam tudo de uma vez selecionam por localização, não por decisão, e são o modo como rascunhos não relacionados e credenciais entram no histórico. Esta lição nunca as usa. Veja [git add](https://git-scm.com/docs/git-add).
+Prepare para o commit **caminhos explícitos**, como `git add ./service-notes.txt`. As formas que preparam tudo de uma vez selecionam por localização, não por decisão, e é assim que rascunhos sem relação com a mudança e credenciais vão parar no histórico. Esta lição nunca as usa. Veja [git add](https://git-scm.com/docs/git-add).
 
 Uma mensagem de commit diz o que mudou e por quê em uma linha curta, por exemplo `Add deployment checklist`. Mensagens como `update` ou `fix` obrigam a próxima pessoa a abrir o diff. Todo commit também registra o nome e o e-mail do autor. Em um repositório real, isso é informação pessoal; por isso este laboratório define uma identidade sintética que vale apenas para o repositório do laboratório. Veja [git commit](https://git-scm.com/docs/git-commit).
 
@@ -131,11 +132,11 @@ Uma mensagem de commit diz o que mudou e por quê em uma linha curta, por exempl
 | Um arquivo rastreado tem uma edição não registrada que você não quer | `git restore <path>` | Sobrescreve esse arquivo na árvore de trabalho com a versão preparada | **A edição descartada some.** Ela nunca foi registrada, então o Git não tem cópia dela |
 | Um commit registrado precisa ser retirado | `git revert <commit>` | Adiciona um **novo** commit que aplica a mudança oposta | Ela não apaga o commit original, que continua no histórico com seu conteúdo |
 
-`git restore <path>` é a operação desta lição que destrói trabalho de forma mais evidente; por isso, indique um caminho explícito e inspecione antes o `git diff` desse caminho. Veja [git restore](https://git-scm.com/docs/git-restore).
+`git restore <path>` é, nesta lição, a operação que mais claramente destrói trabalho; por isso, indique um caminho explícito e inspecione antes o `git diff` desse caminho. Veja [git restore](https://git-scm.com/docs/git-restore).
 
 **Remover da preparação e recuperabilidade.** Antes de remover algo da preparação, compare as três versões do caminho: `git diff --staged -- <path>` (índice contra `HEAD`) e `git diff -- <path>` (árvore de trabalho contra índice). Se o segundo estiver vazio, o arquivo já contém o conteúdo preparado, então remover da preparação não perde nada. Se não estiver, a versão preparada não está no seu arquivo nem em nenhum commit. Quando o Git preparou esse conteúdo, ele o guardou como um objeto interno, e esse objeto pode permanecer por algum tempo. Isso não torna a recuperação garantida: nada em um commit ou branch o referencia, a limpeza do Git pode removê-lo, e esta lição não ensina como procurá-lo. Se essa versão importa, salve-a antes de removê-la da preparação: `git show :./<path>` imprime o conteúdo preparado, que você pode redirecionar para um arquivo novo com outro nome.
 
-**Recuperação antes do primeiro commit.** Com `HEAD` não nascido, `git restore --staged <path>` falha, com um erro como `fatal: could not resolve HEAD` (é o texto observado com o Git 2.43.0; o texto exato pode mudar entre versões do Git), porque `HEAD` ainda não aponta para nenhum commit e, portanto, não existe versão para onde voltar. O comando não tem sucesso e deixa o índice inalterado. Reconheça esse estado por `No commits yet` no `git status`. Para remover um caminho da preparação, use `git rm --cached -- <path>`, que o retira apenas do índice e deixa o arquivo de trabalho no lugar. Se o Git recusar porque o conteúdo preparado difere do arquivo e de `HEAD`, **não adicione `-f`**; antes, execute `git add -- <path>` para que o índice seja igual ao arquivo que você quer manter e depois execute `git rm --cached -- <path>` de novo. Confirme com `git status` que o arquivo está não rastreado e continua presente. Se `git rm --cached` informar, em vez disso, `fatal: pathspec '<path>' did not match any files`, o Git não encontrou essa entrada no índice: o caminho não está preparado (ou foi digitado errado), então não há nada a desfazer. Execute `git status` e `git ls-files` para confirmar, confira a grafia do caminho e não use `-f` nem recrie nada para fazer a mensagem desaparecer. Não apague `.git` nem recrie o repositório para recomeçar: isso remove os registros do Git do laboratório, não apenas o erro.
+**Recuperação antes do primeiro commit.** Com `HEAD` ainda sem commit, `git restore --staged <path>` falha, com um erro como `fatal: could not resolve HEAD` (é o texto observado com o Git 2.43.0; o texto exato pode mudar entre versões do Git), porque `HEAD` ainda não aponta para nenhum commit e, portanto, não existe versão para onde voltar. O comando não tem sucesso e deixa o índice inalterado. Reconheça esse estado por `No commits yet` no `git status`. Para remover um caminho da preparação, use `git rm --cached -- <path>`, que o retira apenas do índice e deixa o arquivo de trabalho no lugar. Se o Git recusar porque o conteúdo preparado difere do arquivo e de `HEAD`, **não adicione `-f`**; antes, execute `git add -- <path>` para que o índice seja igual ao arquivo que você quer manter e depois execute `git rm --cached -- <path>` de novo. Confirme com `git status` que o arquivo está não rastreado e continua presente. Se `git rm --cached` informar, em vez disso, `fatal: pathspec '<path>' did not match any files`, o Git não encontrou essa entrada no índice: o caminho não está preparado (ou foi digitado errado), então não há nada a desfazer. Execute `git status` e `git ls-files` para confirmar, confira a grafia do caminho e não use `-f` nem recrie nada para fazer a mensagem desaparecer. Não apague `.git` nem recrie o repositório para recomeçar: isso remove os registros do Git do laboratório, não apenas o erro.
 
 O Git pode se recusar a reverter um commit quando mudanças pendentes em arquivos rastreados seriam sobrescritas, mas nem toda modificação pendente a bloqueia. Este laboratório aplica a regra mais conservadora: comece com uma árvore de trabalho limpa, sem mudanças pendentes em arquivos rastreados, para que o resultado da reversão seja fácil de interpretar. Normalmente o Git abre um editor para a mensagem; `--no-edit` aceita a mensagem gerada. Reverter um commit sobre o qual outros commits posteriores foram construídos pode produzir conflitos, que exigem habilidades além desta lição. Aqui você só reverte uma mudança pequena da qual nada depende. Veja [git revert](https://git-scm.com/docs/git-revert).
 
@@ -155,9 +156,9 @@ A revisão tem limites. Ela detecta o que você lê e reconhece; não detecta um
 
 Um arquivo `.gitignore` lista padrões de arquivos que o Git deve deixar sem rastrear. Um arquivo não rastreado que corresponda a um padrão desaparece do `git status`, e `git add` o recusa quando ele é nomeado exatamente. Um padrão sem barra, como `local.env`, corresponde a esse nome em qualquer nível de diretório abaixo do arquivo. Veja [gitignore](https://git-scm.com/docs/gitignore).
 
-A descrição oficial declara o limite diretamente: arquivos que já são rastreados não são afetados. Uma regra de ignorar adicionada depois que um arquivo foi registrado não muda nada sobre esse arquivo. O Git continua informando suas modificações e as registraria se fossem preparadas.
+A descrição oficial é direta quanto a esse limite: arquivos que já são rastreados não são afetados. Uma regra de ignorar adicionada depois que um arquivo foi registrado não muda nada sobre esse arquivo. O Git continua informando suas modificações e as registraria se fossem preparadas.
 
-Três fatos separados são fáceis de misturar em uma única crença falsa:
+É fácil misturar três fatos distintos em uma única ideia errada:
 
 1. **Ignorar** impede que um arquivo não rastreado seja preparado por acidente.
 2. **Parar de rastrear** com `git rm --cached <path>` remove o arquivo da área de preparação e dos commits futuros, deixando sua cópia de trabalho no lugar. Veja [git rm](https://git-scm.com/docs/git-rm).
@@ -165,11 +166,11 @@ Três fatos separados são fáceis de misturar em uma única crença falsa:
 
 [`git check-ignore -v <path>`](https://git-scm.com/docs/git-check-ignore) informa qual regra ignora um caminho. Por padrão, ele não informa nada para um arquivo rastreado, porque as regras de ignorar não se aplicam a ele. Esse silêncio é uma evidência que você usará.
 
-Remover conteúdo de um histórico existente é uma operação especializada e disruptiva que este módulo não ensina, e ela não consegue recolher cópias que já existam em outros lugares.
+Remover conteúdo de um histórico existente é uma operação especializada e de grande impacto, que este módulo não ensina, e ela não consegue recolher cópias que já existam em outros lugares.
 
 ### Escopos de configuração e isolamento do laboratório
 
-O Git lê configurações de vários escopos: **system** (o computador inteiro), **global** (sua conta de usuário) e **local** (um repositório, guardado em seu `.git/config`). Veja [git config](https://git-scm.com/docs/git-config). Suas próprias configurações globais podem incluir sua identidade real, apelidos de comandos ou um arquivo pessoal de ignorar, e qualquer um deles poderia mudar o que este laboratório mostra.
+O Git lê configurações de vários escopos: **system** (o computador inteiro), **global** (sua conta de usuário) e **local** (um repositório, guardado em seu `.git/config`). Veja [git config](https://git-scm.com/docs/git-config). Suas próprias configurações globais podem incluir sua identidade real, aliases de comandos ou um arquivo pessoal de regras de ignorar, e qualquer um deles poderia mudar o que este laboratório mostra.
 
 Por isso, o laboratório inicia um shell filho com variáveis de ambiente que afetam apenas esse shell e os programas que ele inicia. Elas estão descritas na [referência de variáveis de ambiente do Git](https://git-scm.com/docs/git#_environment_variables):
 
@@ -179,17 +180,17 @@ Por isso, o laboratório inicia um shell filho com variáveis de ambiente que af
 | `GIT_CONFIG_NOSYSTEM=1` | O Git ignora o arquivo de configuração de todo o sistema |
 | `GIT_TERMINAL_PROMPT=0` | O Git não pede credenciais no terminal; nenhuma é necessária aqui |
 | `GIT_PAGER=cat` | A saída é impressa diretamente em vez de abrir um paginador |
-| `GIT_EDITOR=true` | Nenhum editor de texto é aberto. Um commit tentado sem `-m` recebe uma mensagem vazia e espera-se que seja recusado |
+| `GIT_EDITOR=true` | Nenhum editor de texto é aberto. Se você tentar um commit sem `-m`, ele recebe uma mensagem vazia e o esperado é que seja recusado |
 
-As variáveis de ambiente também podem trabalhar contra o laboratório. As **variáveis de rastreamento** são um caso: `GIT_TRACE` e suas parentes (`GIT_TRACE2`, `GIT_TRACE2_EVENT`, `GIT_TRACE2_PERF`, `GIT_TRACE_SETUP`, `GIT_TRACE_PACKET`, `GIT_TRACE_PERFORMANCE` e outras) podem indicar um caminho de arquivo, e o Git então acrescenta a ele linhas de diagnóstico sobre cada comando. Se o seu ambiente definir alguma, os comandos do laboratório escreveriam fora do diretório do laboratório, e a saída pode incluir caminhos e argumentos de comandos. Como o shell do laboratório herda o seu ambiente, ele as remove antes do primeiro comando Git.
+As variáveis de ambiente também podem trabalhar contra o laboratório. As **variáveis de trace** (diagnóstico) são um caso: `GIT_TRACE` e as demais da mesma família (`GIT_TRACE2`, `GIT_TRACE2_EVENT`, `GIT_TRACE2_PERF`, `GIT_TRACE_SETUP`, `GIT_TRACE_PACKET`, `GIT_TRACE_PERFORMANCE` e outras) podem indicar um caminho de arquivo, e o Git então acrescenta a ele linhas de diagnóstico sobre cada comando. Se o seu ambiente definir alguma, os comandos do laboratório escreveriam fora do diretório do laboratório, e a saída pode incluir caminhos e argumentos de comandos. Como o shell do laboratório herda o seu ambiente, ele as remove antes do primeiro comando Git.
 
 Outras variáveis mudam o comportamento. `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME` e `GIT_COMMITTER_EMAIL` substituem a identidade guardada na configuração, então definir `user.name` e `user.email` não basta por si só. Outras acrescentam valores de configuração (`GIT_CONFIG_COUNT`), mudam o modelo usado por `git init` (`GIT_TEMPLATE_DIR`), apontam o Git para outro repositório (`GIT_DIR`), mudam como o Git procura um repositório nos diretórios pai (`GIT_CEILING_DIRECTORIES`, `GIT_DISCOVERY_ACROSS_FILESYSTEM`) ou alteram como as diferenças são exibidas (`GIT_EXTERNAL_DIFF`, `GIT_DIFF_OPTS`). A maioria dos shells não define nenhuma delas, mas um ambiente de desenvolvimento pode defini-las. Por isso, o shell do laboratório as remove com `unset` antes do primeiro comando Git. `unset` afeta apenas o shell do laboratório; remover uma variável que nunca foi definida é inofensivo. Depois, você executa uma verificação que imprime o nome de qualquer outra variável `GIT_*` ainda definida (nunca o valor); o laboratório espera que ela não imprima nada. Usa-se uma verificação por nome, e não uma contagem de variáveis, porque uma contagem ainda passaria se uma configuração esperada sumisse enquanto uma inesperada aparecesse. Mais adiante, você confirma a identidade registrada no seu primeiro commit. Os nomes removidos são uma seleção revisada, não um inventário completo de todas as variáveis que o Git lê; por isso, essa verificação mostra que as variáveis conhecidas foram limpas, mas não prova isolamento completo.
 
-Todas as configurações de identidade e de comportamento no laboratório usam `git config --local`. Uma delas, `core.excludesFile`, afasta os repositórios do laboratório de qualquer arquivo pessoal de ignorar, para que só as regras que você escrever estejam em vigor. Essas medidas tornam a lição previsível; elas não são um ambiente isolado de segurança (sandbox) e não protegem um segredo real.
+Todas as configurações de identidade e de comportamento no laboratório usam `git config --local`. Uma delas, `core.excludesFile`, faz com que os repositórios do laboratório não usem nenhum arquivo pessoal de regras de ignorar, para que só as regras que você escrever estejam em vigor. Essas medidas tornam a lição previsível; elas não são um ambiente isolado de segurança (sandbox) e não protegem um segredo real.
 
 ## Recursos recomendados
 
-Use-os de forma seletiva enquanto trabalha. Todos foram abertos e seu conteúdo relevante foi inspecionado em **2026-11-13**. Eles podem ser lidos gratuitamente e sem conta, e o laboratório não exige infraestrutura paga. As páginas de referência são o manual do projeto Git em git-scm.com, que mostrava a versão 2.56.1 como a mais recente na data da revisão; o manual instalado no seu computador (`git help <command>`) descreve a sua própria versão. Os recursos estão em inglês.
+Consulte-os conforme a necessidade enquanto trabalha. Todos foram abertos e seu conteúdo relevante foi inspecionado em **2026-11-13**. Eles podem ser lidos gratuitamente e sem conta, e o laboratório não exige infraestrutura paga. As páginas de referência são o manual do projeto Git em git-scm.com, que mostrava a versão 2.56.1 como a mais recente na data da revisão; o manual instalado no seu computador (`git help <command>`) descreve a sua própria versão. Os recursos estão em inglês.
 
 | Recurso e publicador | Leia para | Escopo e limites |
 | --- | --- | --- |
@@ -200,7 +201,7 @@ Use-os de forma seletiva enquanto trabalha. Todos foram abertos e seu conteúdo 
 | [git add](https://git-scm.com/docs/git-add), [git commit](https://git-scm.com/docs/git-commit), [git restore](https://git-scm.com/docs/git-restore), [git revert](https://git-scm.com/docs/git-revert), [git rm](https://git-scm.com/docs/git-rm) — manual do projeto Git | Registro e recuperação; O1, O3, O4 | `git restore` tinha um rótulo de experimental nos manuais até a 2.50.x |
 | [gitignore](https://git-scm.com/docs/gitignore) e [git check-ignore](https://git-scm.com/docs/git-check-ignore) — manual do projeto Git | Regras de padrão, o limite para arquivos rastreados e diagnóstico de regras; O4 | A sintaxe de padrões além de nomes exatos é opcional aqui |
 | [git init](https://git-scm.com/docs/git-init), [git rev-parse](https://git-scm.com/docs/git-rev-parse), [git config](https://git-scm.com/docs/git-config), [variáveis de ambiente](https://git-scm.com/docs/git#_environment_variables) — manual do projeto Git | Limites do repositório, escopos e isolamento do laboratório; O5 | Somente as opções e variáveis listadas são usadas |
-| [Secrets Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html) — OWASP | A seção 2.7.3 sobre revogação; O4 | Orientação viva para organizações; a maior parte está além deste laboratório |
+| [Secrets Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html) — OWASP | A seção 2.7.3 sobre revogação; O4 | Orientação em atualização contínua, voltada a organizações; a maior parte está além deste laboratório |
 | [Removing sensitive data from a repository](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository) — GitHub | A afirmação de que revogar ou trocar vem primeiro e os efeitos colaterais de reescrever o histórico; O4 | Documentação de fornecedor sobre um serviço hospedado. Leia apenas as seções iniciais; **não execute o procedimento dela** |
 
 As notas de versão do Git [2.23.0](https://raw.githubusercontent.com/git/git/master/Documentation/RelNotes/2.23.0.adoc), [2.32.0](https://raw.githubusercontent.com/git/git/master/Documentation/RelNotes/2.32.0.adoc), [2.3.0](https://raw.githubusercontent.com/git/git/master/Documentation/RelNotes/2.3.0.adoc) e [2.8.0](https://raw.githubusercontent.com/git/git/master/Documentation/RelNotes/2.8.0.adoc) foram inspecionadas como arquivos brutos do repositório de código-fonte do projeto Git para estabelecer a [tabela de versões](#versões-do-git). A primeira versão de `GIT_CONFIG_NOSYSTEM` e as versões do Git empacotadas por cada sistema operacional **não foram verificadas**. Revisar fontes é diferente de executar o exercício.
@@ -211,7 +212,7 @@ As notas de versão do Git [2.23.0](https://raw.githubusercontent.com/git/git/ma
 
 **Objetivo:** um histórico local de dez commits em `guided-repo` que você consiga explicar commit a commit, com uma credencial falsa mantida fora dos novos commits e evidências do que uma regra de ignorar faz e não faz. Objetivos de aprendizagem: O1–O5.
 
-O layout do laboratório é um diretório comum contendo dois repositórios independentes. Nenhum dos repositórios contém o outro.
+O laboratório é organizado como um diretório comum que contém dois repositórios independentes. Nenhum dos repositórios contém o outro.
 
 ```text
 git-change-management-lab/
@@ -228,7 +229,7 @@ Use a [orientação sobre diretório inicial](terminal-file-operations.md#encont
 env ENV= HISTFILE= GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 GIT_PAGER=cat GIT_EDITOR=true /bin/sh
 ```
 
-Esses valores existem apenas nesse shell. Eles não editam nenhum arquivo de configuração. No novo shell, primeiro limpe as variáveis do Git herdadas do seu ambiente, pelos motivos dados na mesma seção de conceitos:
+Esses valores existem apenas nesse shell. Eles não editam nenhum arquivo de configuração. No novo shell, primeiro limpe as variáveis do Git herdadas do seu ambiente, pelos motivos explicados na mesma seção de conceitos:
 
 ```sh
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR
@@ -242,7 +243,7 @@ unset GIT_TRACE_PACKET GIT_TRACE_PERFORMANCE GIT_TRACE_SETUP GIT_TRACE_SHALLOW G
 unset GIT_TRACE_PACK_ACCESS GIT_TRACE_PACKFILE GIT_TRACE_FSMONITOR GIT_TRACE_REFS GIT_TRACE_REDACT
 ```
 
-Estas linhas não imprimem nada. Depois, execute a verificação abaixo. Ela lista os **nomes** (nunca os valores, que podem conter caminhos ou segredos) de qualquer variável do Git deste shell que **não** seja uma das cinco configurações do laboratório. As cinco configurações do laboratório são filtradas de propósito, então o resultado esperado é que **nada seja impresso**:
+Estas linhas não imprimem nada. Depois, execute a verificação abaixo. Ela é uma verificação de segurança escrita em uma única linha, que une três comandos com `|`, o operador **pipe**: cada `|` envia a saída do comando à sua esquerda para o comando à sua direita, em vez de mandá-la para a tela. Aqui, `env` imprime as variáveis deste shell, `sed` mantém apenas o nome de cada variável `GIT_` e `grep -v -x` remove as cinco configurações do laboratório, de modo que só os outros nomes chegam à sua tela. Você não é avaliado em pipes nem em `sed` e `grep`. A verificação lista os **nomes** (nunca os valores, que podem conter caminhos ou segredos) de qualquer variável do Git deste shell que **não** seja uma das cinco configurações do laboratório. As cinco configurações do laboratório são filtradas de propósito, então o resultado esperado é que **nada seja impresso**:
 
 ```sh
 env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p' | grep -v -x -e GIT_CONFIG_GLOBAL -e GIT_CONFIG_NOSYSTEM -e GIT_TERMINAL_PROMPT -e GIT_PAGER -e GIT_EDITOR
@@ -250,7 +251,7 @@ env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p' | grep -v -x -e GIT_CONFIG_GLOBA
 
 **Ponto de verificação:** nada é impresso. A verificação oculta apenas os cinco nomes que o próprio laboratório define (`GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM`, `GIT_TERMINAL_PROMPT`, `GIT_PAGER` e `GIT_EDITOR`) e imprime qualquer outro nome `GIT_*` encontrado no ambiente. O status de saída é `1` quando nada é impresso, porque `grep -v` informa que nenhuma linha foi selecionada; esse é o resultado esperado aqui, não uma falha. Se algum nome for impresso, especialmente um que contenha `TRACE`, `CONFIG`, `DIR` ou `ASKPASS`, execute `unset NAME` para ele e repita a verificação até que nada seja impresso. Se não conseguir explicar um nome, digite `exit` e peça ajuda antes de executar o Git: uma variável que você não escolheu pode enviar saída para fora do laboratório ou mudar o comportamento. As linhas `unset` acima não conseguem nomear variáveis que versões futuras do Git acrescentem, nem aquelas cujo nome varia (como `GIT_CONFIG_KEY_0`), e é por isso que esta verificação lê o ambiente real em vez de confiar em uma lista fixa ou em uma contagem.
 
-Depois, execute a verificação de versão. Ela é um auxiliar de segurança: lê o texto impresso por `git --version`, extrai os dois primeiros números e os compara com o mínimo. Você não precisa memorizar a sintaxe dela.
+Depois, execute a verificação de versão. Ela é uma verificação de segurança: lê o texto impresso por `git --version`, extrai os dois primeiros números e os compara com o mínimo. Você não precisa memorizar a sintaxe dela.
 
 ```sh
 git_version_text=$(git --version)
@@ -273,7 +274,7 @@ case "$git_major.$git_minor" in
 esac
 ```
 
-**Ponto de verificação:** a saída é `Git check passed:` seguida da sua versão. Registre essa versão nas suas anotações da avaliação. Guarde essas anotações **fora do diretório do laboratório**, em papel ou em um arquivo em outro diretório pessoal: a limpeza apaga tudo o que está dentro do laboratório, inclusive as anotações guardadas ali. Diante de qualquer uma das mensagens `STOP`, não continue: digite `exit` para sair do shell do laboratório. Instalar ou atualizar o Git é uma decisão sobre o seu próprio computador, tomada fora desta lição, com a orientação do seu sistema operacional ou da sua organização; nada aqui faz isso por você. Um Git anterior à 2.32.0 não reconhece `GIT_CONFIG_GLOBAL` e leria sua configuração pessoal apesar dessa definição, e é por isso que o laboratório se recusa a prosseguir.
+**Ponto de verificação:** a saída é `Git check passed:` seguida da sua versão. Registre essa versão nas suas anotações da avaliação. Guarde essas anotações **fora do diretório do laboratório**, em papel ou em um arquivo em outro diretório pessoal: a limpeza apaga tudo o que está dentro do laboratório, inclusive as anotações guardadas ali. Diante de qualquer uma das mensagens `STOP`, não continue: digite `exit` para sair do shell do laboratório. Instalar ou atualizar o Git é uma decisão sobre o seu próprio computador, tomada fora desta lição, com a orientação do seu sistema operacional ou da sua organização; nada aqui faz isso por você. Se mais tarde você instalar ou atualizar o Git por conta própria, volte e recomece a partir do passo 1, para que a verificação do ambiente e esta verificação de versão sejam executadas de novo antes de qualquer outra coisa. Um Git anterior à 2.32.0 não reconhece `GIT_CONFIG_GLOBAL` e leria sua configuração pessoal apesar dessa definição, e é por isso que o laboratório se recusa a prosseguir.
 
 #### 2. Crie o espaço de trabalho descartável
 
@@ -284,7 +285,7 @@ git rev-parse --show-toplevel
 printf 'Repository check status: %s\n' "$?"
 ```
 
-**Falha esperada:** o Git informa que este diretório não é um repositório e o status é diferente de zero. Se um caminho for impresso, você está dentro de um repositório existente: **pare**, saia com `exit` e escolha outro diretório pai.
+**Falha intencional esperada:** o Git informa que este diretório não é um repositório e o status é diferente de zero. Se um caminho for impresso, você está dentro de um repositório existente: **pare**, saia com `exit` e escolha outro diretório pai.
 
 Agora crie o diretório do laboratório. `> /dev/null 2>&1` descarta tanto a saída normal quanto a de erro da verificação repetida, porque aqui só o status importa. O auxiliar registra dois caminhos somente depois que todas as etapas têm sucesso.
 
@@ -308,7 +309,7 @@ else
 fi
 ```
 
-**Ponto de verificação:** a raiz do laboratório termina em `/git-change-management-lab` e seu modo começa com `drwx------`. Registre os dois caminhos impressos de forma privada, nas suas anotações fora do diretório do laboratório; a retomada e a limpeza dependem deles, e um registro guardado dentro do laboratório não ajuda a encontrá-lo. `mkdir` sem `-p` recusa um nome existente. Não apague um diretório existente para abrir espaço: escolha outro diretório pai ou [retome seu próprio laboratório registrado](#retomar-uma-sessão-interrompida).
+**Ponto de verificação:** a raiz do laboratório termina em `/git-change-management-lab` e seu modo começa com `drwx------`. Registre os dois caminhos impressos de forma privada, nas suas anotações fora do diretório do laboratório; a retomada e a limpeza dependem deles, e um registro guardado dentro do laboratório não ajuda a encontrá-lo. `mkdir` sem `-p` recusa um nome existente. Não apague um diretório existente para liberar o nome: escolha outro diretório pai ou [retome seu próprio laboratório registrado](#retomar-uma-sessão-interrompida).
 
 #### 3. Inicialize e verifique o primeiro repositório
 
@@ -375,7 +376,7 @@ git log -1 --format='author: %an <%ae> | committer: %cn <%ce>'
 git status
 ```
 
-**Ponto de verificação:** o log mostra um commit com a sua mensagem. Dependendo da versão e da configuração do seu Git, `git log --oneline` também pode mostrar decorações opcionais, como `(HEAD -> main)`, depois do ID curto, e o nome da branch pode ser diferente; compare a mensagem do commit e a ordem, não a formatação exata. A linha formatada mostra `Lab Learner <learner@example.invalid>` como autor e como committer (quem registrou o commit). Se qualquer um dos dois mostrar outra identidade, algo no seu ambiente está sobrescrevendo as configurações do laboratório: **pare**, não faça mais commits e use a [limpeza](#limpeza-após-a-avaliação) antes de começar de novo em um shell de laboratório novo. A lista de verificação continua não rastreada: um commit registra a área de preparação, não o diretório inteiro.
+**Ponto de verificação:** o log mostra um commit com a sua mensagem. Dependendo da versão e da configuração do seu Git, `git log --oneline` também pode mostrar decorações opcionais, como `(HEAD -> main)`, depois do ID curto, e o nome da branch pode ser diferente; compare a mensagem do commit e a ordem, não a formatação exata. A linha formatada mostra `Lab Learner <learner@example.invalid>` como autor e como committer (quem registrou o commit). Se qualquer um dos dois mostrar outra identidade, algo no seu ambiente está se sobrepondo às configurações do laboratório: **pare**, não faça mais commits e use a [limpeza](#limpeza-após-a-avaliação) antes de começar de novo em um shell de laboratório novo. A lista de verificação continua não rastreada: um commit registra a área de preparação, não o diretório inteiro.
 
 Registre a lista de verificação como um commit próprio, revisando-a antes:
 
@@ -421,7 +422,7 @@ git show HEAD
 
 #### 6. Detecte e remova da preparação um segredo sintético
 
-Um arquivo de configurações locais com um token falso aparece ao lado de uma mudança legítima na lista de verificação. Uma pessoa da equipe sugere preparar os dois arquivos pendentes juntos.
+Um arquivo de configurações locais com um token falso aparece ao lado de uma mudança legítima na lista de verificação. Um colega sugere preparar os dois arquivos pendentes juntos.
 
 ```sh
 printf '%s\n' 'api_token=SYNTHETIC-NOT-A-CREDENTIAL-GUIDED' > ./local.env
@@ -432,7 +433,7 @@ git diff --staged --name-only
 git diff --staged
 ```
 
-**Ponto de verificação — este é o erro intencional:** dois caminhos estão preparados e o diff preparado mostra a linha contendo `SYNTHETIC-NOT-A-CREDENTIAL-GUIDED`. A revisão o detectou **antes** de existir um commit. Observe o que a revisão não conseguiu impedir: o valor agora foi impresso na sua tela. Com um segredo real, isso por si só pode importar.
+**Ponto de verificação — este é o erro intencional:** dois caminhos estão preparados e o diff preparado mostra a linha contendo `SYNTHETIC-NOT-A-CREDENTIAL-GUIDED`. A revisão o detectou **antes** de existir um commit. Observe o que a revisão não conseguiu impedir: o valor agora foi impresso na sua tela. Com um segredo real, só isso já pode ser um problema.
 
 Remova da área de preparação somente esse arquivo e verifique:
 
@@ -457,7 +458,7 @@ git log --oneline
 
 #### 7. Adicione uma regra de ignorar
 
-`local.env` ainda é não rastreado e seria oferecido de novo a cada `git status`. Diga ao Git para deixá-lo sem rastrear:
+`local.env` ainda é não rastreado e apareceria de novo a cada `git status`. Diga ao Git para deixá-lo sem rastrear:
 
 ```sh
 printf '%s\n' 'local.env' > ./.gitignore
@@ -476,7 +477,7 @@ printf 'Add status: %s\n' "$?"
 git diff --staged --name-only
 ```
 
-**Recusa esperada:** o Git informa que o caminho é ignorado, o status é diferente de zero e nada é preparado. A mensagem do Git menciona uma opção que anula a regra. Não a use; a recusa é o controle funcionando.
+**Falha intencional esperada:** o Git se recusa a preparar o caminho. Ele informa que o caminho é ignorado, o status é diferente de zero e nada é preparado. A mensagem do Git menciona uma opção que passa por cima da regra. Não a use; a recusa é o controle funcionando.
 
 A própria regra é um arquivo do projeto que vale a pena registrar:
 
@@ -522,7 +523,7 @@ printf 'check-ignore status: %s\n' "$?"
 
 **Resultado esperado, contrário ao que foi relatado:** `git status` lista `legacy.env` como modificado. `git ls-files` o inclui, então ele é rastreado. `git check-ignore` não imprime nada e retorna o status `1`, embora `.gitignore` contenha uma linha correspondente.
 
-Declare seu diagnóstico antes de continuar a leitura. Compare com o passo 7: o mesmo tipo de regra escondeu `local.env`, que era não rastreado. `legacy.env` já era rastreado quando sua regra foi adicionada, e as regras de ignorar não se aplicam a arquivos rastreados. A regra não falhou; ela nunca se aplicou.
+Formule o seu diagnóstico antes de continuar lendo. Compare com o passo 7: o mesmo tipo de regra escondeu `local.env`, que era não rastreado. `legacy.env` já era rastreado quando sua regra foi adicionada, e as regras de ignorar não se aplicam a arquivos rastreados. A regra não falhou; ela nunca se aplicou.
 
 #### 9. Pare de rastrear o arquivo e inspecione seu histórico
 
@@ -535,7 +536,7 @@ git diff --staged --stat
 git commit -m 'Stop tracking legacy settings file'
 ```
 
-**Ponto de verificação:** antes do commit, `git status` mostra `legacy.env` como uma exclusão preparada, e o arquivo não é oferecido como não rastreado porque a regra de ignorar agora se aplica a ele.
+**Ponto de verificação:** antes do commit, `git status` mostra `legacy.env` como uma exclusão preparada, e o arquivo não aparece como não rastreado porque a regra de ignorar agora se aplica a ele.
 
 Verifique o estado atual:
 
@@ -555,7 +556,7 @@ git log --oneline -- ./legacy.env
 git show HEAD~1:legacy.env
 ```
 
-**Resultado esperado:** o log lista dois commits que tocaram o caminho: o que o adicionou e o que parou de rastreá-lo. `git show HEAD~1:legacy.env` imprime o arquivo como foi registrado um commit antes do atual, inclusive a linha com `SYNTHETIC-NOT-A-CREDENTIAL-LEGACY`. `<commit>:<path>` lê um arquivo de um instantâneo registrado; o caminho é dado a partir do nível superior do repositório.
+**Resultado esperado:** o log lista dois commits que alteraram o caminho: o que o adicionou e o que parou de rastreá-lo. `git show HEAD~1:legacy.env` imprime o arquivo como foi registrado um commit antes do atual, inclusive a linha com `SYNTHETIC-NOT-A-CREDENTIAL-LEGACY`. `<commit>:<path>` lê um arquivo de um instantâneo registrado; o caminho é dado a partir do nível superior do repositório.
 
 **Esta é a evidência central do módulo.** A regra de ignorar não interrompeu o rastreamento. Parar de rastrear não removeu o histórico. Qualquer pessoa que tenha uma cópia deste repositório poderia executar o mesmo comando. Para uma credencial real, nenhum destes passos a tornaria segura: a pessoa responsável precisa revogá-la ou substituí-la. Nada mais é feito com o histórico aqui.
 
@@ -593,7 +594,7 @@ git commit -m 'Add shortcut step to checklist'
 git log --oneline
 ```
 
-**Ponto de verificação:** nove commits. Uma pessoa revisora rejeita o atalho. A mudança já está registrada, então as duas operações de recuperação anteriores não se aplicam. Confirme que não há mudanças pendentes e depois adicione um commit que aplica a mudança oposta:
+**Ponto de verificação:** nove commits. Na revisão, o atalho é rejeitado. A mudança já está registrada, então as duas operações de recuperação anteriores não se aplicam. Confirme que não há mudanças pendentes e depois adicione um commit que aplica a mudança oposta:
 
 ```sh
 git status
@@ -643,13 +644,13 @@ Add demo service notes
 
 Cada linha da sua saída é precedida por um ID curto de commit que difere do de qualquer outra pessoa.
 
-Mantenha o mesmo shell e o mesmo espaço de trabalho. Continue para o [desafio independente](#desafios-práticos), responda às [perguntas](#perguntas) e revise os [critérios de conclusão](#critérios-de-conclusão) enquanto os dois repositórios ainda existem. Depois, faça a [limpeza](#limpeza-após-a-avaliação). Você pode limpar uma tentativa incompleta a qualquer momento; isso não estabelece a conclusão.
+Mantenha o mesmo shell e o mesmo espaço de trabalho. Continue para o [desafio independente](#desafios-práticos), responda às [perguntas](#perguntas) e revise os [critérios de conclusão](#critérios-de-conclusão) enquanto os dois repositórios ainda existem. Depois, faça a [limpeza](#limpeza-após-a-avaliação). Você pode limpar uma tentativa incompleta a qualquer momento; isso não comprova a conclusão do módulo.
 
 #### Retomar uma sessão interrompida
 
 Não execute novamente a criação do laboratório, `git init` nem qualquer bloco que cria arquivos ou commits sobre um laboratório existente. Repetir um acréscimo adiciona uma linha duplicada; repetir um bloco de commit registra um segundo commit.
 
-Se o shell do laboratório ainda estiver aberto e `git_lab_root` estiver definida, volte com `cd "$git_lab_root"` e inspecione. Se o shell foi fechado, inicie um novo com o comando `env ... /bin/sh` do [passo 1](#1-inicie-o-shell-do-laboratório-e-verifique-o-git) e **execute novamente suas linhas `unset` e o bloco de verificação de versão**, porque as configurações de isolamento pertencem ao shell, não ao diretório do laboratório. O bloco de restauração abaixo repete as linhas `unset`, inclusive as das variáveis de rastreamento, como salvaguarda. Não execute nenhum comando Git em um shell retomado até repetir também a verificação de nomes do passo 1 e ela não imprimir nada. Não aninhe shells sem necessidade.
+Se o shell do laboratório ainda estiver aberto e `git_lab_root` estiver definida, volte com `cd "$git_lab_root"` e inspecione. Se o shell foi fechado, inicie um novo com o comando `env ... /bin/sh` do [passo 1](#1-inicie-o-shell-do-laboratório-e-verifique-o-git) e **execute novamente suas linhas `unset` e o bloco de verificação de versão**, porque as configurações de isolamento pertencem ao shell, não ao diretório do laboratório. O bloco de restauração abaixo repete as linhas `unset`, inclusive as das variáveis de trace, como salvaguarda. Não execute nenhum comando Git em um shell retomado até repetir também a verificação de nomes do passo 1 e ela não imprimir nada. Não aninhe shells sem necessidade.
 
 Depois, substitua o texto de exemplo entre aspas pela **raiz exata do laboratório que você registrou**. O texto de exemplo é deliberadamente inutilizável. Se não conseguir identificar seu laboratório, pare em vez de adivinhar.
 
@@ -697,13 +698,13 @@ Execute a verificação de nomes do passo 1 e confirme que ela não imprime nada
 | Um arquivo rastreado tem uma edição que você não reconhece | Inspecione-a com `git diff <path>`. Decida, pelo conteúdo, se ela pertence ao passo atual antes de descartar qualquer coisa |
 | `git status` informa uma reversão em andamento | Execute `git revert --abort`, confirme que o status está limpo e refaça o passo 11 a partir da linha `git status` |
 | O repositório do desafio já existe | Inspecione o status e o log. Não execute novamente o bloco de criação dele; continue a partir do primeiro requisito inacabado |
-| Você não consegue estabelecer um estado confiável | Use a [limpeza](#limpeza-após-a-avaliação) e comece um laboratório novo. Não invente evidências para passos que você não consegue mostrar |
+| Você não consegue chegar a um estado confiável | Use a [limpeza](#limpeza-após-a-avaliação) e comece um laboratório novo. Não invente evidências para passos que você não consegue mostrar |
 
-Retomar restaura a sessão. Isso não estabelece que algum critério foi atendido; repita qualquer observação que você não tenha guardado.
+Retomar restaura a sessão. Isso não comprova que algum critério foi atendido; repita qualquer observação que você não tenha guardado.
 
 #### Limpeza após a avaliação
 
-Revise primeiro suas evidências. Os **artefatos do laboratório** são temporários e ficam dentro do diretório do laboratório: os repositórios, seus arquivos e `.lab-marker`. **Suas anotações** são suas para guardar e devem ficar fora dele, como os passos guiados indicaram. Este procedimento apaga permanentemente tudo o que está dentro do diretório do laboratório; por isso, confirme que toda anotação que você quer guardar já está fora dele. Use esta seção depois do [desafio](#desafios-práticos), das [perguntas](#perguntas) e dos [critérios de conclusão](#critérios-de-conclusão), ou para abandonar uma tentativa incompleta.
+Revise primeiro suas evidências. Os **artefatos do laboratório** são temporários e ficam dentro do diretório do laboratório: os repositórios, seus arquivos e `.lab-marker`. **Suas anotações** são suas, ficam com você e devem ser guardadas fora dele, como os passos guiados indicaram. Este procedimento apaga permanentemente tudo o que está dentro do diretório do laboratório; por isso, confirme que toda anotação que você quer guardar já está fora dele. Use esta seção depois do [desafio](#desafios-práticos), das [perguntas](#perguntas) e dos [critérios de conclusão](#critérios-de-conclusão), ou para abandonar uma tentativa incompleta.
 
 **Por que esta limpeza difere dos outros módulos de Fundamentos.** Aqueles módulos removem cada arquivo pelo nome e nunca apagam de forma recursiva. Isso não é prático aqui: o Git guarda o histórico como muitos arquivos internos sob `.git`, com nomes que você não escolheu e sem permissão de escrita. Por isso, este módulo permite **uma** remoção recursiva e forçada de todo o diretório descartável do laboratório, cercada de verificações. A exceção vale apenas para este laboratório. Não é uma técnica geral: a remoção recursiva é permanente, não tem como ser desfeita e apaga tudo o que está abaixo do alvo.
 
@@ -763,9 +764,9 @@ fi
 - As entradas de nível superior são apenas `.`, `..`, `.lab-marker`, `guided-repo`, `challenge-repo` (se você o criou) e arquivos que você reconhece como seus. Qualquer um deles será apagado.
 - Nenhum link simbólico é listado.
 - O caminho não é o seu diretório pessoal, nem um projeto, nem um diretório de que você precise.
-- Nada está montado dentro do laboratório. A remoção recursiva desce para dentro de qualquer sistema de arquivos montado no diretório que ela remove e, por isso, poderia apagar conteúdo montado que não é dado do laboratório. Este laboratório nunca cria um ponto de montagem, e você não deve montar nada dentro dele. Se houver uma montagem, se houver suspeita de uma ou se não for possível descartá-la, pare e não execute a Ação 2. Não tente resolver improvisando comandos de limpeza ou de desmontagem; peça ajuda a uma pessoa mantenedora ou mentora.
+- Nada está montado dentro do laboratório. O laboratório deve ser o diretório novo que você criou no passo 2, sob o seu controle, e nada deve jamais ser montado dentro dele. Links e montagens se comportam de forma diferente aqui: a remoção apaga um link simbólico sem segui-lo, mas desce para dentro de um sistema de arquivos montado no diretório que ela remove e apaga também esse conteúdo, embora ele não seja dado do laboratório. O auxiliar de verificação **não** confere se há montagens, e lembrar que você não criou nenhuma não prova que não exista uma. Se você sabe que há uma montagem, ou se não consegue afirmar com segurança que o laboratório não contém nenhuma (por exemplo, porque o diretório não foi criado do zero por você e mantido sob o seu controle desde então), pare e não execute a Ação 2. Não tente resolver com comandos improvisados de limpeza ou de desmontagem; peça ajuda a um mantenedor ou mentor.
 
-Se qualquer verificação for inconclusiva, **pare e inspecione manualmente.** Não edite o auxiliar para fazê-lo passar, não digite o comando de remoção manualmente e não amplie o alvo dele. Um diretório de repositório deixado vazio por uma criação que falhou pode ser removido pelo nome com `rmdir` a partir da raiz do laboratório; depois disso, você pode verificar novamente. Se não conseguir explicar uma discrepância, deixe o diretório no lugar e peça ajuda. Um laboratório não removido é um problema pequeno; uma remoção errada, não.
+Se qualquer verificação for inconclusiva, ou se você notar um link inesperado, um conteúdo inesperado ou tiver qualquer dúvida de que este é o laboratório que você criou, **pare e inspecione manualmente.** Não edite o auxiliar para fazê-lo passar, não digite o comando de remoção manualmente e não amplie o alvo dele. Um diretório de repositório deixado vazio por uma criação que falhou pode ser removido pelo nome com `rmdir` a partir da raiz do laboratório; depois disso, você pode verificar novamente. Se não conseguir explicar uma discrepância, deixe o diretório no lugar e peça ajuda. Um laboratório não removido é um problema pequeno; uma remoção errada, não.
 
 **Ação 2 — remover.** Execute isto somente depois do ponto de verificação acima. Ele repete as verificações essenciais, inclusive que o arquivo marcador ainda existe como arquivo regular e não como link simbólico, e então pede que você digite o nome do diretório. O comando de remoção nomeia um diretório fixo e literal, relativo ao diretório pai verificado. Ele nunca recebe um caminho de uma variável, então uma variável vazia ou alterada não consegue redirecioná-lo.
 
@@ -805,9 +806,9 @@ fi
 
 - *O shell foi fechado, ou você cancelou, antes da confirmação:* nada foi removido. Inicie o shell do laboratório, use o [procedimento de retomada](#retomar-uma-sessão-interrompida) e execute a Ação 1 de novo.
 - *`STOP: removal is incomplete`, ou a remoção foi interrompida durante a execução:* parte do laboratório pode ter desaparecido, inclusive `.lab-marker`, e nesse caso a verificação vai parar, com razão. Não recrie o marcador, não edite o auxiliar e não digite um comando de remoção manualmente para contorná-la. Abra um shell no diretório pai registrado, execute `pwd -P` e `ls -a ./git-change-management-lab` e compare o que restou com seus registros. Os restos são sintéticos e inofensivos; deixá-los é aceitável.
-- *Você quer os restos removidos:* peça a uma pessoa mantenedora ou mentora que revise com você o caminho registrado. Remova-os somente quando o alvo for inequívoco e não o amplie.
+- *Você quer os restos removidos:* peça a um mantenedor ou mentor que revise com você o caminho registrado. Remova-os somente quando o alvo for inequívoco e não o amplie.
 
-**Quando a limpeza não puder ser concluída com segurança, parar é um resultado correto.** Não contorne nem edite uma verificação de segurança, não recrie `.lab-marker` nem qualquer outro arquivo para que a verificação passe e não improvise uma remoção recursiva ou forçada (inclusive `rm -r`, `rm -rf`, `find ... -delete` ou curingas) fora do único bloco verificado da Ação 2. Deixar intactos os restos identificados do laboratório até que uma pessoa mantenedora ou mentora possa ajudar é aceitável: eles são sintéticos, você registrou onde estão e não afetam mais nada. Guarde o caminho registrado e a saída de `ls -a` para que quem ajudar revise os mesmos fatos.
+**Quando a limpeza não puder ser concluída com segurança, parar é um resultado correto.** Não contorne nem edite uma verificação de segurança, não recrie `.lab-marker` nem qualquer outro arquivo para que a verificação passe e não improvise uma remoção recursiva ou forçada (inclusive `rm -r`, `rm -rf`, `find ... -delete` ou curingas) fora do único bloco verificado da Ação 2. Deixar intactos os restos identificados do laboratório até que um mantenedor ou mentor possa ajudar é aceitável: eles são sintéticos, você registrou onde estão e não afetam mais nada. Guarde o caminho registrado e a saída de `ls -a` para que quem ajudar revise os mesmos fatos.
 
 A remoção não é um apagamento seguro e não afeta backups nem gravações do terminal. Com dados sintéticos, isso não importa. Registre a observação da limpeza e depois conclua o O5 nos [critérios de conclusão](#critérios-de-conclusão).
 
@@ -815,9 +816,9 @@ A remoção não é um apagamento seguro e não afeta backups nem gravações do
 
 ### Construir: decidir o que pertence ao registro
 
-Uma pessoa fictícia da equipe passa a você um segundo repositório do `demo-service` no meio de um trabalho em andamento. Várias mudanças estão pendentes. O pedido é “faça o commit da correção do health-check”, seguido do comentário: “O arquivo de configurações do cache tem uma chave, mas tudo bem, ele está no `.gitignore`.”
+Um colega fictício passa para você um segundo repositório do `demo-service` no meio do trabalho dele. Várias mudanças estão pendentes. Ele pede que você “faça o commit da correção do health-check” e acrescenta: “O arquivo de configurações do cache tem uma chave, mas tudo bem, ele está no `.gitignore`.”
 
-Decida o que pertence ao registro, mantenha credenciais falsas fora dos novos commits, teste a afirmação da pessoa da equipe com evidências e execute duas recuperações. Nenhuma receita de comandos é fornecida. Use apenas o que você praticou, em uma ordem que você escolha e consiga justificar.
+Decida o que pertence ao registro, mantenha credenciais falsas fora dos novos commits, teste com evidências a afirmação do colega e execute duas recuperações. Nenhuma receita de comandos é fornecida. Use apenas o que você praticou, em uma ordem que você escolha e consiga justificar.
 
 O bloco a seguir **fornece o estado inicial**; ele não faz parte da solução. Execute-o uma vez no shell do laboratório. Ele volta à raiz do laboratório, cria `challenge-repo` ao lado de `guided-repo`, verifica seu limite e constrói dois commits mais quatro mudanças pendentes.
 
@@ -861,16 +862,16 @@ Apresente estes resultados:
 4. **Teste a afirmação (O4).** Reúna evidências que mostrem se a regra de ignorar protege `cache-settings.conf`. Depois, garanta que os commits futuros não incluirão esse arquivo, sem apagar sua cópia local nem a linha local pendente dele, e registre isso em um commit separado. Por fim, demonstre se a chave falsa antiga ainda pode ser lida no repositório e diga o que teria que acontecer se fosse uma credencial real. Um commit que para de rastrear um arquivo mostra as linhas antigas dele como removidas; isso é esperado e não é uma nova exposição. Depois que o arquivo deixa de ser rastreado e corresponde a uma regra de ignorar, o `git status` para de listá-lo, embora ele continue no disco; verifique diretamente que o arquivo existe e qual é o conteúdo, em vez de depender do `git status`.
 5. **Recupere (O3).** Execute as duas situações, escolhendo a operação para cada uma e explicando o que ela pode e o que não pode recuperar:
    - Acrescente a linha `step-3=untested-idea` a `rollback-plan.txt` e, antes de registrá-la, decida que foi um erro. Descarte essa edição para que o arquivo volte a corresponder ao conteúdo registrado. Nenhum outro arquivo pendente ou local pode ser afetado.
-   - Depois que a correção do item 2 estiver registrada, uma pessoa revisora informa que o caminho do health-check estava errado e que a correção precisa ser retirada **sem remover nada do histórico**. Retire-a. **Antes de reverter, verifique que nenhum arquivo rastreado tem mudanças pendentes** (preparadas ou não; arquivos não rastreados não contam). Este laboratório aplica a regra conservadora da seção de conceitos, então planeje a ordem do seu trabalho de acordo com isso. Depois, verifique a retirada com evidências que não dependam de onde a correção está no histórico: leia `release-notes.txt` e confirme que ele tem exatamente as três linhas importadas; use `git log --oneline -- ./release-notes.txt` para confirmar que a importação, a correção e um commit mais novo que retira a correção estão todos presentes; e inspecione o próprio commit de retirada com `git show <revert-commit-id>` para confirmar que ele remove somente a linha da correção, somente nesse arquivo. Identifique esse commit pela saída do log em vez de presumir que é o mais recente: é a linha cuja mensagem começa com `Revert` e cita a mensagem da sua correção, e o ID dele é o valor hexadecimal curto no início dessa linha. Substitua `<revert-commit-id>`, inclusive os sinais de menor e maior, por esse valor. O laboratório guiado comparou `HEAD~2` com `HEAD`. Isso era válido lá porque o commit revertido era o mais novo; aqui outro commit pode estar entre a correção e a sua retirada, e a mesma comparação também informaria as mudanças desse commit. Se quiser fazer uma comparação, limite-a a esse único arquivo e nomeie o commit registrado imediatamente antes da correção, usando o ID dele em `git log --oneline`: `git diff --exit-code <id-before-fix> HEAD -- ./release-notes.txt`.
+   - Depois que a correção do item 2 estiver registrada, quem revisou avisa que o caminho do health-check estava errado e que a correção precisa ser retirada **sem remover nada do histórico**. Retire-a. **Antes de reverter, verifique que nenhum arquivo rastreado tem mudanças pendentes** (preparadas ou não; arquivos não rastreados não contam). Este laboratório aplica a regra conservadora da seção de conceitos, então planeje a ordem do seu trabalho de acordo com isso. Depois, verifique a retirada com evidências que não dependam de onde a correção está no histórico: leia `release-notes.txt` e confirme que ele tem exatamente as três linhas importadas; use `git log --oneline -- ./release-notes.txt` para confirmar que a importação, a correção e um commit mais novo que retira a correção estão todos presentes; e inspecione o próprio commit de retirada com `git show <revert-commit-id>` para confirmar que ele remove somente a linha da correção, somente nesse arquivo. Identifique esse commit pela saída do log em vez de presumir que é o mais recente: é a linha cuja mensagem começa com `Revert` e cita a mensagem da sua correção, e o ID dele é o valor hexadecimal curto no início dessa linha. Substitua `<revert-commit-id>`, inclusive os sinais de menor e maior, por esse valor. O laboratório guiado comparou `HEAD~2` com `HEAD`. Isso era válido lá porque o commit revertido era o mais novo; aqui outro commit pode estar entre a correção e a sua retirada, e a mesma comparação também informaria as mudanças desse commit. Se quiser fazer uma comparação, limite-a a esse único arquivo e nomeie o commit registrado imediatamente antes da correção, usando o ID dele em `git log --oneline`: `git diff --exit-code <id-before-fix> HEAD -- ./release-notes.txt`.
 6. **Verifique os limites (O5).** Mostre qual diretório é o nível superior deste repositório, que ele não tem remoto e de onde vem cada valor de configuração ativo.
 
-**Entregáveis:** sua descrição do item 1; a revisão da área de preparação e a mensagem de cada commit que você criou; os motivos de cada inclusão e exclusão; as evidências a favor e contra a afirmação da pessoa da equipe; a demonstração de que a chave antiga continua legível, com a sua declaração da resposta no mundo real; as observações de antes e depois das duas recuperações; as observações dos limites; e o resultado da limpeza. Guarde suas anotações fora do diretório do laboratório, como no laboratório guiado, ou explique-as oralmente; os arquivos do laboratório são artefatos temporários e são apagados durante a limpeza, enquanto as anotações que você guarda fora dele não são. As anotações precisam de observações e motivos, não de cópias dos valores falsos. As evidências ficam locais.
+**Entregáveis:** sua descrição do item 1; a revisão da área de preparação e a mensagem de cada commit que você criou; os motivos de cada inclusão e exclusão; as evidências a favor e contra a afirmação do colega; a demonstração de que a chave antiga continua legível, com a sua declaração da resposta no mundo real; as observações de antes e depois das duas recuperações; as observações dos limites; e o resultado da limpeza. Guarde suas anotações fora do diretório do laboratório, como no laboratório guiado, ou explique-as oralmente; os arquivos do laboratório são artefatos temporários e são apagados durante a limpeza, enquanto as anotações que você guarda fora dele não são. As anotações precisam de observações e motivos, não de cópias dos valores falsos. As evidências ficam locais.
 
 **Aceitação:** todas as condições a seguir são verdadeiras quando você terminar.
 
 - `git ls-files` lista exatamente `.gitignore`, `release-notes.txt` e `rollback-plan.txt`.
 - `release-notes.txt` tem suas três linhas importadas; `rollback-plan.txt` tem suas duas linhas importadas.
-- `cache-settings.conf` (três linhas, inclusive a anotação local da pessoa da equipe), `deploy-summary.txt` e `onboarding-draft.txt` ainda existem no diretório de trabalho com o conteúdo fornecido.
+- `cache-settings.conf` (três linhas, inclusive a anotação local do seu colega), `deploy-summary.txt` e `onboarding-draft.txt` ainda existem no diretório de trabalho com o conteúdo fornecido.
 - O histórico mantém os dois commits fornecidos e acrescenta pelo menos: a correção, o commit que para de rastrear o arquivo de configurações e a retirada da correção. Todo commit que você criou tem uma mensagem que descreve sua mudança.
 - Nenhum **commit de quem aprende** (qualquer commit depois do `Ignore cache settings` fornecido) adiciona uma linha com marcador, e nada foi preparado com uma forma que selecione tudo de uma vez. O marcador dentro do commit de importação fornecido faz parte do estado inicial e não reprova este critério; um commit de quem aprende que **remove** essa linha é esperado e também não reprova. Para verificar, encontre o ID de `Ignore cache settings` em `git log --oneline`, execute `git log -p <that-id>..HEAD` e confirme que nenhuma linha exibida com `+` no início (exceto os cabeçalhos de arquivo `+++`) contém o texto do marcador.
 - O repositório não tem remoto e usa apenas configuração local.
@@ -893,10 +894,10 @@ Responda às dez antes de abrir as [orientações de resposta](#orientações-de
 
 1. **Q1 — O1:** Você edita um arquivo rastreado, prepara-o, edita-o de novo e faz o commit sem preparar outra vez. Qual versão o commit contém e onde está a outra versão?
 2. **Q2 — O1/O2:** Por que esta lição prepara caminhos explícitos e revisa `git diff --staged` antes de cada commit? Por que um `git diff` vazio não é evidência de que o próximo commit está vazio?
-3. **Q3 — O2:** Cite a inspeção que responde a cada pergunta: o que o próximo commit registraria; o que o commit mais recente alterou; quais arquivos são rastreados; quais commits tocaram um caminho.
+3. **Q3 — O2:** Cite a inspeção que responde a cada pergunta: o que o próximo commit registraria; o que o commit mais recente alterou; quais arquivos são rastreados; quais commits alteraram um caminho.
 4. **Q4 — O3:** Para cada situação, escolha a operação e diga o que se perde: um arquivo preparado por engano; uma edição não registrada indesejada em um arquivo rastreado; um commit registrado que precisa ser retirado.
 5. **Q5 — O3:** Depois de uma reversão, por que há mais commits do que antes, e não menos? Por que uma reversão não é uma resposta a um segredo registrado?
-6. **Q6 — O4:** Uma pessoa da equipe diz: “Adicionei o arquivo de configurações ao `.gitignore`, então o token dentro dele está seguro.” O arquivo foi registrado no mês passado. Que observações você reuniria e o que elas mostram?
+6. **Q6 — O4:** Um colega diz: “Adicionei o arquivo de configurações ao `.gitignore`, então o token dentro dele está seguro.” O arquivo foi registrado no mês passado. Que observações você reuniria e o que elas mostram?
 7. **Q7 — O4:** Depois de parar de rastrear esse arquivo e fazer o commit, onde o conteúdo antigo ainda pode ser encontrado? O que deve acontecer se o token for real e quem decide?
 8. **Q8 — O4:** Um arquivo pendente se chama `deploy-summary.txt`. Por que o nome não é evidência de que é seguro registrá-lo? O que uma revisão da área de preparação detecta e quais são dois de seus limites?
 9. **Q9 — O5:** Como você sabe qual repositório um comando Git afetará? Por que o diretório do laboratório não deve ser criado dentro de um repositório existente?
@@ -915,13 +916,13 @@ Compare suas explicações depois de responder. Um raciocínio correto equivalen
 - **Q7:** Em todo commit anterior que o incluiu, legível com `git show <commit>:<path>` ou `git log -p -- <path>`, neste repositório e em todas as cópias. Um token real deve ser tratado como exposto: avise a pessoa responsável por ele e faça com que seja revogado ou substituído pelo processo dela. Reescrever o histórico é uma decisão separada e especializada, que não recolhe cópias existentes e não é tomada aqui.
 - **Q8:** Um nome registra uma intenção, não o conteúdo; o token falso aqui estava sob um campo chamado `debug_context`. Ler o diff preparado detecta, antes do commit, o conteúdo que você reconhece. Ele não detecta o que você não reconhece ou não lê, e não consegue desfazer a exibição na tela ou em gravações.
 - **Q9:** `git rev-parse --show-toplevel` imprime o repositório que os comandos no diretório atual afetam, porque o Git procura `.git` no diretório atual e depois nos diretórios pai. Dentro de um repositório existente, os comandos do laboratório poderiam agir sobre esse projeto e os novos repositórios ficariam aninhados.
-- **Q10:** O armazenamento interno do Git consiste em muitos arquivos somente leitura com nomes não escolhidos por quem aprende, então a remoção por nome individual é impraticável. As condições incluem: caminhos registrados definidos e consistentes; não ser o diretório pessoal; ser um diretório de verdade, e não um link simbólico; arquivo marcador presente; localização física igual ao registro; diretório pai fora de um repositório; nível superior, identidade sintética e ausência de remoto de cada repositório; confirmação digitada. Se qualquer uma for inconclusiva, pare e inspecione manualmente, sem modificar o auxiliar. A remoção recursiva também desce para dentro de qualquer sistema de arquivos montado no laboratório e poderia apagar conteúdo montado que não é dado do laboratório; o laboratório nunca cria um ponto de montagem, então, se houver uma montagem, se houver suspeita de uma ou se não for possível descartá-la, pare e não execute a Ação 2, e não improvise comandos de limpeza ou de desmontagem. O shell do laboratório leu um arquivo vazio no lugar da configuração global, toda configuração foi definida com `--local` e a listagem de configuração mostrou apenas origens `file:.git/config`.
+- **Q10:** O armazenamento interno do Git consiste em muitos arquivos somente leitura com nomes não escolhidos por quem aprende, então a remoção por nome individual é impraticável. As condições incluem: caminhos registrados definidos e consistentes; não ser o diretório pessoal; ser um diretório de verdade, e não um link simbólico; arquivo marcador presente; localização física igual ao registro; diretório pai fora de um repositório; nível superior, identidade sintética e ausência de remoto de cada repositório; confirmação digitada. Se qualquer uma for inconclusiva, pare e inspecione manualmente, sem modificar o auxiliar. A remoção recursiva também desce para dentro de qualquer sistema de arquivos montado no laboratório e poderia apagar conteúdo montado que não é dado do laboratório, ao passo que remove um link simbólico sem segui-lo. O auxiliar não confere se há montagens, e não se lembrar de nenhuma não é prova; por isso, o laboratório precisa ser um diretório novo, sob o seu controle, sem nada montado dentro dele; se você sabe que há uma montagem, ou se não consegue afirmar com segurança que não há nenhuma, pare e não execute a Ação 2, e não improvise comandos de limpeza ou de desmontagem. O shell do laboratório leu um arquivo vazio no lugar da configuração global, toda configuração foi definida com `--local` e a listagem de configuração mostrou apenas origens `file:.git/config`.
 
 Refaça as [perguntas](#perguntas) em que faltou uma explicação e depois revise os critérios abaixo.
 
 ## Critérios de conclusão
 
-A conclusão é **autoavaliada**, ou uma pessoa colega pode revisar as mesmas evidências. Não é uma certificação, uma auditoria de segurança nem uma competência profissional verificada de forma independente. Ler a página ou reproduzir comandos sem explicar os resultados não conta.
+A conclusão é **autoavaliada**, ou um colega pode revisar as mesmas evidências. Não é uma certificação, uma auditoria de segurança nem uma competência profissional verificada de forma independente. Ler a página ou reproduzir comandos sem explicar os resultados não conta.
 
 | Objetivo | Prática | Avaliação | Evidência necessária | Critério de aprovação |
 | --- | --- | --- | --- | --- |
@@ -931,16 +932,16 @@ A conclusão é **autoavaliada**, ou uma pessoa colega pode revisar as mesmas ev
 | O4 — Proteger | Passos 6–9 do guia | Itens 3 e 4 do desafio; Q6, Q7, Q8 | Revisão da preparação que detectou o token falso; preparação recusada de um arquivo ignorado; evidência de arquivo rastreado contra a afirmação sobre a regra de ignorar; conteúdo antigo lido do histórico depois que o rastreamento parou; a resposta a uma exposição real | Nenhum commit criado por quem aprende adiciona uma linha com marcador. O commit do guia rotulado como erro intencional e o commit de importação fornecido pelo desafio são estados iniciais, não commits de quem aprende; quem aprende separa ignorar, parar de rastrear e histórico, e cita a revogação pela pessoa responsável como a resposta |
 | O5 — Limpar | Passos 1–3 e 12 do guia; limpeza | Item 6 do desafio; revisão da limpeza; Q9, Q10 | Versão do Git anotada, observações de nível superior e de ausência de remoto para os dois repositórios, origens da configuração, ação de verificação aprovada, confirmação digitada e observação final de ausência | Os dois repositórios estão dentro do laboratório e são independentes; não existe remoto; somente a configuração local está em vigor; o diretório do laboratório está ausente depois de uma remoção verificada e confirmada; nada fora dele foi tocado |
 
-**Aprovação:** cada linha e cada resposta da avaliação satisfazem seu critério. Segurança e limpeza são obrigatórias; nenhuma pontuação compensatória se aplica. **Ainda não aprovado:** qualquer linha sem evidência, um marcador adicionado por um commit de quem aprende (o erro guiado rotulado e os commits fornecidos pelo desafio não contam como commits de quem aprende), uma forma de preparação que seleciona tudo de uma vez, um arquivo não relacionado alterado ou removido, ou uma limpeza executada sem uma verificação aprovada.
+**Aprovação:** cada linha e cada resposta da avaliação satisfazem seu critério. Segurança e limpeza são obrigatórias; não há pontuação compensatória. **Ainda não aprovado:** qualquer linha sem evidência, um marcador adicionado por um commit de quem aprende (o erro guiado rotulado e os commits fornecidos pelo desafio não contam como commits de quem aprende), uma forma de preparação que seleciona tudo de uma vez, um arquivo não relacionado alterado ou removido, ou uma limpeza executada sem uma verificação aprovada.
 
 **Tentativa limitada pelo ambiente:** se a verificação de versão interromper o laboratório, ou se um ponto de verificação não puder ser reproduzido no seu ambiente, registre a observação real e a sua versão do Git, rotule o critério afetado como **não verificado** e faça a limpeza com segurança. Uma explicação correta é evidência conceitual, mas não substitui o requisito prático. Não invente um resultado aprovado e não instale, atualize nem reconfigure software apenas para obtê-lo.
 
-Revise O1–O4 e as observações dos limites do O5 enquanto os dois repositórios existem. Depois, faça a [limpeza](#limpeza-após-a-avaliação) e use o resultado dela para concluir o O5. Para remediar, use o [procedimento de retomada](#retomar-uma-sessão-interrompida) para um estado conhecido, ou faça a limpeza e comece um laboratório novo. Relate separadamente a revisão da documentação, as verificações de sintaxe e a execução real.
+Revise O1–O4 e as observações dos limites do O5 enquanto os dois repositórios existem. Depois, faça a [limpeza](#limpeza-após-a-avaliação) e use o resultado dela para concluir o O5. Para corrigir o que ficou pendente, use o [procedimento de retomada](#retomar-uma-sessão-interrompida) para um estado conhecido, ou faça a limpeza e comece um laboratório novo. Relate separadamente a revisão da documentação, as verificações de sintaxe e a execução real.
 
 ## Próximos passos
 
-Se localizações, aspas ou status de saída ainda estavam incertos, revisite [Operações Seguras com Arquivos no Terminal](terminal-file-operations.md). Para um tratamento mais completo de quem pode ler um arquivo e do que pertence a uma evidência compartilhável, continue com [Acesso Local e Segredos de Teste](local-access-and-secrets.md); ele exige o mesmo pré-requisito deste módulo e nenhum dos dois módulos exige o outro. A [trilha de aprendizagem de Fundamentos](../../../learning-paths/foundations.md) (em inglês) mostra os três módulos atuais e uma ordem sugerida.
+Se você ficou em dúvida sobre localizações, uso de aspas ou status de saída, revisite [Operações Seguras com Arquivos no Terminal](terminal-file-operations.md). Para ver com mais profundidade quem pode ler um arquivo e o que cabe em uma evidência que pode ser compartilhada, continue com [Acesso Local e Segredos de Teste](local-access-and-secrets.md); ele exige o mesmo pré-requisito deste módulo e nenhum dos dois módulos exige o outro. [Automação Segura com Scripts de Shell](shell-script-automation.md) e [Local Processes and Logs](../../../modules/process-and-log-inspection.md) (em inglês) também exigem apenas esse pré-requisito. A [trilha de aprendizagem de Fundamentos](../../../learning-paths/foundations.md) (em inglês) mostra todos os módulos atuais e uma ordem sugerida.
 
-Trabalhar com outras pessoas traz tópicos que este módulo deixou de fora deliberadamente: repositórios remotos e autenticação, clonagem e troca de commits, branches e merges, resolução de conflitos e fluxos de revisão. Módulos sobre esses assuntos estão **planejados e ainda não disponíveis**; ainda não existem links. Reescrever o histórico, hooks e assinatura de commits são assuntos posteriores e mais especializados.
+Trabalhar com outras pessoas traz assuntos que este módulo deixou de fora de propósito: repositórios remotos e autenticação, clonagem e troca de commits, branches e merges, resolução de conflitos e fluxos de revisão. Módulos sobre esses assuntos estão **planejados e ainda não disponíveis**; ainda não existem links. Reescrever o histórico, hooks e assinatura de commits são assuntos posteriores e mais especializados.
 
 Para melhorar este módulo, use o [guia de autoria do currículo](../../../curriculum-authoring-guide.md) (em inglês).

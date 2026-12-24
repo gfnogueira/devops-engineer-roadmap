@@ -1,0 +1,12 @@
+{
+  "localizationVersion": 1,
+  "kind": "module",
+  "locale": "pt-BR",
+  "id": "shell-script-automation",
+  "status": "draft",
+  "provenance": {
+    "sourceHash": "sha256:bf66dc567dafdb3237717b8151f4ef3fe7d5a2dbb2aa3e8ebba70e40d3ed3a8d",
+    "method": "machine-assisted",
+    "translatedBy": "claude-fable-5-2 (AI-generated draft); no human translator or reviewer"
+  }
+}
