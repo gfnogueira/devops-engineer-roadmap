@@ -1,0 +1,14 @@
+{
+  "localizationVersion": 1,
+  "kind": "competency",
+  "locale": "pt-BR",
+  "id": "network-connectivity-basics",
+  "title": "Diagnóstico de Conectividade de Rede",
+  "summary": "Diagnosticar, camada por camada, uma requisição que falha a um serviço de loopback no seu próprio computador, da resolução de nomes e do endereço ao processo, à conexão e à resposta HTTP, e escolher uma ação proporcional e verificada, sem alterar a configuração de rede da máquina.",
+  "status": "draft",
+  "provenance": {
+    "sourceHash": "sha256:1fc50e408024ab62f5eb706a4854e7e32d7cfe1ecb0b06dd18b683d228055f5c",
+    "method": "machine-assisted",
+    "translatedBy": "claude-fable-5-2 (AI-generated draft); no human translator or reviewer"
+  }
+}

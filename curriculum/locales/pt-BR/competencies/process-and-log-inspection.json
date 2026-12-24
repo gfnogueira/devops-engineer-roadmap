@@ -1,0 +1,14 @@
+{
+  "localizationVersion": 1,
+  "kind": "competency",
+  "locale": "pt-BR",
+  "id": "process-and-log-inspection",
+  "title": "Processos Locais e Logs",
+  "summary": "Identificar um processo iniciado por você, separar nos logs o que é evidência atual do que é histórico, escolher uma intervenção proporcional e verificar que um processo confirmado foi encerrado.",
+  "status": "draft",
+  "provenance": {
+    "sourceHash": "sha256:6d3973bda98b783792b3b673dd7da0c3cd4eb153bc617e79e560ab1461b4730a",
+    "method": "machine-assisted",
+    "translatedBy": "claude-fable-5-2 (AI-generated draft); no human translator or reviewer"
+  }
+}

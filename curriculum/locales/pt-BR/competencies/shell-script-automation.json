@@ -1,0 +1,14 @@
+{
+  "localizationVersion": 1,
+  "kind": "competency",
+  "locale": "pt-BR",
+  "id": "shell-script-automation",
+  "title": "Automação Segura com Scripts de Shell",
+  "summary": "Escrever, executar e verificar um pequeno script de shell POSIX que valida a própria entrada, informa falhas pelo status de saída e se recusa a sobrescrever trabalho já existente.",
+  "status": "draft",
+  "provenance": {
+    "sourceHash": "sha256:6f8a1161b10793e620a963ff6f0759799ed11092557f00fb5893315d3e043577",
+    "method": "machine-assisted",
+    "translatedBy": "claude-fable-5-2 (AI-generated draft); no human translator or reviewer"
+  }
+}
