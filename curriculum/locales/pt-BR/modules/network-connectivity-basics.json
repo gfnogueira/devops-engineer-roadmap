@@ -1,0 +1,12 @@
+{
+  "localizationVersion": 1,
+  "kind": "module",
+  "locale": "pt-BR",
+  "id": "network-connectivity-basics",
+  "status": "draft",
+  "provenance": {
+    "sourceHash": "sha256:ec922bd0601d5000e158c86ad495bf11b3308f0aa75efdefd1bfc3c41e1a4959",
+    "method": "machine-assisted",
+    "translatedBy": "claude-fable-5-2 (AI-generated draft); no human translator or reviewer"
+  }
+}

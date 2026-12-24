@@ -1,0 +1,12 @@
+{
+  "localizationVersion": 1,
+  "kind": "module",
+  "locale": "pt-BR",
+  "id": "process-and-log-inspection",
+  "status": "draft",
+  "provenance": {
+    "sourceHash": "sha256:37fb8a38b863a4bc88d42799a101871438a30272fca08c00855c6047e37befab",
+    "method": "machine-assisted",
+    "translatedBy": "claude-fable-5-2 (AI-generated draft); no human translator or reviewer"
+  }
+}

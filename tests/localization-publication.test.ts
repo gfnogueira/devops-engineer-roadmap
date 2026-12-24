@@ -873,11 +873,14 @@ describe('publication evidence loading and repository integration', () => {
 
 describe('production Foundations module translations', () => {
   const root = fileURLToPath(new URL('..', import.meta.url));
-  const MODULES = ['git-change-management', 'local-access-and-secrets', 'shell-script-automation', 'terminal-file-operations'];
+  const MODULES = [
+    'git-change-management', 'local-access-and-secrets', 'network-connectivity-basics',
+    'process-and-log-inspection', 'shell-script-automation', 'terminal-file-operations',
+  ];
 
   // A draft may honestly be stale (contract: a `draft` with a stale hash is a warning in both modes), so the
   // expected reason is derived from the recorded source hash rather than accepting either value.
-  it('19. keeps the four real module translations as unpublished version 1 drafts with no publication record', () => {
+  it('19. keeps the six real module translations as unpublished version 1 drafts with no publication record', () => {
     expect(readdirSync(new URL('../curriculum/locales/pt-BR/modules/', import.meta.url)).sort()).toEqual(MODULES.map((id) => `${id}.json`));
     const stale = new Set<string>();
     for (const id of MODULES) {

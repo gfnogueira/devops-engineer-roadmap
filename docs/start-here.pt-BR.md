@@ -66,7 +66,7 @@ Parar é um resultado correto, não um fracasso. Antes do seu primeiro laborató
 
 ## Os laboratórios não instalam nada
 
-Nenhum laboratório instala software, altera as configurações do seu computador ou precisa de `sudo`. Se uma ferramenta necessária estiver ausente ou for antiga demais, pare nessa verificação. Instalá-la é uma decisão sua, tomada fora do curso; depois, recomece o laboratório desse módulo desde o primeiro passo. Instalar ou alterar software para passar por uma verificação nunca faz parte de um laboratório e, em Network Connectivity Diagnosis, significa que você ainda não foi aprovado no módulo. Veja a [explicação completa](course-guide.pt-BR.md#os-laboratórios-não-instalam-nada).
+Nenhum laboratório instala software, altera as configurações do seu computador ou precisa de `sudo`. Se uma ferramenta necessária estiver ausente ou for antiga demais, pare nessa verificação. Instalá-la é uma decisão sua, tomada fora do curso; depois, recomece o laboratório desse módulo desde o primeiro passo. Instalar ou alterar software para passar por uma verificação nunca faz parte de um laboratório e, em Diagnóstico de Conectividade de Rede, significa que você ainda não foi aprovado no módulo. Veja a [explicação completa](course-guide.pt-BR.md#os-laboratórios-não-instalam-nada).
 
 ## Comece a primeira lição
 

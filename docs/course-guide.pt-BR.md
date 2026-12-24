@@ -32,9 +32,9 @@ Todos os módulos executam comandos em um shell que segue o padrão POSIX (`/bin
 | Operações Seguras com Arquivos no Terminal | Nada mais | — |
 | Acesso Local e Segredos de Teste | `id`, `chmod`, `grep` | — |
 | Gerenciamento de Mudanças Locais com Git | **Git**, além de `find`, `sed`, `grep` | É necessário o Git 2.32.0 ou posterior, e o laboratório verifica isso. Somente o Git 2.43.0 (em Linux) e o Git 2.54.0 da Apple (em um único Mac) foram executados com o módulo. |
-| Safe Shell Script Automation | Um **editor de texto puro** à sua escolha, além de `chmod`, `od` | Qualquer editor de texto puro serve; um processador de texto, como o Word, não é adequado. |
-| Local Processes and Logs | `ps`, `kill`, `head`, `tail`, `sleep` | O laboratório verifica o `ps`. O `grep` é usado apenas em passos opcionais. |
-| Network Connectivity Diagnosis | **Python 3** e **curl**, além de `ps`, `kill`, `head`, `tail`, `sleep` | O servidor do laboratório recusa versões do Python anteriores à 3.8; a referência pretendida é Python 3.12 ou posterior e curl 8. Somente o Python 3.12.3 e o curl 8.5.0 foram executados com o módulo. `ss` ou `lsof` aparecem apenas em uma observação opcional. |
+| Automação Segura com Scripts de Shell | Um **editor de texto puro** à sua escolha, além de `chmod`, `od` | Qualquer editor de texto puro serve; um processador de texto, como o Word, não é adequado. |
+| Processos Locais e Logs | `ps`, `kill`, `head`, `tail`, `sleep` | O laboratório verifica o `ps`. O `grep` é usado apenas em passos opcionais. |
+| Diagnóstico de Conectividade de Rede | **Python 3** e **curl**, além de `ps`, `kill`, `head`, `tail`, `sleep` | O servidor do laboratório recusa versões do Python anteriores à 3.8; a referência pretendida é Python 3.12 ou posterior e curl 8. Somente o Python 3.12.3 e o curl 8.5.0 foram executados com o módulo. `ss` ou `lsof` aparecem apenas em uma observação opcional. |
 
 Uma versão mínima vem dos recursos que o laboratório usa; ela não é uma garantia testada. Outras versões e outros sistemas não foram testados, então trate uma diferença inesperada como motivo para parar.
 
@@ -46,7 +46,7 @@ Nenhum laboratório instala software, e nenhum passo de laboratório pede que vo
 2. Instalar ou atualizar a ferramenta é uma decisão à parte sobre o seu próprio computador, tomada fora do curso, com as orientações do seu sistema operacional ou da sua organização. O curso não fornece comandos de instalação e nunca precisa de `sudo` nem de acesso de administrador.
 3. Se mais tarde você preparar por conta própria um ambiente adequado, volte e recomece o laboratório desse módulo desde o primeiro passo, para que as verificações sejam executadas de novo antes de qualquer outra coisa. O módulo explica como.
 
-Instalar ou alterar software como passo de um laboratório, por exemplo para passar por uma verificação que fez você parar, é outra coisa: isso nunca faz parte de um laboratório e, em Network Connectivity Diagnosis, significa que você ainda não foi aprovado no módulo.
+Instalar ou alterar software como passo de um laboratório, por exemplo para passar por uma verificação que fez você parar, é outra coisa: isso nunca faz parte de um laboratório e, em Diagnóstico de Conectividade de Rede, significa que você ainda não foi aprovado no módulo.
 
 ## Como inserir um bloco de código
 
@@ -127,7 +127,7 @@ Os módulos têm uma **ordem recomendada**, mostrada abaixo, e alguns **pré-req
 
 - Conclua primeiro Operações Seguras com Arquivos no Terminal. Todos os outros módulos o exigem.
 - Depois disso, os módulos 2, 3, 4 e 5 podem ser feitos em qualquer ordem; nenhum deles exige outro.
-- Network Connectivity Diagnosis exige Local Processes and Logs.
+- Diagnóstico de Conectividade de Rede exige Processos Locais e Logs.
 
 A ordem recomendada:
 
@@ -135,8 +135,8 @@ A ordem recomendada:
 2. [Acesso Local e Segredos de Teste](locales/pt-BR/modules/local-access-and-secrets.md) (quem pode ler ou alterar um arquivo e o que compartilhar). Exige o módulo 1.
 3. [Gerenciamento de Mudanças Locais com Git](locales/pt-BR/modules/git-change-management.md) (registrar e desfazer mudanças). Exige o módulo 1.
 4. [Automação Segura com Scripts de Shell](locales/pt-BR/modules/shell-script-automation.md) (escrever um pequeno script que confere a própria entrada e se recusa a sobrescrever trabalho existente). Exige o módulo 1.
-5. [Local Processes and Logs](modules/process-and-log-inspection.md) (em inglês; descobrir a qual programa um processo corresponde, ler os logs dele como evidência e encerrá-lo somente quando isso for justificado). Exige o módulo 1.
-6. [Network Connectivity Diagnosis](modules/network-connectivity-basics.md) (em inglês; descobrir por que uma requisição a um pequeno serviço no seu próprio computador falha, uma camada por vez, sem alterar as configurações de rede). Exige o módulo 5.
+5. [Processos Locais e Logs](locales/pt-BR/modules/process-and-log-inspection.md) (descobrir a qual programa um processo corresponde, ler os logs dele como evidência e encerrá-lo somente quando isso for justificado). Exige o módulo 1.
+6. [Diagnóstico de Conectividade de Rede](locales/pt-BR/modules/network-connectivity-basics.md) (descobrir por que uma requisição a um pequeno serviço no seu próprio computador falha, uma camada por vez, sem alterar as configurações de rede). Exige o módulo 5.
 
 A [trilha de aprendizagem de Fundamentos](learning-paths/foundations.md) (em inglês) explica por que esta ordem é recomendada.
 
